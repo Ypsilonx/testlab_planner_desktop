@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 
-from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen, QWheelEvent
 from PySide6.QtWidgets import QApplication, QGraphicsScene, QGraphicsView, QToolButton, QToolTip, QWidget
 
@@ -32,9 +32,13 @@ ZOOM_STEP = 1.15  # násobek šířky dne na jeden krok kolečka
 
 @dataclass
 class _Drag:
-    """Rozběhnuté přetahování bloku; `start`/`end`/`equipment_id` = kam by se test přesunul."""
+    """Rozběhnuté přetahování bloku; `start`/`end`/`equipment_id` = kam by se test přesunul.
+
+    `mode`: "move" = přesun celého bloku, "left" / "right" = změna délky tažením za okraj.
+    """
 
     item: ReservationItem
+    mode: str
     press: QPoint  # místo stisku (viewport) – tažení začne až po pohybu o kus dál
     grab_offset: int  # o kolik dní za začátkem testu uživatel blok chytil
     start: date
@@ -53,7 +57,7 @@ class GanttView(QGraphicsView):
 
     create_requested = Signal(str, object, object)  # equipment_id, první den, poslední den (včetně)
     edit_requested = Signal(str)  # id rezervace
-    move_requested = Signal(str, str, object, object)  # id rezervace, equipment_id, nový začátek, nový konec
+    reschedule_requested = Signal(str, str, object, object)  # id rezervace, equipment_id, nový začátek, nový konec
 
     def __init__(self, cfg: ViewConfig, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -223,6 +227,17 @@ class GanttView(QGraphicsView):
         index = int((x - self.cfg.label_width) // self.cfg.day_width)
         return self.origin + timedelta(days=min(max(index, 0), self.day_count - 1))
 
+    def _edge_at(self, item: ReservationItem, pos: QPoint) -> str | None:
+        """"left" / "right", když je bod u okraje bloku (tažením se mění délka), jinak None."""
+        x = self.mapToScene(pos).x() - item.pos().x()
+        width = item.width
+        edge = min(config.RESIZE_EDGE_PX, width / 4)
+        if x <= edge:
+            return "left"
+        if x >= width - edge:
+            return "right"
+        return None
+
     def _item_at(self, pos) -> ReservationItem | None:
         """Blok testu pod bodem viewportu; připnutá hlavička a levý sloupec bloky zakrývají."""
         if pos.x() <= self.cfg.label_width or pos.y() <= self.cfg.header_height:
@@ -241,7 +256,8 @@ class GanttView(QGraphicsView):
         item = self._item_at(pos)
         if self.cfg.editable and event.button() == Qt.MouseButton.LeftButton and item and cell:
             res = item.res
-            self._drag = _Drag(item, pos, (cell[1] - res.start_date).days, res.start_date, res.end_date,
+            mode = self._edge_at(item, pos) or "move"
+            self._drag = _Drag(item, mode, pos, (cell[1] - res.start_date).days, res.start_date, res.end_date,
                                res.equipment_id)
             self.card.hide_now()
             return
@@ -262,11 +278,13 @@ class GanttView(QGraphicsView):
             self._drag = None
             self.viewport().unsetCursor()
             res = drag.item.res
-            moved = (drag.start, drag.equipment_id) != (res.start_date, res.equipment_id)
+            moved = (drag.start, drag.end, drag.equipment_id) != (res.start_date, res.end_date, res.equipment_id)
             if drag.active and moved:
                 # blok zůstane na novém místě; potvrzení a uložení řeší hlavní okno (při zamítnutí `set_data`)
                 self._deferred = None
-                self.move_requested.emit(res.id, drag.equipment_id, drag.start, drag.end)
+                # signál až po dokončení události myši – případný modální dotaz se neotevře uprostřed ní
+                args = (res.id, drag.equipment_id, drag.start, drag.end)
+                QTimer.singleShot(0, lambda: self.reschedule_requested.emit(*args))
             elif drag.active or self._deferred is not None:  # obyčejný klik nic nepřekresluje
                 self._end_drag_view()
             return
@@ -308,6 +326,10 @@ class GanttView(QGraphicsView):
             return
         super().mouseMoveEvent(event)
         item = self._item_at(event.position().toPoint())
+        if self.cfg.editable and item is not None and self._edge_at(item, event.position().toPoint()):
+            self.viewport().setCursor(Qt.CursorShape.SizeHorCursor)  # okraj bloku = změna délky
+        else:
+            self.viewport().unsetCursor()
         if item is None:
             self.card.unhover()
         else:
@@ -323,7 +345,7 @@ class GanttView(QGraphicsView):
         super().keyPressEvent(event)
 
     def _drag_to(self, pos: QPoint) -> None:
-        """Posune tažený blok na den a řádek pod myší (přichycení na celé dny) a spočte konflikty."""
+        """Posune tažený blok (nebo jeho okraj) na den a řádek pod myší, přichytí na dny a spočte konflikty."""
         drag = self._drag
         if not drag.active:
             if (pos - drag.press).manhattanLength() < QApplication.startDragDistance():
@@ -331,18 +353,29 @@ class GanttView(QGraphicsView):
             drag.active = True
             drag.item.setZValue(10)
             drag.item.setOpacity(0.85)
-            self.viewport().setCursor(Qt.CursorShape.ClosedHandCursor)
+            self.viewport().setCursor(
+                Qt.CursorShape.ClosedHandCursor if drag.mode == "move" else Qt.CursorShape.SizeHorCursor)
         res = drag.item.res
         scene = self.mapToScene(pos)
-        length = res.end_date - res.start_date
-        drag.start = self._day_at_scene_x(scene.x()) - timedelta(days=drag.grab_offset)
-        drag.end = drag.start + length
-        y = scene.y() - self.cfg.header_height
-        row = next((r for r in self.rows if r.top <= y < r.top + r.height), None)
-        if row is not None:
-            drag.equipment_id = row.equipment.id
-        row = next(r for r in self.rows if r.equipment.id == drag.equipment_id)
-        drag.item.setPos(self._x(drag.start), self.cfg.header_height + row.top + self.cfg.row_padding)
+        day = self._day_at_scene_x(scene.x())
+        if drag.mode == "move":
+            length = res.end_date - res.start_date
+            drag.start = day - timedelta(days=drag.grab_offset)
+            drag.end = drag.start + length
+            y = scene.y() - self.cfg.header_height
+            row = next((r for r in self.rows if r.top <= y < r.top + r.height), None)
+            if row is not None:
+                drag.equipment_id = row.equipment.id
+            row = next(r for r in self.rows if r.equipment.id == drag.equipment_id)
+            drag.item.setPos(self._x(drag.start), self.cfg.header_height + row.top + self.cfg.row_padding)
+        else:  # změna délky: druhý okraj stojí, test má aspoň 1 den
+            if drag.mode == "left":
+                drag.start = min(day, res.end_date)
+            else:
+                drag.end = max(day, res.start_date)
+            row = next(r for r in self.rows if r.equipment.id == drag.equipment_id)
+            drag.item.setPos(self._x(drag.start), drag.item.pos().y())
+            drag.item.set_width(((drag.end - drag.start).days + 1) * self.cfg.day_width)
         candidate = replace(res, start_date=drag.start, end_date=drag.end, equipment_id=drag.equipment_id)
         others = [r for r in self._reservations if r.equipment_id == drag.equipment_id]
         drag.conflicts = conflict_days(candidate, others, row.equipment.capacity)

@@ -45,8 +45,8 @@ class MainWindow(QMainWindow):
         self.data.failed.connect(self._on_failed)
         self.gantt.create_requested.connect(self._new_test)
         self.gantt.edit_requested.connect(self._edit_test)
-        self.gantt.move_requested.connect(self._move_test)
-        # rychlé úpravy přímo v Ganttu (přesun, délka): request_id → (stav, ze kterého změna vychází, moje pole)
+        self.gantt.reschedule_requested.connect(self._reschedule_test)
+        # rychlé úpravy přímo v Ganttu (přesun, změna délky): request_id → (stav, ze kterého změna vychází, moje pole)
         self._quick: dict[str, tuple[Reservation, dict]] = {}
         self.data.saved.connect(self._on_quick_saved)
         self.data.save_failed.connect(self._on_quick_failed)
@@ -159,8 +159,8 @@ class MainWindow(QMainWindow):
         if self.gantt.cfg.editable and res:
             TestDialog(self.data, self._last_snapshot, res, False, self).exec()
 
-    def _move_test(self, res_id: str, equipment_id: str, start: date, end: date) -> None:
-        """Přetažený blok: při přetížení nebo nedostupném zařízení se zeptat, pak uložit."""
+    def _reschedule_test(self, res_id: str, equipment_id: str, start: date, end: date) -> None:
+        """Přetažený blok / okraj: při přetížení nebo nedostupném zařízení se zeptat, pak uložit."""
         snapshot = self._last_snapshot
         res = snapshot.reservations.get(res_id) if snapshot else None
         equipment = next((e for e in snapshot.equipment.items if e.id == equipment_id), None) if snapshot else None
@@ -175,7 +175,7 @@ class MainWindow(QMainWindow):
         if equipment.status in (EquipmentStatus.BROKEN, EquipmentStatus.MAINTENANCE):
             warnings.append(f"zařízení {equipment.name} je v poruše / údržbě")
         if warnings and QMessageBox.question(
-            self, "Přesunout test?", f"Test „{res.title}“ po přesunu " + " a ".join(warnings) + ".\n\nPřesto přesunout?"
+            self, "Změnit termín testu?", f"Test „{res.title}“ po změně " + " a ".join(warnings) + ".\n\nPřesto uložit?"
         ) != QMessageBox.StandardButton.Yes:
             self.gantt.set_data(snapshot)  # vrátit blok na původní místo
             return

@@ -94,7 +94,7 @@ mají stejný mechanismus: verze, zámek, audit. Ukládají se obecnou metodou `
 - `GanttView.day_at(x)`, `row_at(y)`. Během tažení se překreslení ze syncu odloží.
 - Ověření: přesun se uloží (nové datum/zařízení, `version+1`), druhá instance ho uvidí.
 
-### 8. Změna délky tažením za okraj
+### 8. Změna délky tažením za okraj ✅
 - `SizeHorCursor` u okraje bloku (~6 px), minimum 1 den, kontrola kapacity jako u přesunu.
 - Ověření: prodloužení i zkrácení z obou stran se uloží.
 

@@ -43,6 +43,17 @@ class ReservationItem(QGraphicsItem):
         self._rect = QRectF(0, 0, width, height)
         self._font = font
 
+    @property
+    def width(self) -> float:
+        """Šířka bloku (px ve scéně)."""
+        return self._rect.width()
+
+    def set_width(self, width: float) -> None:
+        """Změní šířku bloku (náhled při změně délky tažením za okraj)."""
+        self.prepareGeometryChange()
+        self._rect.setWidth(width)
+        self.update()
+
     def boundingRect(self) -> QRectF:
         """Oblast, kterou blok kreslí (včetně tlustšího okraje běžícího testu)."""
         return self._rect.adjusted(-2, -2, 2, 2)
