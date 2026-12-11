@@ -7,7 +7,8 @@ Doména: python-uv (desktop-gui) – obecná pravidla jsou ve skillu, tady se ne
 ## Spuštění a ověření
 
 - Spustit: `uv run lab-scheduler` *(zatím neexistuje – vznikne ve fázi 2)*
-- Testy: `$env:PYTHONUTF8=1; uv run pytest tests/<soubor>`
+- Testy: `$env:PYTHONUTF8=1; uv run pytest tests/<soubor>` (továrny dat: `tests/factories.py`)
+- Ukázková data: `uv run python tools/make_sample_data.py` → `.devdata/` (po změně schématu vygenerovat znovu)
 
 ## Mapa projektu
 

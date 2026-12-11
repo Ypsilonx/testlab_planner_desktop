@@ -118,7 +118,12 @@ tests/                   # storage (2 „klienti“ nad tmp složkou), capacity,
 1. **Datová vrstva:** models, storage (zámek, verze, retry, archiv, audit), capacity, holidays + testy.
 2. **Gantt jádro:** zobrazení, sync, drag & drop, resize, undo, Desktop/TV režim.
 3. **Interakce a správa:** popup, dialogy, komentáře, správa zařízení, historie, CSV export.
-4. **Migrace a nasazení:** import z Excelu, `.exe`, pilotní provoz na síťovém disku se 2–3 lidmi, kiosk na TV.
+4. **Migrace a nasazení:** kompatibilita schématu mezi verzemi `.exe` (`schema_version` + migrace, zachování
+   neznámých polí při uložení, starší klient nad novějšími daty jen čte), import z Excelu, `.exe`, pilotní
+   provoz na síťovém disku se 2–3 lidmi, kiosk na TV.
+
+Schéma JSON se do fáze 4 volně mění: je definované jen dataclasses v `models.py`, serializace se odvozuje
+z typů a testovací data se generují nástrojem `tools/make_sample_data.py`.
 
 ## 8. Otevřené otázky
 
