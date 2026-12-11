@@ -98,6 +98,21 @@ mají stejný mechanismus: verze, zámek, audit. Ukládají se obecnou metodou `
 - `SizeHorCursor` u okraje bloku (~6 px), minimum 1 den, kontrola kapacity jako u přesunu.
 - Ověření: prodloužení i zkrácení z obou stran se uloží.
 
+### A1. Test + rezervace: model, úložiště, generátor ✅
+- Podle `docs/specs/test-a-rezervace.md`: `Test`, `Purpose`, `Person`, štíhlá `Reservation` (`test_id`, `purpose_id`).
+- `storage.py`: obecné operace nad záznamem (rezervace i test), `tests/`, `Snapshot` s testy, účely a osobami,
+  archivace testu bez aktivních rezervací. `DataService` skenuje i `tests/`.
+- Gantt, karta a legenda minimálně napojené (název a projekt z testu); dialog do A3 vypnutý.
+- Ověření: testy souběhu nad testem i rezervací; aplikace načte nová ukázková data, přetahování funguje.
+
+### A2. Zobrazení testu s více rezervacemi
+- Text bloku „název · účel“, karta se seznamem rezervací testu, zvýraznění sourozenců po najetí.
+- Ověření: screenshot – test se 4 rezervacemi, zvýraznění a karta.
+
+### A3. Dialog testu s tabulkou rezervací
+- Test nahoře, tabulka rezervací dole, „+ Přidat zařízení“; nová rezervace z Ganttu → nový test / k existujícímu.
+- Ověření: založení testu se 3 rezervacemi, přidání měření k existujícímu testu, souběžná úprava testu.
+
 ### 9. Konflikty a chybové stavy v UI
 - `conflict` → dialog „Test mezitím změnil {kdo} ({kdy})“ s volbami [Zobrazit aktuální] / [Přepsat mou změnou].
 - `locked` → hláška „Test právě ukládá {kdo}“, blok se vrátí. `not_found` → „Test byl mezitím archivován.“
@@ -115,7 +130,7 @@ mají stejný mechanismus: verze, zámek, audit. Ukládají se obecnou metodou `
 
 ⏸ **Kontrolní bod 2:** práce s plánem jako v provozu (2 instance, souběžné úpravy).
 
-### 12. Správa zařízení, projektů a stavů provozu
+### 12. Správa zařízení, projektů, stavů provozu, účelů a osob
 - `ui/admin_dialogs.py`: tabulky s přidáním a úpravou.
   - zařízení: název, kategorie, kapacita, stav (v provozu / údržba / porucha / vyřazeno), pořadí,
   - projekty: název, barva (výběr barvy), aktivní,
