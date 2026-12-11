@@ -87,8 +87,8 @@ mají stejný mechanismus: verze, zámek, audit. Ukládají se obecnou metodou `
 - Úprava: dvojklik na blok.
 - Ověření: vytvoření i úprava se uloží a druhá instance je uvidí; bez povinného pole nejde uložit.
 
-### 7. Přetažení bloku (posun v čase a mezi zařízeními)
-- Ruční zpracování myši v `ReservationItem`: přichycení na dny a řádky, `Esc` zruší. Náhled konfliktu
+### 7. Přetažení bloku (posun v čase a mezi zařízeními) ✅
+- Ruční zpracování myši v `GanttView` (jako výběr dnů): přichycení na dny a řádky, `Esc` zruší. Náhled konfliktu
   kapacity (`capacity.conflict_days`) červeně.
 - Po puštění: při překročení kapacity a u zařízení `broken`/`maintenance` se zeptá na potvrzení, pak `save`.
 - `GanttView.day_at(x)`, `row_at(y)`. Během tažení se překreslení ze syncu odloží.

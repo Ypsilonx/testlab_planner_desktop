@@ -7,15 +7,16 @@ v souřadnicích viewportu – proto zůstávají na místě při scrollování.
 
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen, QWheelEvent
-from PySide6.QtWidgets import QGraphicsScene, QGraphicsView, QToolButton, QToolTip, QWidget
+from PySide6.QtWidgets import QApplication, QGraphicsScene, QGraphicsView, QToolButton, QToolTip, QWidget
 
 from lab_scheduler import config
 from lab_scheduler.config import ViewConfig
+from lab_scheduler.capacity import conflict_days
 from lab_scheduler.holidays import holiday_name
 from lab_scheduler.models import Equipment, Project, Reservation, TestState
 from lab_scheduler.storage import Snapshot
@@ -29,6 +30,20 @@ MONTHS = ["leden", "únor", "březen", "duben", "květen", "červen",
 ZOOM_STEP = 1.15  # násobek šířky dne na jeden krok kolečka
 
 
+@dataclass
+class _Drag:
+    """Rozběhnuté přetahování bloku; `start`/`end`/`equipment_id` = kam by se test přesunul."""
+
+    item: ReservationItem
+    press: QPoint  # místo stisku (viewport) – tažení začne až po pohybu o kus dál
+    grab_offset: int  # o kolik dní za začátkem testu uživatel blok chytil
+    start: date
+    end: date
+    equipment_id: str
+    active: bool = False
+    conflicts: set[date] = field(default_factory=set)  # dny, kde by se překročila kapacita
+
+
 class GanttView(QGraphicsView):
     """Zobrazení plánu; data se předávají přes `set_data`, režim přes `set_config`.
 
@@ -38,6 +53,7 @@ class GanttView(QGraphicsView):
 
     create_requested = Signal(str, object, object)  # equipment_id, první den, poslední den (včetně)
     edit_requested = Signal(str)  # id rezervace
+    move_requested = Signal(str, str, object, object)  # id rezervace, equipment_id, nový začátek, nový konec
 
     def __init__(self, cfg: ViewConfig, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -62,6 +78,8 @@ class GanttView(QGraphicsView):
         self._items: dict[str, ReservationItem] = {}
         self._selection: tuple[str, date, date] | None = None  # tažení: (equipment_id, od, do)
         self._anchor: tuple[str, date] | None = None  # kde tažení začalo
+        self._drag: _Drag | None = None  # přetahování bloku
+        self._deferred: Snapshot | None = None  # data ze syncu, která přišla během přetahování
         self.card = PopupCard()
         self.viewport().setMouseTracking(True)
         # TV nemá lištu → návrat na dnešek tlačítkem v rohu hlavičky
@@ -73,7 +91,13 @@ class GanttView(QGraphicsView):
     # --- veřejné API ------------------------------------------------------
 
     def set_data(self, snapshot: Snapshot) -> None:
-        """Nahradí zobrazená data a překreslí; pozice scrollu zůstane zachována."""
+        """Nahradí zobrazená data a překreslí; pozice scrollu zůstane zachována.
+
+        Během přetahování se data jen odloží – překreslení by tažený blok vrátilo na původní místo.
+        """
+        if self._drag is not None:
+            self._deferred = snapshot
+            return
         self._equipment = snapshot.equipment.items
         self._reservations = list(snapshot.reservations.values())
         self.projects = {p.id: p for p in snapshot.projects.items}
@@ -211,9 +235,16 @@ class GanttView(QGraphicsView):
     # --- události ---------------------------------------------------------
 
     def mousePressEvent(self, event) -> None:  # noqa: N802 – Qt API
-        """Stisk na prázdném místě řádku začne výběr dnů pro nový test."""
+        """Stisk na bloku připraví přetažení, na prázdném místě řádku začne výběr dnů pro nový test."""
         pos = event.position().toPoint()
         cell = self._cell_at(pos)
+        item = self._item_at(pos)
+        if self.cfg.editable and event.button() == Qt.MouseButton.LeftButton and item and cell:
+            res = item.res
+            self._drag = _Drag(item, pos, (cell[1] - res.start_date).days, res.start_date, res.end_date,
+                               res.equipment_id)
+            self.card.hide_now()
+            return
         if (self.cfg.editable and event.button() == Qt.MouseButton.LeftButton
                 and cell and self._item_at(pos) is None):
             row, day = cell
@@ -225,7 +256,20 @@ class GanttView(QGraphicsView):
         super().mousePressEvent(event)
 
     def mouseReleaseEvent(self, event) -> None:  # noqa: N802 – Qt API
-        """Konec tažení: přes víc dnů → nový test na vybraný rozsah (jeden den řeší dvojklik)."""
+        """Konec tažení: blok → požadavek na přesun; výběr přes víc dnů → nový test (jeden den řeší dvojklik)."""
+        if self._drag is not None:
+            drag = self._drag
+            self._drag = None
+            self.viewport().unsetCursor()
+            res = drag.item.res
+            moved = (drag.start, drag.equipment_id) != (res.start_date, res.equipment_id)
+            if drag.active and moved:
+                # blok zůstane na novém místě; potvrzení a uložení řeší hlavní okno (při zamítnutí `set_data`)
+                self._deferred = None
+                self.move_requested.emit(res.id, drag.equipment_id, drag.start, drag.end)
+            elif drag.active or self._deferred is not None:  # obyčejný klik nic nepřekresluje
+                self._end_drag_view()
+            return
         if self._anchor is not None:
             selection = self._selection
             self._anchor = self._selection = None
@@ -241,6 +285,9 @@ class GanttView(QGraphicsView):
         if not self.cfg.editable or event.button() != Qt.MouseButton.LeftButton:
             return
         self._anchor = self._selection = None
+        if self._drag is not None:
+            self._drag = None
+            self._end_drag_view()
         if item := self._item_at(pos):
             self.card.hide_now()
             self.edit_requested.emit(item.res.id)
@@ -249,7 +296,10 @@ class GanttView(QGraphicsView):
             self.create_requested.emit(row.equipment.id, day, day)
 
     def mouseMoveEvent(self, event) -> None:  # noqa: N802 – Qt API
-        """Tažení rozšiřuje výběr dnů; jinak najetí na blok → karta s detaily, mimo blok → zavřít."""
+        """Tažení bloku / výběru dnů; jinak najetí na blok → karta s detaily, mimo blok → zavřít."""
+        if self._drag is not None:
+            self._drag_to(event.position().toPoint())
+            return
         if self._anchor is not None:
             equipment_id, start = self._anchor
             day = self._day_at_scene_x(self.mapToScene(event.position().toPoint()).x())
@@ -262,6 +312,50 @@ class GanttView(QGraphicsView):
             self.card.unhover()
         else:
             self.card.hover(item.res.id, lambda: item.card(self.cfg.card_link), event.globalPosition().toPoint())
+
+    def keyPressEvent(self, event) -> None:  # noqa: N802 – Qt API
+        """Esc zruší přetahování i výběr dnů."""
+        if event.key() == Qt.Key.Key_Escape and (self._drag is not None or self._anchor is not None):
+            self._anchor = self._selection = None
+            self._drag = None
+            self._end_drag_view()
+            return
+        super().keyPressEvent(event)
+
+    def _drag_to(self, pos: QPoint) -> None:
+        """Posune tažený blok na den a řádek pod myší (přichycení na celé dny) a spočte konflikty."""
+        drag = self._drag
+        if not drag.active:
+            if (pos - drag.press).manhattanLength() < QApplication.startDragDistance():
+                return
+            drag.active = True
+            drag.item.setZValue(10)
+            drag.item.setOpacity(0.85)
+            self.viewport().setCursor(Qt.CursorShape.ClosedHandCursor)
+        res = drag.item.res
+        scene = self.mapToScene(pos)
+        length = res.end_date - res.start_date
+        drag.start = self._day_at_scene_x(scene.x()) - timedelta(days=drag.grab_offset)
+        drag.end = drag.start + length
+        y = scene.y() - self.cfg.header_height
+        row = next((r for r in self.rows if r.top <= y < r.top + r.height), None)
+        if row is not None:
+            drag.equipment_id = row.equipment.id
+        row = next(r for r in self.rows if r.equipment.id == drag.equipment_id)
+        drag.item.setPos(self._x(drag.start), self.cfg.header_height + row.top + self.cfg.row_padding)
+        candidate = replace(res, start_date=drag.start, end_date=drag.end, equipment_id=drag.equipment_id)
+        others = [r for r in self._reservations if r.equipment_id == drag.equipment_id]
+        drag.conflicts = conflict_days(candidate, others, row.equipment.capacity)
+        self.viewport().update()
+
+    def _end_drag_view(self) -> None:
+        """Po zrušeném přetahování vrátí zobrazení do stavu podle dat (i odložených ze syncu)."""
+        self.viewport().unsetCursor()
+        deferred, self._deferred = self._deferred, None
+        if deferred is not None:
+            self.set_data(deferred)
+        else:
+            self._rebuild()
 
     def scrollContentsBy(self, dx: int, dy: int) -> None:  # noqa: N802 – Qt API
         """Při posunu plánu karta ztrácí vazbu na blok → zavřít."""
@@ -377,6 +471,8 @@ class GanttView(QGraphicsView):
 
         if self._selection:
             self._draw_selection(painter)
+        if self._drag is not None and self._drag.active:
+            self._draw_drag(painter)
 
         painter.save()
         painter.resetTransform()  # dál se kreslí v souřadnicích viewportu
@@ -400,6 +496,40 @@ class GanttView(QGraphicsView):
         painter.drawRect(rect)
         painter.setFont(self.font_block)
         painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, f"{(end - start).days + 1} d")
+
+    def _draw_drag(self, painter: QPainter) -> None:
+        """Během přetahování: dny s překročenou kapacitou červeně a nový termín nad blokem."""
+        drag = self._drag
+        row = next((r for r in self.rows if r.equipment.id == drag.equipment_id), None)
+        if row is None:
+            return
+        over = QColor(config.OVERLOAD_TEXT)
+        over.setAlpha(70)
+        for day in drag.conflicts:
+            painter.fillRect(QRectF(self._x(day), self.cfg.header_height + row.top, self.cfg.day_width, row.height), over)
+        days = (drag.end - drag.start).days + 1
+        text = f"{drag.start:%d.%m.} – {drag.end:%d.%m.} ({days} d) · {row.equipment.name}"
+        if drag.conflicts:
+            text += f" · ⚠ přetížení {len(drag.conflicts)} d"
+        metrics = QFontMetrics(self.font_block)
+        top_left = drag.item.pos()
+        width = metrics.horizontalAdvance(text) + 12
+        # popisek drží uvnitř viditelné části (blok může přesahovat okraj obrazovky)
+        visible_left = self.mapToScene(QPoint(int(self.cfg.label_width), 0)).x()
+        visible_right = self.mapToScene(QPoint(self.viewport().width(), 0)).x()
+        x = max(min(top_left.x(), visible_right - width - 4), visible_left + 4)
+        height = metrics.height() + 4
+        y = top_left.y() - height - 2
+        # nad blokem schovaný pod připnutou hlavičkou → štítek pod blok
+        if y < self.mapToScene(QPoint(0, int(self.cfg.header_height))).y() + 2:
+            y = top_left.y() + drag.item.boundingRect().height() + 2
+        label = QRectF(x, y, width, height)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(config.OVERLOAD_TEXT if drag.conflicts else config.LABEL_TEXT))
+        painter.drawRoundedRect(label, 3, 3)
+        painter.setPen(QColor("white"))
+        painter.setFont(self.font_block)
+        painter.drawText(label, Qt.AlignmentFlag.AlignCenter, text)
 
     def _draw_labels(self, painter: QPainter, dy: float) -> None:
         """Levý sloupec: tečka stavu zařízení, název a vytížení dnes (např. 2/4)."""

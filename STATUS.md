@@ -24,15 +24,16 @@ Fáze 2 – editace (`docs/plans/faze-2-editace.md`): hotovo = testy jde v Gantt
 - Fáze 2 / task 3: vykreslení v2 (`ui/block_style.py`: výplň = projekt, styl = životní cyklus, emoji = stav provozu, auto kontrast, „!“) + legenda ve vysouvacím panelu vpravo (`ui/legend.py`, `ui/side_panel.py`: najetí = náhled, klik/📌/F2 = připnout, pamatuje se; desktop i TV).
 - Fáze 2 / task 4: karta s detaily po najetí myší (`ui/popup_card.py`, odkaz na složku ve vlákně, chyba do stavového řádku) + tlačítko „Dnes“ v rohu hlavičky v TV.
 - Fáze 2 / task 5: `ui/data_service.py` nahradil `sync_worker.py` – synchronizace i zápisy ve vlákně, výsledek signály `saved` / `save_failed(kind)`; ověřeno: cizí zámek → „locked“ po 3 s bez zamrznutí GUI (max. 32 ms), konflikt, slučitelný komentář, zmizelý záznam.
-- Fáze 2 / task 6: dialog testu (`ui/test_dialog.py`; nový: Ctrl+N, dvojklik, tažení přes prázdné dny; úprava: dvojklik na blok). Ukládá jen změněná pole; při souběžné cizí změně sloučí (`editing.py`, testy), o kolizi stejného pole rozhodne uživatel. Komentáře slučitelně. TV needituje.
+- Fáze 2 / task 6: dialog testu (`ui/test_dialog.py`; nový: Ctrl+N, dvojklik, tažení přes prázdné dny; úprava: dvojklik na blok). Ukládá jen změněná pole; při souběžné cizí změně sloučí (`editing.py`, testy), o kolizi stejného pole rozhodne uživatel. Komentáře slučitelně. TV needituje (rozhodnuto: TV jen pro čtení).
+- Fáze 2 / task 7: přetažení bloku v čase i mezi zařízeními (přichycení na dny, Esc zruší, náhled termínu a přetížených dnů červeně, sync během tažení se odloží). Při přetížení / poruše zařízení potvrzení; uložení jen změněných polí se sloučením cizí změny (`MainWindow._quick_save`).
 
 ## Rozpracováno
 
-- Fáze 2: tasky 1–6 hotové, další 7–13. Plán fáze 1 (`docs/plans/faze-1-datova-vrstva.md`) se smaže v tasku 13.
+- Fáze 2: tasky 1–7 hotové, další 8–13. Plán fáze 1 (`docs/plans/faze-1-datova-vrstva.md`) se smaže v tasku 13.
 
 ## Další krok
 
-1. Fáze 2 / task 7: přetažení bloku (posun v čase a mezi zařízeními, náhled konfliktu kapacity).
+1. Fáze 2 / task 8: změna délky tažením za okraj bloku.
 2. Zpětná vazba k prototypu (vzhled, čitelnost, TV) průběžně.
 3. Dodat ukázku stávajícího Excelu (pro import ve fázi 4).
 

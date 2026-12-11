@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
+import dataclasses
 from datetime import date, datetime, timedelta
 
 from PySide6.QtCore import QSettings, QTimer
 from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
-from PySide6.QtWidgets import QLabel, QMainWindow, QScrollArea, QToolBar
+from PySide6.QtWidgets import QLabel, QMainWindow, QMessageBox, QScrollArea, QToolBar
 
 from lab_scheduler import config
+from lab_scheduler.capacity import conflict_days
+from lab_scheduler.editing import changed_fields, merge_onto
+from lab_scheduler.models import FIELD_LABELS, EquipmentStatus, Reservation, ReservationStatus
 from lab_scheduler.storage import Snapshot, Storage
+from lab_scheduler.ui import data_service as ds
 from lab_scheduler.ui.data_service import DataService
 from lab_scheduler.ui.gantt_view import GanttView
 from lab_scheduler.ui.legend import LegendWidget
@@ -40,6 +45,11 @@ class MainWindow(QMainWindow):
         self.data.failed.connect(self._on_failed)
         self.gantt.create_requested.connect(self._new_test)
         self.gantt.edit_requested.connect(self._edit_test)
+        self.gantt.move_requested.connect(self._move_test)
+        # rychlé úpravy přímo v Ganttu (přesun, délka): request_id → (stav, ze kterého změna vychází, moje pole)
+        self._quick: dict[str, tuple[Reservation, dict]] = {}
+        self.data.saved.connect(self._on_quick_saved)
+        self.data.save_failed.connect(self._on_quick_failed)
 
         self._timer = QTimer(self)
         self._timer.setInterval(config.SYNC_INTERVAL_MS)
@@ -148,6 +158,61 @@ class MainWindow(QMainWindow):
         res = self._last_snapshot.reservations.get(res_id) if self._last_snapshot else None
         if self.gantt.cfg.editable and res:
             TestDialog(self.data, self._last_snapshot, res, False, self).exec()
+
+    def _move_test(self, res_id: str, equipment_id: str, start: date, end: date) -> None:
+        """Přetažený blok: při přetížení nebo nedostupném zařízení se zeptat, pak uložit."""
+        snapshot = self._last_snapshot
+        res = snapshot.reservations.get(res_id) if snapshot else None
+        equipment = next((e for e in snapshot.equipment.items if e.id == equipment_id), None) if snapshot else None
+        if res is None or equipment is None:
+            return
+        moved = dataclasses.replace(res, equipment_id=equipment_id, start_date=start, end_date=end)
+        warnings = []
+        if res.status is not ReservationStatus.CANCELLED:
+            others = [r for r in snapshot.reservations.values() if r.equipment_id == equipment_id]
+            if over := conflict_days(moved, others, equipment.capacity):
+                warnings.append(f"překročí kapacitu zařízení {equipment.name} ({len(over)} d)")
+        if equipment.status in (EquipmentStatus.BROKEN, EquipmentStatus.MAINTENANCE):
+            warnings.append(f"zařízení {equipment.name} je v poruše / údržbě")
+        if warnings and QMessageBox.question(
+            self, "Přesunout test?", f"Test „{res.title}“ po přesunu " + " a ".join(warnings) + ".\n\nPřesto přesunout?"
+        ) != QMessageBox.StandardButton.Yes:
+            self.gantt.set_data(snapshot)  # vrátit blok na původní místo
+            return
+        self._quick_save(res, changed_fields(res, moved))
+
+    def _quick_save(self, loaded: Reservation, mine: dict) -> None:
+        """Uloží změnu provedenou přímo v Ganttu (jen změněná pole nad verzí `loaded`)."""
+        request_id = self.data.save(dataclasses.replace(loaded, **mine))
+        self._quick[request_id] = (loaded, mine)
+        self.statusBar().showMessage("Ukládám…")
+
+    def _on_quick_saved(self, request_id: str, obj: object) -> None:
+        """Rychlá úprava uložena (data se obnoví samy)."""
+        if self._quick.pop(request_id, None) is not None:
+            self.statusBar().showMessage(f"Uloženo: {obj.title}", 4000)
+
+    def _on_quick_failed(self, request_id: str, kind: str, message: str, current: object) -> None:
+        """Rychlá úprava neprošla: cizí změnu jiných polí sloučit, při kolizi se zeptat, jinak vrátit blok."""
+        entry = self._quick.pop(request_id, None)
+        if entry is None:
+            return
+        loaded, mine = entry
+        self.statusBar().clearMessage()
+        if kind == ds.CONFLICT:
+            merged, collisions = merge_onto(current, loaded, mine)
+            names = ", ".join(FIELD_LABELS[n] for n in collisions)
+            if not collisions or QMessageBox.question(
+                self, "Test mezitím změnil někdo jiný",
+                f"{current.updated_by or 'Jiný uživatel'} mezitím změnil u testu „{current.title}“: {names}."
+                "\n\nPřepsat vaší změnou?",
+            ) == QMessageBox.StandardButton.Yes:
+                self._quick_save(current, changed_fields(current, merged))
+                return
+        else:
+            QMessageBox.warning(self, "Neuloženo", message)
+        if self._last_snapshot:
+            self.gantt.set_data(self._last_snapshot)  # blok zpět podle dat z disku
 
     def _on_failed(self, message: str) -> None:
         """Složka nedostupná – ponechat poslední data a zobrazit varování."""
