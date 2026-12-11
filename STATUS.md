@@ -10,17 +10,20 @@ Fáze 1 – datová vrstva: `models`, `storage`, `capacity`, `holidays` s testy;
 
 - Revize původní specifikace, přepis do `docs/specs/lab-scheduler.md` (zámek + verze, retry, sync ve vlákně, archivace, `cancelled`, undo, offline režim, TV jen pro čtení).
 - Kostra projektu: git, uv, Python 3.12, `pyside6-essentials` (ověřen import), pytest.
-- Task 1: `models.py` + `serialization.py` (schéma jen v dataclasses), továrny `tests/factories.py`, generátor `tools/make_sample_data.py`; 15 testů zelených.
+- Task 1: `models.py` + `serialization.py` (schéma jen v dataclasses), továrny `tests/factories.py`, generátor `tools/make_sample_data.py`.
+- Task 2: `fsio.py` – atomický zápis, retry s jitterem, souborový zámek s TTL podle času serveru; souběžný test 2 zapisovatelé + agresivní čtenář stabilní (5× za sebou). Celkem 22 testů.
 
 ## Rozpracováno
 
-- Fáze 1 podle `docs/plans/faze-1-datova-vrstva.md` – hotový task 1 ze 7.
+- Fáze 1 podle `docs/plans/faze-1-datova-vrstva.md` – hotové tasky 1–2 ze 7.
 
 ## Další krok
 
-1. Task 2 plánu – `fsio.py` (atomický zápis, zámek, retry) + testy.
+1. Task 3 plánu – `audit.py` + `storage.py` + testy 2 klientů.
 2. Dodat ukázku stávajícího Excelu (pro import ve fázi 4).
 
 ## Otevřené otázky / slepé uličky
 
 - Viz spec, kap. 8.
+- Pilot (SMB): změřit, zda retry (~2–3 s) stačí; případné zlepšení = čtení přes `CreateFileW` s `FILE_SHARE_DELETE`, aby čtenáři neblokovali `os.replace` (chování přes SMB neověřené).
+- ❌ Retry 5× s pevným backoffem (~0,75 s) – při souběžném čtení se pokusy trefovaly do rytmu čtenáře a zápis selhal. Nahrazeno jitterem a 10 pokusy.
