@@ -17,7 +17,7 @@ from PySide6.QtGui import QFont, QGuiApplication
 from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout
 
 from lab_scheduler import config
-from lab_scheduler.models import TEST_FIELD_LABELS
+from lab_scheduler.models import TEST_FIELD_LABELS, ReservationStatus
 from lab_scheduler.ui.block_info import BlockInfo
 from lab_scheduler.ui.block_style import STATUS_LABELS
 
@@ -123,6 +123,9 @@ class PopupCard(QFrame):
         """Vloží HTML a zapamatuje si cestu ke složce pro odkaz."""
         html, self._folder = content()
         self._label.setText(html)
+        # zalamovaný text: výška závisí na šířce; bez pevné výšky dá adjustSize() menší rozměr, než
+        # pak vynutí layout, a Windows hlásí „QWindowsWindow::setGeometry: Unable to set geometry“
+        self._label.setFixedHeight(self._label.heightForWidth(self._label.width()))
         self.adjustSize()
 
     def _on_link(self, href: str) -> None:
@@ -185,6 +188,8 @@ def card_html(info: BlockInfo, link: bool) -> str:
         for label, value in rows
     )
     parts = [f"<div style='font-size:120%'><b>{escape(info.title)}</b></div>", f"<table cellspacing='2'>{table}</table>"]
+    if len(info.siblings) > 1:
+        parts.append(_siblings_html(info))
     if info.missing:
         parts.append(f"<div style='color:{config.CARD_WARN}'>⚠ Chybí: " + ", ".join(info.missing) + "</div>")
     if test and test.comments:
@@ -198,6 +203,27 @@ def card_html(info: BlockInfo, link: bool) -> str:
     if who or when:
         parts.append(f"<div style='color:{config.CARD_MUTED}; font-size:85%'>Změnil: {who} {when}</div>")
     return "".join(parts)
+
+
+def _siblings_html(info: BlockInfo) -> str:
+    """Seznam všech rezervací testu podle termínu; ta pod myší je tučně se šipkou, zrušené přeškrtnuté."""
+    index = info.index
+    rows = []
+    for res in info.siblings:
+        state = index.states.get(res.state_id)
+        cells = (
+            "▸" if res.id == info.res.id else "",
+            f"{res.start_date:%d.%m.}–{res.end_date:%d.%m.}",
+            escape(index.purposes.get(res.purpose_id, "–")),
+            escape(index.equipment.get(res.equipment_id, res.equipment_id)),
+            escape(state.icon) if state else "",
+        )
+        style = "font-weight:bold" if res.id == info.res.id else f"color:{config.CARD_MUTED}"
+        if res.status is ReservationStatus.CANCELLED:
+            style += "; text-decoration:line-through"  # v Ganttu se nezobrazuje, tady je vidět, že byla zrušena
+        rows.append(f"<tr style='{style}'>" + "".join(f"<td style='padding-right:6px'>{c}</td>" for c in cells) + "</tr>")
+    return (f"<div style='margin-top:4px'><b>Rezervace testu ({len(info.siblings)})</b></div>"
+            f"<table cellspacing='1'>{''.join(rows)}</table>")
 
 
 def _multiline(text: str) -> str:

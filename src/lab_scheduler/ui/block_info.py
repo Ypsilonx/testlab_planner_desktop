@@ -1,8 +1,13 @@
-"""Údaje o rezervaci dohledané z dat (test, projekt, účel, osoby) – podklad pro blok v Ganttu i kartu."""
+"""Údaje o rezervaci dohledané z dat (test, projekt, účel, osoby, ostatní rezervace testu).
+
+Podklad pro blok v Ganttu i kartu. `InfoIndex` se sestaví jednou za načtení dat, aby se
+pro každý blok nemusely znovu procházet všechny seznamy.
+"""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from collections import defaultdict
+from dataclasses import dataclass
 
 from lab_scheduler.models import (
     RESERVATION_FIELD_LABELS,
@@ -23,17 +28,39 @@ _NO_BADGE = {ReservationStatus.DONE, ReservationStatus.CANCELLED}
 UNKNOWN_TEST = "(neznámý test)"
 
 
+class InfoIndex:
+    """Vyhledávací tabulky nad jedním `Snapshot` (id → objekt / název, rezervace podle testu)."""
+
+    def __init__(self, snapshot: Snapshot) -> None:
+        self.tests = snapshot.tests
+        self.projects = {p.id: p for p in snapshot.projects.items}
+        self.states = {s.id: s for s in snapshot.test_states.items}
+        self.purposes = {p.id: p.name for p in snapshot.purposes.items}
+        self.people = {p.id: p.name for p in snapshot.people.items}
+        self.equipment = {e.id: e.name for e in snapshot.equipment.items}
+        by_test: dict[str, list[Reservation]] = defaultdict(list)
+        for res in snapshot.reservations.values():
+            by_test[res.test_id].append(res)
+        for group in by_test.values():
+            group.sort(key=lambda r: (r.start_date, r.end_date))
+        self.by_test = dict(by_test)
+
+    def info(self, res: Reservation) -> BlockInfo:
+        """Sestaví `BlockInfo` pro rezervaci."""
+        return BlockInfo(res, self.tests.get(res.test_id), self)
+
+    def person(self, person_id: str) -> str:
+        """Jméno osoby podle id (neznámé id se ukáže tak, jak je uložené)."""
+        return self.people.get(person_id, person_id)
+
+
 @dataclass
 class BlockInfo:
     """Vše, co blok a karta potřebují vědět o jedné rezervaci."""
 
     res: Reservation
     test: Test | None  # None = rezervace odkazuje na neexistující test („sirotek“)
-    equipment_name: str
-    project: Project | None
-    state: TestState | None
-    purpose: str  # název účelu (prázdný, když účel chybí v konfiguraci)
-    people: dict[str, str] = field(default_factory=dict)  # Person.id → jméno
+    index: InfoIndex
 
     @property
     def title(self) -> str:
@@ -41,9 +68,30 @@ class BlockInfo:
         return self.test.title if self.test else UNKNOWN_TEST
 
     @property
+    def project(self) -> Project | None:
+        """Projekt testu (určuje barvu bloku); sirotek je bez projektu → šedý."""
+        return self.index.projects.get(self.test.project_id) if self.test else None
+
+    @property
+    def state(self) -> TestState | None:
+        """Stav provozu této rezervace."""
+        return self.index.states.get(self.res.state_id)
+
+    @property
+    def purpose(self) -> str:
+        """Název účelu (prázdný, když účel v konfiguraci chybí)."""
+        return self.index.purposes.get(self.res.purpose_id, "")
+
+    @property
+    def equipment_name(self) -> str:
+        """Název zařízení rezervace."""
+        return self.index.equipment.get(self.res.equipment_id, self.res.equipment_id)
+
+    @property
     def label(self) -> str:
         """Text bloku: emoji stavu provozu, název testu a účel."""
-        icon = f"{self.state.icon} " if self.state and self.state.icon else ""
+        state = self.state
+        icon = f"{state.icon} " if state and state.icon else ""
         return f"{icon}{self.title}" + (f" · {self.purpose}" if self.purpose else "")
 
     @property
@@ -56,20 +104,11 @@ class BlockInfo:
             RESERVATION_FIELD_LABELS[f] for f in missing_fields(self.res, RESERVATION_RECOMMENDED)
         ]
 
+    @property
+    def siblings(self) -> list[Reservation]:
+        """Všechny aktivní rezervace téhož testu včetně této, seřazené podle termínu."""
+        return self.index.by_test.get(self.res.test_id, [self.res])
+
     def person(self, person_id: str) -> str:
-        """Jméno osoby podle id (neznámé id se ukáže tak, jak je uložené)."""
-        return self.people.get(person_id, person_id)
-
-
-def build_info(res: Reservation, snapshot: Snapshot, equipment_name: str) -> BlockInfo:
-    """Sestaví `BlockInfo` pro rezervaci z načtených dat."""
-    test = snapshot.tests.get(res.test_id)
-    return BlockInfo(
-        res=res,
-        test=test,
-        equipment_name=equipment_name,
-        project=next((p for p in snapshot.projects.items if test and p.id == test.project_id), None),
-        state=next((s for s in snapshot.test_states.items if s.id == res.state_id), None),
-        purpose=next((p.name for p in snapshot.purposes.items if p.id == res.purpose_id), ""),
-        people={p.id: p.name for p in snapshot.people.items},
-    )
+        """Jméno osoby podle id."""
+        return self.index.person(person_id)

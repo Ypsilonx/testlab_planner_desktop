@@ -105,7 +105,7 @@ mají stejný mechanismus: verze, zámek, audit. Ukládají se obecnou metodou `
 - Gantt, karta a legenda minimálně napojené (název a projekt z testu); dialog do A3 vypnutý.
 - Ověření: testy souběhu nad testem i rezervací; aplikace načte nová ukázková data, přetahování funguje.
 
-### A2. Zobrazení testu s více rezervacemi
+### A2. Zobrazení testu s více rezervacemi ✅
 - Text bloku „název · účel“, karta se seznamem rezervací testu, zvýraznění sourozenců po najetí.
 - Ověření: screenshot – test se 4 rezervacemi, zvýraznění a karta.
 

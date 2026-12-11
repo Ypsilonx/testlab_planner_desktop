@@ -20,7 +20,7 @@ from lab_scheduler.capacity import conflict_days
 from lab_scheduler.holidays import holiday_name
 from lab_scheduler.models import Equipment, Reservation
 from lab_scheduler.storage import Snapshot
-from lab_scheduler.ui.block_info import build_info
+from lab_scheduler.ui.block_info import InfoIndex
 from lab_scheduler.ui.layout import RowLayout, build_rows, total_lanes
 from lab_scheduler.ui.popup_card import PopupCard
 from lab_scheduler.ui.reservation_item import ReservationItem
@@ -76,7 +76,8 @@ class GanttView(QGraphicsView):
         self.cfg = cfg
         self._equipment: list[Equipment] = []
         self._reservations: list[Reservation] = []
-        self._snapshot: Snapshot | None = None
+        self._index: InfoIndex | None = None
+        self._hover_test: str | None = None  # test, jehož bloky jsou zvýrazněné
         self.rows: list[RowLayout] = []
         self.orphans: list[Reservation] = []
         self._items: dict[str, ReservationItem] = {}
@@ -89,6 +90,12 @@ class GanttView(QGraphicsView):
         # TV nemá lištu → návrat na dnešek tlačítkem v rohu hlavičky
         self.today_button = QToolButton(self.viewport())
         self.today_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        # vlastní pozadí: bez něj je tlačítko průhledné a bílý text systémového tmavého motivu
+        # na světlé hlavičce skoro nejde přečíst
+        self.today_button.setStyleSheet(
+            f"QToolButton {{ background: {config.TODAY_BUTTON_BG}; color: white; border: none; border-radius: 4px; }}"
+            f" QToolButton:hover {{ background: {config.TODAY_LINE}cc; }}"
+        )
         self.today_button.clicked.connect(self.scroll_to_today)
         self._fonts()
 
@@ -104,7 +111,7 @@ class GanttView(QGraphicsView):
             return
         self._equipment = snapshot.equipment.items
         self._reservations = list(snapshot.reservations.values())
-        self._snapshot = snapshot
+        self._index = InfoIndex(snapshot)
         self._rebuild()
 
     def set_config(self, cfg: ViewConfig) -> None:
@@ -186,7 +193,7 @@ class GanttView(QGraphicsView):
             for res in row.reservations:
                 lane = row.lanes[res.id]
                 item = ReservationItem(
-                    build_info(res, self._snapshot, row.equipment.name),
+                    self._index.info(res),
                     ((res.end_date - res.start_date).days + 1) * cfg.day_width,
                     res.slots_used * cfg.slot_height,
                     self.font_block,
@@ -196,6 +203,7 @@ class GanttView(QGraphicsView):
                 scene.addItem(item)
                 self._items[res.id] = item
         self._place_today_button()
+        self._highlight_test(self._hover_test)
         # otevřená karta dostane čerstvá data (nebo se zavře, když test zmizel)
         shown = self._items.get(self.card.current_key or "")
         self.card.refresh((lambda: shown.card(self.cfg.card_link)) if shown else None)
@@ -326,6 +334,7 @@ class GanttView(QGraphicsView):
             self.viewport().setCursor(Qt.CursorShape.SizeHorCursor)  # okraj bloku = změna délky
         else:
             self.viewport().unsetCursor()
+        self._highlight_test(item.res.test_id if item and len(item.info.siblings) > 1 else None)
         if item is None:
             self.card.unhover()
         else:
@@ -377,6 +386,12 @@ class GanttView(QGraphicsView):
         drag.conflicts = conflict_days(candidate, others, row.equipment.capacity)
         self.viewport().update()
 
+    def _highlight_test(self, test_id: str | None) -> None:
+        """Zvýrazní obrysem všechny bloky testu `test_id` (None = žádný)."""
+        self._hover_test = test_id
+        for item in self._items.values():
+            item.set_highlighted(test_id is not None and item.res.test_id == test_id)
+
     def _end_drag_view(self) -> None:
         """Po zrušeném přetahování vrátí zobrazení do stavu podle dat (i odložených ze syncu)."""
         self.viewport().unsetCursor()
@@ -418,6 +433,7 @@ class GanttView(QGraphicsView):
             return True
         if event.type() == QEvent.Type.Leave:
             self.card.unhover()  # myš opustila plán (třeba přes okraj okna)
+            self._highlight_test(None)
         return super().viewportEvent(event)
 
     def wheelEvent(self, event: QWheelEvent) -> None:  # noqa: N802 – Qt API

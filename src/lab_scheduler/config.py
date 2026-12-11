@@ -71,6 +71,8 @@ NO_PROJECT_FILL = "#9aa4b2"  # test bez projektu / s neznámým projektem
 RUNNING_BORDER = "#16a34a"  # výrazný zelený okraj běžícího testu
 PAUSED_BORDER = "#f97316"  # oranžový okraj pozastaveného testu
 STATUS_BORDER_WIDTH = 3.0  # px, okraj běžícího / pozastaveného testu
+SIBLING_OUTLINE = "#0f172a"  # obrys všech bloků testu, nad jehož blokem je myš
+SIBLING_OUTLINE_WIDTH = 2.5  # px
 TENTATIVE_LIGHTEN = 0.55  # předběžný test: podíl bílé ve výplni (0 = plná barva projektu)
 TENTATIVE_HATCH_ALPHA = 110  # průhlednost šrafování předběžného testu (0–255; méně = jemnější)
 DONE_MUTE = 0.65  # hotový test: podíl šedé ve výplni
@@ -96,6 +98,7 @@ HOLIDAY_TEXT = "#b4531a"
 ROW_ALT_BG = "#fafbfd"
 OVERBOOKED_BG = "#f8c9c9"
 TODAY_LINE = "#e02424"
+TODAY_BUTTON_BG = "#e02424"  # tlačítko „Dnes“ v TV (bílý text; barva jako čára dneška)
 HEADER_BG = "#f7f8fa"
 HEADER_TEXT = "#30343c"
 LABEL_BG = "#ffffff"

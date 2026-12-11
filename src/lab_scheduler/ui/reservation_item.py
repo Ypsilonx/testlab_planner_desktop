@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QRectF
-from PySide6.QtGui import QFont, QPainter
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QGraphicsItem, QStyleOptionGraphicsItem, QWidget
 
+from lab_scheduler import config
 from lab_scheduler.ui.block_info import BlockInfo
 from lab_scheduler.ui.block_style import paint_block
 from lab_scheduler.ui.popup_card import card_html
@@ -19,6 +20,7 @@ class ReservationItem(QGraphicsItem):
         self.info = info
         self.res = info.res
         self.missing = info.missing
+        self.highlighted = False  # obrys: myš je nad některým blokem téhož testu
         self._rect = QRectF(0, 0, width, height)
         self._font = font
 
@@ -34,8 +36,8 @@ class ReservationItem(QGraphicsItem):
         self.update()
 
     def boundingRect(self) -> QRectF:
-        """Oblast, kterou blok kreslí (včetně tlustšího okraje běžícího testu)."""
-        return self._rect.adjusted(-2, -2, 2, 2)
+        """Oblast, kterou blok kreslí (včetně tlustšího okraje běžícího testu a obrysu sourozence)."""
+        return self._rect.adjusted(-3, -3, 3, 3)
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget | None = None) -> None:
         """Vykreslí blok; text bloku začínajícího pod připnutým sloupcem se posune na viditelný okraj."""
@@ -50,6 +52,19 @@ class ReservationItem(QGraphicsItem):
             badge=bool(self.missing),
             text_left=self._visible_left() - self.pos().x(),
         )
+        if self.highlighted:
+            painter.save()
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            painter.setPen(QPen(QColor(config.SIBLING_OUTLINE), config.SIBLING_OUTLINE_WIDTH))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRoundedRect(self._rect.adjusted(-1, -1, 1, 1), 4, 4)
+            painter.restore()
+
+    def set_highlighted(self, on: bool) -> None:
+        """Zapne/vypne obrys sourozence (blok stejného testu jako ten pod myší)."""
+        if self.highlighted != on:
+            self.highlighted = on
+            self.update()
 
     def _visible_left(self) -> float:
         """Scénová x-souřadnice prvního viditelného bodu vpravo od připnutého levého sloupce."""

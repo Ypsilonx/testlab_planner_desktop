@@ -128,6 +128,8 @@ class MainWindow(QMainWindow):
         parts = [f"Aktualizováno {datetime.now():%H:%M:%S}", f"{len(reservations)} rezervací"]
         if self.gantt.orphans:
             parts.append(f"{len(self.gantt.orphans)} na neznámém zařízení")
+        if no_test := sum(1 for r in reservations.values() if r.test_id not in snapshot.tests):
+            parts.append(f"{no_test} bez testu")
         if errors:
             parts.append(f"poškozené soubory: {len(errors)}")
             self.status.setToolTip("\n".join(errors))
