@@ -1,15 +1,12 @@
-"""Blok jednoho testu v Ganttově diagramu (zatím jen zobrazení + tooltip, bez editace)."""
+"""Blok jednoho testu v Ganttově diagramu (zatím jen zobrazení; detaily ukazuje `popup_card`)."""
 
 from __future__ import annotations
-
-from html import escape
 
 from PySide6.QtCore import QRectF
 from PySide6.QtGui import QFont, QPainter
 from PySide6.QtWidgets import QGraphicsItem, QStyleOptionGraphicsItem, QWidget
 
 from lab_scheduler.models import (
-    FIELD_LABELS,
     RECOMMENDED_FIELDS,
     Project,
     Reservation,
@@ -17,7 +14,8 @@ from lab_scheduler.models import (
     TestState,
     missing_fields,
 )
-from lab_scheduler.ui.block_style import STATUS_LABELS, paint_block
+from lab_scheduler.ui.block_style import paint_block
+from lab_scheduler.ui.popup_card import card_html
 
 # U hotových a zrušených testů už chybějící údaje nikoho nezajímají
 _NO_BADGE = {ReservationStatus.DONE, ReservationStatus.CANCELLED}
@@ -38,13 +36,12 @@ class ReservationItem(QGraphicsItem):
     ) -> None:
         super().__init__()
         self.res = res
+        self.equipment_name = equipment_name
         self.project = project
         self.state = state
         self.missing = missing_fields(res, RECOMMENDED_FIELDS) if res.status not in _NO_BADGE else []
         self._rect = QRectF(0, 0, width, height)
         self._font = font
-        self.setAcceptHoverEvents(True)
-        self.setToolTip(_tooltip(res, equipment_name, project, state, self.missing))
 
     def boundingRect(self) -> QRectF:
         """Oblast, kterou blok kreslí (včetně tlustšího okraje běžícího testu)."""
@@ -73,23 +70,6 @@ class ReservationItem(QGraphicsItem):
         return view.horizontalScrollBar().value() + view.cfg.label_width
 
 
-def _tooltip(
-    res: Reservation, equipment_name: str, project: Project | None, state: TestState | None, missing: list[str]
-) -> str:
-    """HTML tooltip s metadaty testu (dočasně – v tasku 4 ho nahradí popup karta)."""
-    days = (res.end_date - res.start_date).days + 1
-    lines = [
-        f"<b>{escape(res.title)}</b>",
-        f"{escape(project.name if project else '(bez projektu)')} · {escape(equipment_name)}",
-        f"{res.start_date:%d.%m.} – {res.end_date:%d.%m.%Y} ({days} d)",
-        f"Stav: {STATUS_LABELS[res.status]}" + (f" · {escape(state.icon)} {escape(state.name)}" if state else ""),
-        f"Sloty: {res.slots_used} · Vlastník: {escape(res.owner)}",
-    ]
-    if res.comments:
-        last = res.comments[-1]
-        lines.append(f"<i>{escape(last.author)}: {escape(last.text)}</i>")
-    if missing:
-        lines.append("<span style='color:#b45309'>Chybí: " + ", ".join(FIELD_LABELS[f] for f in missing) + "</span>")
-    if res.data_folder:
-        lines.append(f"<span style='color:#666'>{escape(res.data_folder)}</span>")
-    return "<br>".join(lines)
+    def card(self, link: bool) -> tuple[str, str]:
+        """Obsah karty s detaily: (html, cesta ke složce)."""
+        return card_html(self.res, self.equipment_name, self.project, self.state, self.missing, link), self.res.data_folder

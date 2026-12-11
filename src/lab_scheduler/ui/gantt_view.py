@@ -12,7 +12,7 @@ from datetime import date, timedelta
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen, QWheelEvent
-from PySide6.QtWidgets import QGraphicsScene, QGraphicsView, QToolTip, QWidget
+from PySide6.QtWidgets import QGraphicsScene, QGraphicsView, QToolButton, QToolTip, QWidget
 
 from lab_scheduler import config
 from lab_scheduler.config import ViewConfig
@@ -20,6 +20,7 @@ from lab_scheduler.holidays import holiday_name
 from lab_scheduler.models import Equipment, Project, Reservation, TestState
 from lab_scheduler.storage import Snapshot
 from lab_scheduler.ui.layout import RowLayout, build_rows, total_lanes
+from lab_scheduler.ui.popup_card import PopupCard
 from lab_scheduler.ui.reservation_item import ReservationItem
 
 WEEKDAYS = ["Po", "Út", "St", "Čt", "Pá", "So", "Ne"]
@@ -51,6 +52,13 @@ class GanttView(QGraphicsView):
         self.test_states: dict[str, TestState] = {}
         self.rows: list[RowLayout] = []
         self.orphans: list[Reservation] = []
+        self._items: dict[str, ReservationItem] = {}
+        self.card = PopupCard()
+        self.viewport().setMouseTracking(True)
+        # TV nemá lištu → návrat na dnešek tlačítkem v rohu hlavičky
+        self.today_button = QToolButton(self.viewport())
+        self.today_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.today_button.clicked.connect(self.scroll_to_today)
         self._fonts()
 
     # --- veřejné API ------------------------------------------------------
@@ -102,6 +110,12 @@ class GanttView(QGraphicsView):
         self.font_block = QFont("Segoe UI", self.cfg.font_pt, weight)
         self.font_label = QFont("Segoe UI", self.cfg.font_pt + 1, weight)
         self.font_header = QFont("Segoe UI", max(self.cfg.font_pt - 1, 7), weight)
+        self.card.set_style(self.cfg.font_pt, self.cfg.card_width)
+        self.today_button.setFont(self.font_label)
+        self.today_button.setText(f"⟲ Dnes {self.today:%d.%m.}")
+        self.today_button.setToolTip("Posunout plán na dnešek")
+        self.today_button.setVisible(self.cfg.today_button)
+        self._place_today_button()
 
     def _fit_to_viewport(self) -> None:
         """TV režim: dopočte šířku dne a výšku slotu tak, aby se plán vešel na obrazovku."""
@@ -128,6 +142,7 @@ class GanttView(QGraphicsView):
         )
         scene = self.scene()
         scene.clear()
+        self._items = {}
         content_height = self.rows[-1].top + self.rows[-1].height if self.rows else 0
         scene.setSceneRect(0, 0, self._x(self.origin + timedelta(days=self.day_count)),
                            cfg.header_height + content_height + 20)
@@ -146,9 +161,49 @@ class GanttView(QGraphicsView):
                 item.setPos(self._x(res.start_date),
                             cfg.header_height + row.top + cfg.row_padding + lane * cfg.slot_height)
                 scene.addItem(item)
+                self._items[res.id] = item
+        self._place_today_button()
+        # otevřená karta dostane čerstvá data (nebo se zavře, když test zmizel)
+        shown = self._items.get(self.card.current_key or "")
+        self.card.refresh((lambda: shown.card(self.cfg.card_link)) if shown else None)
         self.viewport().update()
 
+    def _place_today_button(self) -> None:
+        """Tlačítko „Dnes“ vyplní levý horní roh hlavičky."""
+        margin = 6
+        self.today_button.setGeometry(margin, margin, int(self.cfg.label_width) - 2 * margin,
+                                      int(self.cfg.header_height) - 2 * margin)
+
+    def _item_at(self, pos) -> ReservationItem | None:
+        """Blok testu pod bodem viewportu; připnutá hlavička a levý sloupec bloky zakrývají."""
+        if pos.x() <= self.cfg.label_width or pos.y() <= self.cfg.header_height:
+            return None
+        for item in self.items(pos):
+            if isinstance(item, ReservationItem):
+                return item
+        return None
+
     # --- události ---------------------------------------------------------
+
+    def mouseMoveEvent(self, event) -> None:  # noqa: N802 – Qt API
+        """Najetí na blok → karta s detaily (se zpožděním), mimo blok → zavřít."""
+        super().mouseMoveEvent(event)
+        item = self._item_at(event.position().toPoint())
+        if item is None:
+            self.card.unhover()
+        else:
+            self.card.hover(item.res.id, lambda: item.card(self.cfg.card_link), event.globalPosition().toPoint())
+
+    def scrollContentsBy(self, dx: int, dy: int) -> None:  # noqa: N802 – Qt API
+        """Při posunu plánu karta ztrácí vazbu na blok → zavřít."""
+        self.card.hide_now()
+        super().scrollContentsBy(dx, dy)
+
+    def hideEvent(self, event) -> None:  # noqa: N802 – Qt API
+        """Skryté okno (minimalizace, zavření) nesmí nechat viset kartu."""
+        self.card.hide_now()
+        super().hideEvent(event)
+
 
     def resizeEvent(self, event) -> None:  # noqa: N802 – Qt API
         """V TV režimu se při změně velikosti okna přepočte rozvržení."""
@@ -169,6 +224,8 @@ class GanttView(QGraphicsView):
                 text += f"\n{name}"
             QToolTip.showText(event.globalPos(), text, self.viewport())
             return True
+        if event.type() == QEvent.Type.Leave:
+            self.card.unhover()  # myš opustila plán (třeba přes okraj okna)
         return super().viewportEvent(event)
 
     def wheelEvent(self, event: QWheelEvent) -> None:  # noqa: N802 – Qt API
@@ -352,6 +409,7 @@ class GanttView(QGraphicsView):
         painter.fillRect(corner, QColor(config.HEADER_BG))
         painter.setFont(self.font_label)
         painter.setPen(QColor(config.HEADER_TEXT))
-        painter.drawText(corner.adjusted(10, 0, -6, 0), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                         f"Zařízení · dnes {self.today:%d.%m.%Y}")
+        if not cfg.today_button:  # jinak roh zabírá tlačítko „Dnes“
+            painter.drawText(corner.adjusted(10, 0, -6, 0), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                             f"Zařízení · dnes {self.today:%d.%m.%Y}")
         painter.drawLine(QPointF(cfg.label_width, 0), QPointF(cfg.label_width, cfg.header_height))

@@ -32,6 +32,9 @@ class ViewConfig:
     fit_height: bool = False  # TV: výška slotů se dopočítá, aby se vešla všechna zařízení
     min_slot_height: float = 14.0
     max_slot_height: float = 80.0
+    card_width: int = 380  # px, šířka karty s detaily testu (najetí myší)
+    card_link: bool = True  # klikací odkaz na složku v kartě (TV: jen text)
+    today_button: bool = False  # tlačítko „Dnes“ v levém horním rohu Ganttu (TV nemá lištu)
 
 
 # Pracovní režim – 14" notebook / monitor
@@ -49,13 +52,18 @@ TV = ViewConfig(
     fit_days=28,
     fit_height=True,
     min_slot_height=34.0,  # aby se vešlo tučné písmo; když se zařízení nevejdou, objeví se svislý posuvník
+    card_width=620,
+    card_link=False,
+    today_button=True,
 )
 
+CARD_SHOW_DELAY_MS = 300  # zpoždění karty po najetí na blok
+CARD_HIDE_DELAY_MS = 250  # jak dlouho karta vydrží po odjetí myší (stihne se na ni přejet)
 SYNC_INTERVAL_MS = 5000  # jak často se kontroluje sdílená složka
 TIMELINE_WEEKS_BACK = 12  # rozsah časové osy kolem dneška (scroll)
 TIMELINE_WEEKS_AHEAD = 52
 
-# Bloky testů: výplň = barva projektu, styl = životní cyklus, pruh vlevo = stav provozu
+# Bloky testů: výplň = barva projektu, styl = životní cyklus, emoji před názvem = stav provozu
 NO_PROJECT_FILL = "#9aa4b2"  # test bez projektu / s neznámým projektem
 RUNNING_BORDER = "#16a34a"  # výrazný zelený okraj běžícího testu
 PAUSED_BORDER = "#f97316"  # oranžový okraj pozastaveného testu
@@ -99,3 +107,9 @@ def load_settings() -> dict[str, Any]:
     if not SETTINGS_PATH.exists():
         return {}
     return json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
+
+# Karta s detaily testu
+CARD_BG = "#ffffff"
+CARD_BORDER = "#94a3b8"
+CARD_MUTED = "#64748b"  # popisky a vedlejší údaje
+CARD_WARN = "#b45309"  # chybějící doporučené údaje

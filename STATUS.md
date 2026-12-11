@@ -22,6 +22,7 @@ Fáze 1 – datová vrstva: `models`, `storage`, `capacity`, `holidays` s testy;
 - Fáze 2 / task 1: svátky ČR (`holidays.py`) v Ganttu + tooltip hlavičky.
 - Fáze 2 / task 2: datový model v2 – projekty, stavy provozu, nová pole testu, povinná/doporučená pole; obecné `load_config`/`save_config` + `Snapshot`. 48 testů.
 - Fáze 2 / task 3: vykreslení v2 (`ui/block_style.py`: výplň = projekt, styl = životní cyklus, emoji = stav provozu, auto kontrast, „!“) + legenda ve vysouvacím panelu vpravo (`ui/legend.py`, `ui/side_panel.py`: najetí = náhled, klik/📌/F2 = připnout, pamatuje se; desktop i TV).
+- Fáze 2 / task 4: karta s detaily po najetí myší (`ui/popup_card.py`, odkaz na složku ve vlákně, chyba do stavového řádku) + tlačítko „Dnes“ v rohu hlavičky v TV.
 
 ## Rozpracováno
 
@@ -29,7 +30,7 @@ Fáze 1 – datová vrstva: `models`, `storage`, `capacity`, `holidays` s testy;
 
 ## Další krok
 
-1. Fáze 2 / task 4: popup karta po najetí myší (klikací odkaz na složku) → kontrolní bod 1.
+1. ⏸ Kontrolní bod 1 (vzhled, legenda, karta, čitelnost notebook/TV) → pak task 5 `DataService`.
 2. Zpětná vazba k prototypu (vzhled, čitelnost, TV) průběžně.
 3. Dodat ukázku stávajícího Excelu (pro import ve fázi 4).
 

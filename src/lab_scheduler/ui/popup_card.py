@@ -1,0 +1,197 @@
+"""Karta s detaily testu po najetí myší na blok (nahrazuje tooltip).
+
+Karta je samostatné okno typu ToolTip bez aktivace (nebere fokus hlavnímu oknu). Ukáže se se
+zpožděním, při přejetí na jiný blok se přepne hned (nebliká) a zůstane otevřená, když na ni
+uživatel přejede myší – kvůli klikacímu odkazu na složku s daty.
+"""
+
+from __future__ import annotations
+
+import os
+import threading
+from collections.abc import Callable
+from html import escape
+
+from PySide6.QtCore import QPoint, Qt, QTimer, Signal
+from PySide6.QtGui import QFont, QGuiApplication
+from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout
+
+from lab_scheduler import config
+from lab_scheduler.models import FIELD_LABELS, Project, Reservation, TestState
+from lab_scheduler.ui.block_style import STATUS_LABELS
+
+_FOLDER_LINK = "open-folder"  # href odkazu; skutečná cesta je v `_folder` (UNC by se v URL rozbila)
+_CURSOR_GAP = QPoint(16, 20)  # odstup karty od kurzoru
+
+
+class PopupCard(QFrame):
+    """Plovoucí karta; řízení přes `hover` / `unhover`, obsah přes funkci vracející (html, složka)."""
+
+    folder_failed = Signal(str)  # složku se nepodařilo otevřít (text chyby pro stavový řádek)
+
+    def __init__(self) -> None:
+        super().__init__(None, Qt.WindowType.ToolTip | Qt.WindowType.FramelessWindowHint)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.setFrameShape(QFrame.Shape.Box)
+        self.setStyleSheet(
+            f"PopupCard {{ background: {config.CARD_BG}; border: 1px solid {config.CARD_BORDER}; }}"
+            f" QLabel {{ color: {config.LABEL_TEXT}; }}"
+        )
+        self._label = QLabel()
+        self._label.setTextFormat(Qt.TextFormat.RichText)
+        self._label.setWordWrap(True)
+        self._label.linkActivated.connect(self._on_link)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(10, 8, 10, 8)
+        layout.addWidget(self._label)
+
+        self.current_key: str | None = None
+        self._folder = ""
+        self._pending: tuple[str, Callable[[], tuple[str, str]], QPoint] | None = None
+        self._show_timer = QTimer(self, singleShot=True, interval=config.CARD_SHOW_DELAY_MS)
+        self._show_timer.timeout.connect(self._show_pending)
+        self._hide_timer = QTimer(self, singleShot=True, interval=config.CARD_HIDE_DELAY_MS)
+        self._hide_timer.timeout.connect(self.hide_now)
+
+    # --- řízení -----------------------------------------------------------
+
+    def set_style(self, font_pt: int, width: int) -> None:
+        """Velikost písma a šířka karty podle režimu (Desktop / TV)."""
+        self._label.setFont(QFont("Segoe UI", font_pt))
+        self._label.setFixedWidth(width)
+
+    def hover(self, key: str, content: Callable[[], tuple[str, str]], global_pos: QPoint) -> None:
+        """Myš je nad blokem `key`; `content()` vrátí (html, složka) až ve chvíli zobrazení."""
+        self._hide_timer.stop()
+        if self.isVisible():
+            if key != self.current_key:
+                self._show(key, content, global_pos)  # přejetí na jiný blok: hned, bez bliknutí
+            return
+        self._pending = (key, content, global_pos)
+        if not self._show_timer.isActive():
+            self._show_timer.start()
+
+    def unhover(self) -> None:
+        """Myš opustila blok – karta se zavře s malým zpožděním (dá se na ni ještě přejet)."""
+        self._show_timer.stop()
+        self._pending = None
+        if self.isVisible():
+            self._hide_timer.start()
+
+    def refresh(self, content: Callable[[], tuple[str, str]] | None) -> None:
+        """Po obnovení dat: aktualizuje obsah otevřené karty, `None` = test zmizel → zavřít."""
+        if not self.isVisible():
+            return
+        if content is None:
+            self.hide_now()
+        else:
+            self._set_content(content)
+
+    def hide_now(self) -> None:
+        """Okamžitě zavře kartu (scroll, zoom, odchod z okna)."""
+        self._show_timer.stop()
+        self._hide_timer.stop()
+        self._pending = None
+        self.current_key = None
+        self.hide()
+
+    # --- vnitřní ----------------------------------------------------------
+
+    def _show_pending(self) -> None:
+        """Uplynulo zpoždění – ukázat kartu pro blok, nad kterým myš zůstala."""
+        if self._pending:
+            self._show(*self._pending)
+            self._pending = None
+
+    def _show(self, key: str, content: Callable[[], tuple[str, str]], global_pos: QPoint) -> None:
+        """Naplní kartu a umístí ji vedle kurzoru tak, aby nepřesáhla obrazovku."""
+        self.current_key = key
+        self._set_content(content)
+        self.adjustSize()
+        pos = global_pos + _CURSOR_GAP
+        screen = QGuiApplication.screenAt(global_pos) or QGuiApplication.primaryScreen()
+        area = screen.availableGeometry()
+        if pos.x() + self.width() > area.right():
+            pos.setX(global_pos.x() - self.width() - _CURSOR_GAP.x())
+        if pos.y() + self.height() > area.bottom():
+            pos.setY(global_pos.y() - self.height() - _CURSOR_GAP.y())
+        self.move(max(pos.x(), area.left()), max(pos.y(), area.top()))
+        self.show()
+
+    def _set_content(self, content: Callable[[], tuple[str, str]]) -> None:
+        """Vloží HTML a zapamatuje si cestu ke složce pro odkaz."""
+        html, self._folder = content()
+        self._label.setText(html)
+        self.adjustSize()
+
+    def _on_link(self, href: str) -> None:
+        """Klik na odkaz: otevře složku v Průzkumníku ve vlákně (nedostupná UNC cesta blokuje)."""
+        if href == _FOLDER_LINK and self._folder:
+            threading.Thread(target=self._open_folder, args=(self._folder,), daemon=True).start()
+
+    def _open_folder(self, path: str) -> None:
+        """Běží mimo GUI vlákno; chybu pošle signálem (Qt ho doručí do GUI vlákna)."""
+        try:
+            os.startfile(path)  # noqa: S606 – otevření složky v Průzkumníku je účel
+        except OSError as exc:
+            self.folder_failed.emit(f"Složku nelze otevřít: {path} ({exc.strerror or exc})")
+
+    def enterEvent(self, event) -> None:  # noqa: N802 – Qt API
+        """Myš přejela na kartu – nezavírat."""
+        self._hide_timer.stop()
+
+    def leaveEvent(self, event) -> None:  # noqa: N802 – Qt API
+        """Myš kartu opustila – zavřít se zpožděním."""
+        self._hide_timer.start()
+
+
+def card_html(
+    res: Reservation,
+    equipment_name: str,
+    project: Project | None,
+    state: TestState | None,
+    missing: list[str],
+    link: bool,
+) -> str:
+    """HTML obsah karty; `link=False` (TV) zobrazí cestu ke složce jen jako text."""
+    days = (res.end_date - res.start_date).days + 1
+    color = project.color if project else config.NO_PROJECT_FILL
+    project_name = escape(project.name) if project else "(bez projektu)"
+    status = STATUS_LABELS[res.status]
+    if state:
+        status += f" · {escape(state.icon)} {escape(state.name)}"
+
+    rows: list[tuple[str, str]] = [
+        ("Projekt", f"<span style='color:{color}; font-size:120%'>■</span> {project_name}"),
+        ("Zařízení", f"{escape(equipment_name)} · {res.slots_used} slot{'y' if 1 < res.slots_used < 5 else 'ů' if res.slots_used >= 5 else ''}"),
+        ("Termín", f"{res.start_date:%d.%m.} – {res.end_date:%d.%m.%Y} ({days} d)"),
+        ("Stav", status),
+    ]
+    for field in ("responsible", "order_number", "samples", "procedure", "note"):
+        value = getattr(res, field)
+        if value:
+            rows.append((FIELD_LABELS[field], escape(value).replace("\n", "<br>")))
+    if res.data_folder:
+        folder = escape(res.data_folder)
+        rows.append((FIELD_LABELS["data_folder"], f"<a href='{_FOLDER_LINK}'>📁 {folder}</a>" if link else folder))
+
+    table = "".join(
+        f"<tr><td style='color:{config.CARD_MUTED}; padding-right:8px'>{label}</td><td>{value}</td></tr>"
+        for label, value in rows
+    )
+    parts = [f"<div style='font-size:120%'><b>{escape(res.title)}</b></div>", f"<table cellspacing='2'>{table}</table>"]
+    if missing:
+        parts.append(
+            f"<div style='color:{config.CARD_WARN}'>⚠ Chybí: " + ", ".join(FIELD_LABELS[f] for f in missing) + "</div>"
+        )
+    if res.comments:
+        last = res.comments[-1]
+        parts.append(
+            f"<div style='color:{config.CARD_MUTED}'><i>💬 {escape(last.author)} ({last.time:%d.%m. %H:%M}): "
+            f"{escape(last.text)}</i></div>"
+        )
+    who = escape(res.updated_by or res.owner)
+    when = f"{res.updated_at:%d.%m.%Y %H:%M}" if res.updated_at else ""
+    if who or when:
+        parts.append(f"<div style='color:{config.CARD_MUTED}; font-size:85%'>Změnil: {who} {when}</div>")
+    return "".join(parts)

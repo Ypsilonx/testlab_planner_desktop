@@ -57,7 +57,7 @@ mají stejný mechanismus: verze, zámek, audit. Ukládají se obecnou metodou `
 - `ui/legend.py`: legenda ve vysouvacím panelu `ui/side_panel.py`, barvy z dat.
 - Ověření: screenshot desktop + TV, všechny kombinace stylů jsou čitelné.
 
-### 4. Popup karta po najetí myší
+### 4. Popup karta po najetí myší ✅ (+ tlačítko „Dnes“ v rohu hlavičky v TV)
 - `ui/popup_card.py`: vlastní frameless widget po ~300 ms. Zůstane otevřený, když na něj přejedete myší.
   Obsah: název, projekt (barevně), zařízení, termín a délka, sloty, stav + stav provozu, povinná a vyplněná
   doporučená pole, chybějící doporučená pole (šedě), poslední komentář a **klikací odkaz na složku**

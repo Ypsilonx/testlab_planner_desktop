@@ -31,6 +31,7 @@ class MainWindow(QMainWindow):
         self._build_legend()
         self._build_toolbar(tv_mode)
         self.status = QLabel("Načítám…")
+        self.gantt.card.folder_failed.connect(lambda msg: self.statusBar().showMessage(msg, 10000))
         self.statusBar().addWidget(self.status, 1)
         self._first_load = True
         self._last_snapshot: Snapshot | None = None
@@ -145,6 +146,7 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 – Qt API
         """Zastaví časovač a synchronizační vlákno před zavřením okna."""
         self._timer.stop()
+        self.gantt.card.close()
         self._thread.quit()
         self._thread.wait(3000)
         super().closeEvent(event)
