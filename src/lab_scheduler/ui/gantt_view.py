@@ -1,0 +1,325 @@
+"""Ganttův diagram: časová osa × zařízení nad `QGraphicsScene`.
+
+Mřížka, víkendy a přetížené dny se kreslí v `drawBackground` (souřadnice scény), bloky testů
+jsou položky scény a připnutá hlavička s levým sloupcem se kreslí v `drawForeground`
+v souřadnicích viewportu – proto zůstávají na místě při scrollování.
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from datetime import date, timedelta
+
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen, QWheelEvent
+from PySide6.QtWidgets import QGraphicsScene, QGraphicsView, QWidget
+
+from lab_scheduler import config
+from lab_scheduler.config import ViewConfig
+from lab_scheduler.models import Equipment, Reservation
+from lab_scheduler.ui.layout import RowLayout, build_rows, total_lanes
+from lab_scheduler.ui.reservation_item import ReservationItem
+
+WEEKDAYS = ["Po", "Út", "St", "Čt", "Pá", "So", "Ne"]
+MONTHS = ["leden", "únor", "březen", "duben", "květen", "červen",
+          "červenec", "srpen", "září", "říjen", "listopad", "prosinec"]
+ZOOM_STEP = 1.15  # násobek šířky dne na jeden krok kolečka
+
+
+class GanttView(QGraphicsView):
+    """Zobrazení plánu; data se předávají přes `set_data`, režim přes `set_config`."""
+
+    def __init__(self, cfg: ViewConfig, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setScene(QGraphicsScene(self))
+        self.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.TextAntialiasing)
+        # Připnutá hlavička a sloupec závisí na scrollu → posouvání bitmapy by je rozmazalo
+        self.setViewportUpdateMode(QGraphicsView.ViewportUpdateMode.FullViewportUpdate)
+        self.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
+
+        self.today = date.today()
+        self.origin = self.today - timedelta(weeks=config.TIMELINE_WEEKS_BACK)
+        self.day_count = (config.TIMELINE_WEEKS_BACK + config.TIMELINE_WEEKS_AHEAD) * 7
+        self.base_cfg = cfg
+        self.cfg = cfg
+        self._equipment: list[Equipment] = []
+        self._reservations: list[Reservation] = []
+        self.rows: list[RowLayout] = []
+        self.orphans: list[Reservation] = []
+        self._fonts()
+
+    # --- veřejné API ------------------------------------------------------
+
+    def set_data(self, equipment: list[Equipment], reservations: list[Reservation]) -> None:
+        """Nahradí zobrazená data a překreslí; pozice scrollu zůstane zachována."""
+        self._equipment = equipment
+        self._reservations = reservations
+        self._rebuild()
+
+    def set_config(self, cfg: ViewConfig) -> None:
+        """Přepne režim zobrazení (Desktop / TV) a posune osu na dnešek."""
+        self.base_cfg = cfg
+        self.cfg = cfg
+        self._fonts()
+        self._rebuild()
+        self.scroll_to_today()
+
+    def scroll_to_today(self) -> None:
+        """Posune osu tak, aby vlevo bylo `weeks_before` týdnů před dneškem (od pondělí)."""
+        monday = self.today - timedelta(days=self.today.weekday()) - timedelta(weeks=self.cfg.weeks_before)
+        self.horizontalScrollBar().setValue(int(self._x(monday) - self.cfg.label_width))
+
+    def zoom(self, factor: float, anchor_viewport_x: float | None = None) -> None:
+        """Změní šířku dne; den pod `anchor_viewport_x` (výchozí střed) zůstane na místě."""
+        if self.cfg.fit_days:
+            return  # v TV režimu se šířka dne dopočítává
+        new_width = min(max(self.cfg.day_width * factor, self.cfg.min_day_width), self.cfg.max_day_width)
+        if anchor_viewport_x is None:
+            anchor_viewport_x = self.viewport().width() / 2
+        bar = self.horizontalScrollBar()
+        anchor_scene_x = bar.value() + anchor_viewport_x
+        day_pos = (anchor_scene_x - self.cfg.label_width) / self.cfg.day_width
+        self.cfg = replace(self.cfg, day_width=new_width)
+        self._rebuild()
+        bar.setValue(int(self.cfg.label_width + day_pos * new_width - anchor_viewport_x))
+
+    # --- geometrie --------------------------------------------------------
+
+    def _x(self, day: date) -> float:
+        """Scénová x-souřadnice levého okraje dne."""
+        return self.cfg.label_width + (day - self.origin).days * self.cfg.day_width
+
+    def _fonts(self) -> None:
+        """Připraví písma podle aktuálního režimu."""
+        weight = QFont.Weight.Bold if self.cfg.bold else QFont.Weight.Normal
+        self.font_block = QFont("Segoe UI", self.cfg.font_pt, weight)
+        self.font_label = QFont("Segoe UI", self.cfg.font_pt + 1, weight)
+        self.font_header = QFont("Segoe UI", max(self.cfg.font_pt - 1, 7), weight)
+
+    def _fit_to_viewport(self) -> None:
+        """TV režim: dopočte šířku dne a výšku slotu tak, aby se plán vešel na obrazovku."""
+        base = self.base_cfg
+        cfg = base
+        if base.fit_days:
+            width = (self.viewport().width() - base.label_width) / base.fit_days
+            cfg = replace(cfg, day_width=max(width, base.min_day_width))
+        if base.fit_height and self._equipment:
+            n_rows, n_lanes = total_lanes(self._equipment, self._reservations)
+            if n_lanes:
+                free = self.viewport().height() - base.header_height - n_rows * 2 * base.row_padding
+                slot = min(max(free / n_lanes, base.min_slot_height), base.max_slot_height)
+                cfg = replace(cfg, slot_height=slot)
+        self.cfg = cfg
+
+    def _rebuild(self) -> None:
+        """Přepočte rozvržení a znovu vytvoří položky scény."""
+        if self.base_cfg.fit_days or self.base_cfg.fit_height:
+            self._fit_to_viewport()
+        cfg = self.cfg
+        self.rows, self.orphans = build_rows(
+            self._equipment, self._reservations, self.today, cfg.slot_height, cfg.row_padding
+        )
+        scene = self.scene()
+        scene.clear()
+        content_height = self.rows[-1].top + self.rows[-1].height if self.rows else 0
+        scene.setSceneRect(0, 0, self._x(self.origin + timedelta(days=self.day_count)),
+                           cfg.header_height + content_height + 20)
+        for row in self.rows:
+            for res in row.reservations:
+                lane = row.lanes[res.id]
+                item = ReservationItem(
+                    res,
+                    row.equipment.name,
+                    ((res.end_date - res.start_date).days + 1) * cfg.day_width,
+                    res.slots_used * cfg.slot_height,
+                    self.font_block,
+                )
+                item.setPos(self._x(res.start_date),
+                            cfg.header_height + row.top + cfg.row_padding + lane * cfg.slot_height)
+                scene.addItem(item)
+        self.viewport().update()
+
+    # --- události ---------------------------------------------------------
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 – Qt API
+        """V TV režimu se při změně velikosti okna přepočte rozvržení."""
+        super().resizeEvent(event)
+        if self.base_cfg.fit_days or self.base_cfg.fit_height:
+            self._rebuild()
+
+    def wheelEvent(self, event: QWheelEvent) -> None:  # noqa: N802 – Qt API
+        """Ctrl+kolečko = zoom časové osy, Shift+kolečko = vodorovný posun."""
+        delta = event.angleDelta().y()
+        if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            self.zoom(ZOOM_STEP if delta > 0 else 1 / ZOOM_STEP, event.position().x())
+            return
+        if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+            bar = self.horizontalScrollBar()
+            bar.setValue(bar.value() - delta)
+            return
+        super().wheelEvent(event)
+
+    # --- kreslení ---------------------------------------------------------
+
+    def _visible_days(self, left: float, right: float) -> range:
+        """Indexy dní (od `origin`) protínající scénový interval x ∈ [left, right]."""
+        first = max(int((left - self.cfg.label_width) // self.cfg.day_width), 0)
+        last = min(int((right - self.cfg.label_width) // self.cfg.day_width) + 1, self.day_count - 1)
+        return range(first, last + 1)
+
+    def drawBackground(self, painter: QPainter, rect: QRectF) -> None:  # noqa: N802 – Qt API
+        """Pruhy řádků, víkendy, přetížené dny a mřížka (scénové souřadnice)."""
+        cfg = self.cfg
+        painter.fillRect(rect, QColor("white"))
+        top = cfg.header_height
+        bottom = top + (self.rows[-1].top + self.rows[-1].height if self.rows else 0)
+        days = self._visible_days(rect.left(), rect.right())
+
+        for i, row in enumerate(self.rows):
+            if i % 2:
+                painter.fillRect(QRectF(rect.left(), top + row.top, rect.width(), row.height), QColor(config.ROW_ALT_BG))
+
+        weekend = QColor(config.WEEKEND_BG)
+        weekend.setAlpha(170)
+        for i in days:
+            day = self.origin + timedelta(days=i)
+            if day.weekday() >= 5:
+                painter.fillRect(QRectF(self._x(day), top, cfg.day_width, bottom - top), weekend)
+
+        over = QColor(config.OVERBOOKED_BG)
+        for row in self.rows:
+            for day in row.overbooked:
+                painter.fillRect(QRectF(self._x(day), top + row.top, cfg.day_width, row.height), over)
+
+        day_pen = QPen(QColor(config.GRID_DAY), 0)
+        week_pen = QPen(QColor(config.GRID_WEEK), 0)
+        for i in days:
+            day = self.origin + timedelta(days=i)
+            if day.weekday() == 0:
+                painter.setPen(week_pen)
+            elif cfg.day_width >= 10:
+                painter.setPen(day_pen)
+            else:
+                continue
+            x = self._x(day)
+            painter.drawLine(QPointF(x, top), QPointF(x, bottom))
+        painter.setPen(day_pen)
+        for row in self.rows:
+            y = top + row.top + row.height
+            painter.drawLine(QPointF(rect.left(), y), QPointF(rect.right(), y))
+
+    def drawForeground(self, painter: QPainter, rect: QRectF) -> None:  # noqa: N802 – Qt API
+        """Čára „dnes“ (scéna) a připnutá hlavička + levý sloupec (viewport)."""
+        cfg = self.cfg
+        x_today = self._x(self.today) + cfg.day_width / 2
+        painter.setPen(QPen(QColor(config.TODAY_LINE), 2))
+        painter.drawLine(QPointF(x_today, cfg.header_height), QPointF(x_today, self.sceneRect().bottom()))
+
+        # Přetížené dny: výrazný pruh u horního okraje řádku – podbarvení pozadí bývá zakryté bloky
+        over = QColor(config.OVERLOAD_TEXT)
+        for row in self.rows:
+            for day in row.overbooked:
+                painter.fillRect(QRectF(self._x(day), cfg.header_height + row.top, cfg.day_width, 4), over)
+
+        painter.save()
+        painter.resetTransform()  # dál se kreslí v souřadnicích viewportu
+        offset = self.mapFromScene(QPointF(0, 0))
+        self._draw_labels(painter, offset.y())
+        self._draw_header(painter, -offset.x())
+        painter.restore()
+
+    def _draw_labels(self, painter: QPainter, dy: float) -> None:
+        """Levý sloupec: tečka stavu zařízení, název a vytížení dnes (např. 2/4)."""
+        cfg = self.cfg
+        width = cfg.label_width
+        height = self.viewport().height()
+        painter.fillRect(QRectF(0, 0, width, height), QColor(config.LABEL_BG))
+        metrics = QFontMetrics(self.font_label)
+        dot = max(cfg.font_pt * 0.9, 8)
+        for row in self.rows:
+            y = cfg.header_height + row.top + dy
+            if y > height or y + row.height < cfg.header_height:
+                continue
+            band = QRectF(0, y, width, row.height)
+            painter.setPen(QPen(QColor(config.GRID_DAY), 0))
+            painter.drawLine(band.bottomLeft(), band.bottomRight())
+
+            eq = row.equipment
+            center_y = y + min(row.height, cfg.slot_height + 2 * cfg.row_padding) / 2
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(config.EQUIPMENT_DOT[eq.status]))
+            painter.drawEllipse(QPointF(10 + dot / 2, center_y), dot / 2, dot / 2)
+
+            painter.setFont(self.font_label)
+            load_text = f"{row.load_today}/{eq.capacity}"
+            load_w = metrics.horizontalAdvance(load_text) + 8
+            overloaded = row.load_today > eq.capacity
+            painter.setPen(QColor(config.OVERLOAD_TEXT if overloaded else config.LABEL_TEXT))
+            text_h = metrics.height()
+            painter.drawText(QRectF(width - load_w - 6, center_y - text_h / 2, load_w, text_h),
+                             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, load_text)
+            name_x = 16 + dot
+            name = metrics.elidedText(eq.name, Qt.TextElideMode.ElideRight, int(width - name_x - load_w - 10))
+            painter.setPen(QColor(config.LABEL_TEXT))
+            painter.drawText(QRectF(name_x, center_y - text_h / 2, width, text_h),
+                             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, name)
+        painter.setPen(QPen(QColor(config.GRID_WEEK), 1))
+        painter.drawLine(QPointF(width, 0), QPointF(width, height))
+
+    def _draw_header(self, painter: QPainter, scroll_x: float) -> None:
+        """Hlavička: horní pás týdny (KW + měsíc), spodní pás dny; víkendy a dnešek zvýrazněné."""
+        cfg = self.cfg
+        vw = self.viewport().width()
+        half = cfg.header_height / 2
+        painter.fillRect(QRectF(0, 0, vw, cfg.header_height), QColor(config.HEADER_BG))
+        painter.setFont(self.font_header)
+        metrics = QFontMetrics(self.font_header)
+
+        days = self._visible_days(scroll_x + cfg.label_width, scroll_x + vw)
+        painter.setClipRect(QRectF(cfg.label_width, 0, vw - cfg.label_width, cfg.header_height))
+        for i in days:
+            day = self.origin + timedelta(days=i)
+            x = self._x(day) - scroll_x
+            cell = QRectF(x, half, cfg.day_width, half)
+            if day.weekday() >= 5:
+                painter.fillRect(cell, QColor(config.WEEKEND_BG))
+            if day == self.today:
+                painter.fillRect(cell, QColor(config.TODAY_LINE))
+            painter.setPen(QColor("white" if day == self.today else config.HEADER_TEXT))
+            if cfg.day_width >= 34:
+                label = f"{WEEKDAYS[day.weekday()]} {day.day}"
+            elif cfg.day_width >= metrics.horizontalAdvance("30") + 4:
+                label = str(day.day)
+            else:
+                label = ""
+            if label:
+                painter.drawText(cell, Qt.AlignmentFlag.AlignCenter, label)
+
+            if day.weekday() == 0 or i == days.start:
+                monday = day - timedelta(days=day.weekday())
+                week_x = self._x(monday) - scroll_x
+                week = QRectF(week_x, 0, 7 * cfg.day_width, half)
+                painter.setPen(QPen(QColor(config.GRID_WEEK), 1))
+                painter.drawLine(QPointF(week_x, 0), QPointF(week_x, cfg.header_height))
+                iso = monday.isocalendar()
+                text = f"KW {iso.week} · {MONTHS[monday.month - 1]} {monday.year}"
+                if metrics.horizontalAdvance(text) > week.width() - 8:
+                    text = f"KW {iso.week}"
+                painter.setPen(QColor(config.HEADER_TEXT))
+                # text týdne drží u levého okraje viewportu, dokud je týden vidět
+                text_rect = QRectF(max(week_x, cfg.label_width) + 4, 0, week.right() - max(week_x, cfg.label_width) - 4, half)
+                painter.drawText(text_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                                 metrics.elidedText(text, Qt.TextElideMode.ElideRight, int(text_rect.width())))
+        painter.setClipping(False)
+
+        painter.setPen(QPen(QColor(config.GRID_WEEK), 1))
+        painter.drawLine(QPointF(cfg.label_width, half), QPointF(vw, half))
+        painter.drawLine(QPointF(0, cfg.header_height), QPointF(vw, cfg.header_height))
+        corner = QRectF(0, 0, cfg.label_width, cfg.header_height)
+        painter.fillRect(corner, QColor(config.HEADER_BG))
+        painter.setFont(self.font_label)
+        painter.setPen(QColor(config.HEADER_TEXT))
+        painter.drawText(corner.adjusted(10, 0, -6, 0), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                         f"Zařízení · dnes {self.today:%d.%m.%Y}")
+        painter.drawLine(QPointF(cfg.label_width, 0), QPointF(cfg.label_width, cfg.header_height))

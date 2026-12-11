@@ -15,6 +15,7 @@ Fáze 1 – datová vrstva: `models`, `storage`, `capacity`, `holidays` s testy;
 - Task 3: `audit.py` (JSONL po klientech, rozbité řádky přeskočí) + `storage.py` (rezervace s verzí a zámkem, `update_reservation` se slučováním, archivace, zařízení s verzí). Testy 2 klientů vč. 2 vláken × 50 zápisů stabilní. 
 - Task 4: `sync.py` – `DirectoryScanner` (přidané/změněné/zmizelé podle mtime+size, výpadek složky nemění stav). 
 - Task 5: `capacity.py` – denní vytížení, přetížené dny, náhled konfliktu při přetahování, greedy rozvržení do podřádků s přetečením. Celkem 39 testů.
+- Prototyp Ganttu (jen čtení): `config.py`, `main.py`, `ui/` (gantt_view, reservation_item, layout, sync_worker, main_window). Ověřeno screenshoty (desktop, zoom, TV) a živým syncem změny od jiného klienta.
 
 ## Rozpracováno
 
@@ -22,8 +23,9 @@ Fáze 1 – datová vrstva: `models`, `storage`, `capacity`, `holidays` s testy;
 
 ## Další krok
 
-1. Prototyp Ganttu jen pro čtení nad `.devdata` (zařízení, časová osa, bloky podle stavu, přetížení, sync, zoom).
-2. Dodat ukázku stávajícího Excelu (pro import ve fázi 4).
+1. Zpětná vazba k prototypu (vzhled, čitelnost, TV) → úpravy.
+2. Pak: tasky 6–7 fáze 1 (svátky, úklid dokumentace) a plán fáze 2 (editace: drag & drop, resize, undo).
+3. Dodat ukázku stávajícího Excelu (pro import ve fázi 4).
 
 ## Otevřené otázky / slepé uličky
 

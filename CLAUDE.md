@@ -6,7 +6,8 @@ Doména: python-uv (desktop-gui) – obecná pravidla jsou ve skillu, tady se ne
 
 ## Spuštění a ověření
 
-- Spustit: `uv run lab-scheduler` *(zatím neexistuje – vznikne ve fázi 2)*
+- Spustit: `uv run lab-scheduler --data-dir .devdata` (`--tv-mode` pro kiosk; jinak `data_dir` z `%APPDATA%\LabScheduler\settings.json`)
+- Vizuální parametry a barvy: `src/lab_scheduler/config.py`
 - Testy: `$env:PYTHONUTF8=1; uv run pytest tests/<soubor>` (továrny dat: `tests/factories.py`)
 - Ukázková data: `uv run python tools/make_sample_data.py` → `.devdata/` (po změně schématu vygenerovat znovu)
 
