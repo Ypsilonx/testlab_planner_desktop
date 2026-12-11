@@ -84,7 +84,7 @@ před pilotem**. Do té doby nejsou ostrá data a testovací se prostě vygeneru
 - `reservation_days(res) -> list[date]` (`end_date` včetně).
 - `daily_load(reservations) -> dict[date, int]` – bez `cancelled`.
 - `overbooked_days(reservations, capacity) -> set[date]`.
-- `assign_lanes(reservations, capacity) -> dict[str, int]` – první slot bloku; blok zabírá
+- `assign_lanes(reservations) -> dict[str, int]`, `lane_count(reservations, lanes, capacity) -> int` – první slot bloku; blok zabírá
   `[lane, lane + slots_used)`. Greedy algoritmus: řazení podle startu, delší napřed. Co se nevejde,
   dostane slot ≥ `capacity` (přetečení se vykreslí pod řádkem, nic nezmizí).
 - `conflict_days(candidate, others, capacity) -> set[date]` – náhled překročení během drag & drop.

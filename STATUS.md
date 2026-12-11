@@ -13,15 +13,16 @@ Fáze 1 – datová vrstva: `models`, `storage`, `capacity`, `holidays` s testy;
 - Task 1: `models.py` + `serialization.py` (schéma jen v dataclasses), továrny `tests/factories.py`, generátor `tools/make_sample_data.py`.
 - Task 2: `fsio.py` – atomický zápis, retry s jitterem, souborový zámek s TTL podle času serveru; souběžný test 2 zapisovatelé + agresivní čtenář stabilní (5× za sebou). 
 - Task 3: `audit.py` (JSONL po klientech, rozbité řádky přeskočí) + `storage.py` (rezervace s verzí a zámkem, `update_reservation` se slučováním, archivace, zařízení s verzí). Testy 2 klientů vč. 2 vláken × 50 zápisů stabilní. 
-- Task 4: `sync.py` – `DirectoryScanner` (přidané/změněné/zmizelé podle mtime+size, výpadek složky nemění stav). Celkem 33 testů.
+- Task 4: `sync.py` – `DirectoryScanner` (přidané/změněné/zmizelé podle mtime+size, výpadek složky nemění stav). 
+- Task 5: `capacity.py` – denní vytížení, přetížené dny, náhled konfliktu při přetahování, greedy rozvržení do podřádků s přetečením. Celkem 39 testů.
 
 ## Rozpracováno
 
-- Fáze 1 podle `docs/plans/faze-1-datova-vrstva.md` – hotové tasky 1–4 ze 7.
+- Fáze 1 podle `docs/plans/faze-1-datova-vrstva.md` – hotové tasky 1–5 ze 7; tasky 6 (svátky) a 7 (úklid dokumentace) odloženy za prototyp.
 
 ## Další krok
 
-1. Task 5 plánu – `capacity.py` (podřádky, přetížení) – potřeba pro prototyp Ganttu.
+1. Prototyp Ganttu jen pro čtení nad `.devdata` (zařízení, časová osa, bloky podle stavu, přetížení, sync, zoom).
 2. Dodat ukázku stávajícího Excelu (pro import ve fázi 4).
 
 ## Otevřené otázky / slepé uličky
