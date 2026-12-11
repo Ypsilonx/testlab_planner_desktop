@@ -29,10 +29,12 @@ CDN, kontrolu aktualizací, telemetrii, online fonty ani svátky). Jediný síť
 ├── reservations\res_<id>.json # aktivní a plánované testy, 1 soubor = 1 test
 ├── reservations\res_<id>.lock # krátkodobý zámek při zápisu (viz 3.2)
 ├── archive\YYYY\              # archivované testy
-└── audit_logs\YYYY-MM_<user>.jsonl  # append-only, každý uživatel jen svůj soubor
+└── audit_logs\YYYY-MM_<user>_<pc>.jsonl  # append-only, každý klient (uživatel + PC) jen svůj soubor
 ```
 
-1. **Atomický zápis:** zápis do `res_<id>.<user>.tmp`, poté `os.replace` na cíl. Nikdy přímý přepis.
+Obecná pravidla tohoto vzoru jsou ve skillu `shared-folder-storage`. Tok dat a záruky: `docs/architecture.md`.
+
+1. **Atomický zápis:** zápis do `<cíl>.<user>_<pc>-<pid>.tmp`, `fsync`, poté `os.replace` na cíl. Nikdy přímý přepis.
 2. **Zámek + verze (řeší TOCTOU):** sekvence „vytvoř `.lock` (`os.open(O_CREAT|O_EXCL)`) → načti verzi z disku
    → porovnej s očekávanou → zapiš `version+1` → smaž `.lock`“. Zámek drží jen milisekundy při zápisu, **ne**
    po dobu otevřeného dialogu. Zámek starší než 30 s se považuje za opuštěný (pád klienta) a smí se přebrat.
@@ -40,19 +42,20 @@ CDN, kontrolu aktualizací, telemetrii, online fonty ani svátky). Jediný síť
    rozcházet: porovná se `mtime` zámku s `mtime` čerstvě zapsaného referenčního souboru na téže složce.
    Nesouhlasí-li verze → konflikt → uživateli se nabídne načtení aktuálního stavu.
 3. **Retry:** každá I/O operace na SMB opakuje `PermissionError` (sdílení souboru jiným klientem)
-   s backoffem (např. 5× 50–800 ms), teprve pak hlásí chybu.
+   s exponenciálním backoffem s náhodným rozptylem (až 10 pokusů, celkem ~2–3 s), teprve pak hlásí chybu.
 4. **Slučitelné změny bez konfliktu:** přidání komentáře se při změně verze automaticky zopakuje nad čerstvými
    daty (načti → připoj → zapiš), uživatel nic neřeší.
 5. **Sync:** pracovní vlákno (ne GUI vlákno – SMB umí zamrznout) každých 5 s projde `reservations/`
-   přes `os.scandir()`, porovná `(mtime, size)` s minulým během a hlásí **nové, změněné i zmizelé** soubory
-   signálem do GUI. Kvůli cache metadat SMB klienta (`DirectoryCacheLifetime`, výchozí 10 s) je reálné
-   zpoždění změn mezi klienty až ~10–15 s – akceptováno.
+   přes `os.scandir()` a porovná `(mtime_ns, size)` s minulým během; sleduje i `config/equipment.json`.
+   Při jakékoli změně načte všechna aktivní data znovu (desítky až stovky souborů = ms) a pošle je signálem
+   do GUI. Kvůli cache metadat SMB klienta (`DirectoryCacheLifetime`, výchozí 10 s) je reálné zpoždění změn
+   mezi klienty až ~10–15 s – akceptováno.
 6. **Mazání:** fyzicky se nemaže; zrušený test má stav `cancelled` (sync i audit zůstávají jednoduché).
 7. **Archivace:** test ve stavu `done`/`cancelled` s `end_date` starším než N dní (výchozí 14, konfigurovatelné)
-   přesune do `archive/YYYY/` ten klient, který to zjistí první (`os.replace`; neúspěch druhého klienta je
-   neškodný). Hotové testy tak zůstanou nějakou dobu vidět v Ganttu (šedě).
-8. **Audit log:** událost = 1 řádek JSONL (čas s offsetem, uživatel, akce, id, změněná pole před/po).
-   Identita z `getpass.getuser()`.
+   přesune do `archive/YYYY/` ten klient, který to zjistí první (pod zámkem přes `os.rename` – cíl nesmí
+   existovat, takže archivuje právě jeden). Hotové testy tak zůstanou nějakou dobu vidět v Ganttu (šedě).
+8. **Audit log:** událost = 1 řádek JSONL (čas s offsetem a mikrosekundami, uživatel, PC, akce, id, změněná
+   pole `[před, po]`; u komentářů jen nově přidané). Identita z `getpass.getuser()` a `socket.gethostname()`.
 9. **Výpadek sítě:** při nedostupné složce banner „Offline – jen pro čtení“, poslední načtený stav zůstává
    zobrazen, po obnovení se pokračuje syncem.
 
@@ -81,7 +84,8 @@ zvýrazní červeně. Při drag & drop / uložení s překročením: varování 
 | Písmo | 10–11 pt | 14–18 pt tučně, vysoký kontrast |
 | Interakce | plná editace | **trvale jen pro čtení** (změny pod účtem kiosku by rozbily audit) |
 
-Přepnutí: `F11`, argument `--tv-mode`, auto při výška > šířka. Rozměry a písma v `ViewConfig` + QSS.
+Přepnutí: `F11`, argument `--tv-mode`, auto při výška > šířka. Rozměry, písma a barvy v `config.py`
+(`ViewConfig` `DESKTOP` / `TV`); TV dopočítá šířku dne na 4 týdny a výšku slotů na výšku obrazovky.
 
 **Gantt:** připnutý levý sloupec (název, tečka stavu zařízení, vytížení dnes `2/4`), připnutá hlavička (KW, dny,
 víkendy a státní svátky ČR podbarvené, červená čára „dnes“). Stavy testů: `tentative` šrafa + čárkovaný okraj,
@@ -98,25 +102,34 @@ zařízení, prohlížeč historie. Export viditelného plánu do CSV (stdlib, o
 
 ```
 src/lab_scheduler/
-├── main.py              # vstup, argumenty (--tv-mode, --data-dir)
-├── config.py            # settings.json, ViewConfig
-├── models.py            # dataclasses + (de)serializace JSON
-├── storage.py           # atomický zápis, zámek, verze, retry, archivace, audit log
-├── sync.py              # scandir polling ve vlákně → signály změn
-├── capacity.py          # součty slotů po dnech, přiřazení do podřádků (lanes)
-├── holidays.py          # státní svátky ČR (vč. Velikonoc)
-├── styles/              # desktop.qss, tv_portrait.qss
-└── ui/                  # main_window, gantt_view, reservation_item, popup_card, dialogs
-tools/import_excel.py    # jednorázový import ze stávajícího Excelu (openpyxl)
-tests/                   # storage (2 „klienti“ nad tmp složkou), capacity, models, holidays
+├── main.py              # vstup, argumenty (--tv-mode, --data-dir), světlé schéma
+├── config.py            # ViewConfig (DESKTOP/TV), barvy, interval syncu, settings.json
+├── models.py            # dataclasses = jediná definice schématu JSON
+├── serialization.py     # obecný převod dataclass ⇄ JSON podle typových anotací
+├── fsio.py              # atomický zápis, retry s jitterem, souborový zámek, čas serveru
+├── audit.py             # audit log (JSONL po klientech)
+├── storage.py           # rezervace/zařízení: verze, konflikty, slučování, archivace
+├── sync.py              # DirectoryScanner – detekce změn (bez Qt)
+├── capacity.py          # vytížení po dnech, přetížení, rozvržení do podřádků (lanes)
+├── holidays.py          # státní svátky ČR (vč. Velikonoc) – fáze 2
+└── ui/
+    ├── main_window.py   # okno, lišta, stavový řádek, QTimer + vlákno syncu
+    ├── sync_worker.py   # polling a načítání dat ve vlákně (ve fázi 2 → data_service.py i se zápisy)
+    ├── layout.py        # rozvržení řádků Ganttu (bez Qt)
+    ├── gantt_view.py    # QGraphicsView: mřížka, připnutá hlavička a sloupec, zoom
+    └── reservation_item.py  # blok testu
+tools/make_sample_data.py  # ukázková data do .devdata/
+tools/import_excel.py      # jednorázový import ze stávajícího Excelu (fáze 4)
+tests/                     # models, fsio, storage (2 klienti), sync, capacity; továrny v factories.py
 ```
 
-`models`, `storage`, `sync` (logika), `capacity`, `holidays` neimportují Qt widgety → testovatelné bez GUI.
+Vše mimo `ui/` a `main.py` neimportuje Qt → testovatelné bez GUI.
 
 ## 7. Milníky
 
-1. **Datová vrstva:** models, storage (zámek, verze, retry, archiv, audit), capacity, holidays + testy.
-2. **Gantt jádro:** zobrazení, sync, drag & drop, resize, undo, Desktop/TV režim.
+1. **Datová vrstva:** models, storage (zámek, verze, retry, archiv, audit), capacity + testy. ✅
+   Prototyp Ganttu jen pro čtení (zobrazení, sync, zoom, Desktop/TV režim). ✅
+2. **Editace v Ganttu:** svátky, zápisy ve vlákně, drag & drop, resize, konflikty v UI, undo, kontextové menu.
 3. **Interakce a správa:** popup, dialogy, komentáře, správa zařízení, historie, CSV export.
 4. **Migrace a nasazení:** kompatibilita schématu mezi verzemi `.exe` (`schema_version` + migrace, zachování
    neznámých polí při uložení, starší klient nad novějšími daty jen čte), import z Excelu, `.exe`, pilotní
@@ -127,10 +140,9 @@ z typů a testovací data se generují nástrojem `tools/make_sample_data.py`.
 
 ## 8. Otevřené otázky
 
-1. **Granularita:** stačí celé dny? *Návrh: ano.*
-2. **`end_date` včetně?** *Návrh: ano (test 14.–22. zabírá i 22.), jak to lidé píšou v Excelu.*
-3. **Podřádky:** blok s `slots_used: 2` je vysoký 2 sloty (řádek zařízení = `capacity` × výška slotu, u velké
-   kapacity strop)? *Návrh: ano, výška ∝ slotům.*
+Rozhodnuto: plánuje se po **celých dnech**, `end_date` je **včetně**, blok je vysoký **`slots_used` slotů**
+(řádek zařízení = kapacita × výška slotu, při přetečení vyšší).
+
 4. **Struktura stávajícího Excelu** – potřeba ukázka (sloupce, jak jsou zapsaná zařízení a data) pro import.
 5. **Distribuce `.exe`:** spouštět ze sdílené složky (snadné aktualizace, ale běžící exe nejde přepsat → launcher
    kopírující do lokálu), nebo instalace na každý PC? Rozhodne se ve fázi 4.

@@ -1,16 +1,39 @@
 # Lab Scheduler – Plánovač zkušebny
 
-Desktopová aplikace pro plánování testů a rezervace zkušebních zařízení. Nahrazuje sdílený Excel: Ganttův diagram, kontrola kapacit, historie změn a souběžná práce více uživatelů nad sdílenou síťovou složkou, bez serveru.
+Desktopová aplikace pro plánování testů a rezervace zkušebních zařízení. Nahrazuje sdílený Excel: Ganttův diagram, kontrola kapacit, historie změn a souběžná práce více uživatelů nad sdílenou síťovou složkou, bez serveru a bez internetu.
 
-Stav: ve vývoji, zatím bez spustitelné verze.
+Stav: ve vývoji – prototyp zobrazení (jen pro čtení), editace se připravuje.
 
-## Vývoj
+## Spuštění (vývoj)
 
 Požadavky: [uv](https://docs.astral.sh/uv/), Windows.
 
 ```powershell
-uv sync          # stáhne Python 3.12 a závislosti
-uv run pytest    # testy
+uv sync                                         # stáhne Python 3.12 a závislosti
+uv run python tools/make_sample_data.py         # ukázková data do .devdata/
+uv run lab-scheduler --data-dir .devdata        # spuštění
+uv run lab-scheduler --data-dir .devdata --tv-mode   # kiosk režim pro TV
+uv run pytest                                   # testy
 ```
 
-Specifikace: [`docs/specs/lab-scheduler.md`](docs/specs/lab-scheduler.md).
+Bez `--data-dir` se cesta ke sdílené složce bere z `%APPDATA%\LabScheduler\settings.json`:
+
+```json
+{ "data_dir": "\\\\server\\lab_planovac" }
+```
+
+## Ovládání
+
+| Akce | Ovládání |
+|---|---|
+| Posun v čase | vodorovný posuvník, `Shift` + kolečko |
+| Zoom časové osy | `Ctrl` + kolečko, `Ctrl` + `+` / `-` |
+| Skok na dnešek | `Home` |
+| TV režim (celá obrazovka, velké písmo) | `F11` |
+| Detail testu | najetí myší na blok |
+
+## Dokumentace
+
+- [Specifikace](docs/specs/lab-scheduler.md) – požadavky, datový model, milníky, otevřené otázky
+- [Architektura](docs/architecture.md) – tok dat, záruky při souběhu a výpadcích, laditelné parametry
+- Vzhled (rozměry, písma, barvy) se ladí v `src/lab_scheduler/config.py`
