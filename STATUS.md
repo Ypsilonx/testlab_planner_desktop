@@ -4,7 +4,7 @@ Aktualizováno: 2026-12-11
 
 ## Cíl
 
-Fáze 1 – datová vrstva: `models`, `storage`, `capacity`, `holidays` s testy; hotovo = testy simulující 2 souběžné klienty nad dočasnou složkou projdou (žádná ztracená změna, konflikt správně hlášen).
+Fáze 2 – editace (`docs/plans/faze-2-editace.md`): hotovo = testy jde v Ganttu založit, upravit, přetáhnout, vrátit (Ctrl+Z) a admin spravuje zařízení/projekty/stavy, vše bezpečně při souběhu více klientů.
 
 ## Hotovo
 
@@ -15,7 +15,7 @@ Fáze 1 – datová vrstva: `models`, `storage`, `capacity`, `holidays` s testy;
 - Task 3: `audit.py` (JSONL po klientech, rozbité řádky přeskočí) + `storage.py` (rezervace s verzí a zámkem, `update_reservation` se slučováním, archivace, zařízení s verzí). Testy 2 klientů vč. 2 vláken × 50 zápisů stabilní. 
 - Task 4: `sync.py` – `DirectoryScanner` (přidané/změněné/zmizelé podle mtime+size, výpadek složky nemění stav). 
 - Task 5: `capacity.py` – denní vytížení, přetížené dny, náhled konfliktu při přetahování, greedy rozvržení do podřádků s přetečením. Celkem 39 testů.
-- Prototyp Ganttu (jen čtení): `config.py`, `main.py`, `ui/` (gantt_view, reservation_item, layout, sync_worker, main_window). Ověřeno screenshoty (desktop, zoom, TV) a živým syncem změny od jiného klienta.
+- Prototyp Ganttu (jen čtení): `config.py`, `main.py`, `ui/` (gantt_view, reservation_item, layout, main_window). Ověřeno screenshoty (desktop, zoom, TV) a živým syncem změny od jiného klienta.
 
 - Dokumentace: `docs/architecture.md`, README (spuštění, ovládání), spec srovnaná se stavem. Nový L1 skill `shared-folder-storage` + sekce PySide6 v `python-uv/references/desktop-gui.md`.
 
@@ -23,14 +23,15 @@ Fáze 1 – datová vrstva: `models`, `storage`, `capacity`, `holidays` s testy;
 - Fáze 2 / task 2: datový model v2 – projekty, stavy provozu, nová pole testu, povinná/doporučená pole; obecné `load_config`/`save_config` + `Snapshot`. 48 testů.
 - Fáze 2 / task 3: vykreslení v2 (`ui/block_style.py`: výplň = projekt, styl = životní cyklus, emoji = stav provozu, auto kontrast, „!“) + legenda ve vysouvacím panelu vpravo (`ui/legend.py`, `ui/side_panel.py`: najetí = náhled, klik/📌/F2 = připnout, pamatuje se; desktop i TV).
 - Fáze 2 / task 4: karta s detaily po najetí myší (`ui/popup_card.py`, odkaz na složku ve vlákně, chyba do stavového řádku) + tlačítko „Dnes“ v rohu hlavičky v TV.
+- Fáze 2 / task 5: `ui/data_service.py` nahradil `sync_worker.py` – synchronizace i zápisy ve vlákně, výsledek signály `saved` / `save_failed(kind)`; ověřeno: cizí zámek → „locked“ po 3 s bez zamrznutí GUI (max. 32 ms), konflikt, slučitelný komentář, zmizelý záznam.
 
 ## Rozpracováno
 
-- Fáze 1 podle `docs/plans/faze-1-datova-vrstva.md` – hotové tasky 1–5 ze 7; tasky 6 (svátky) a 7 (úklid dokumentace) odloženy za prototyp.
+- Fáze 2: tasky 1–5 hotové, další 6–13. Plán fáze 1 (`docs/plans/faze-1-datova-vrstva.md`) se smaže v tasku 13.
 
 ## Další krok
 
-1. ⏸ Kontrolní bod 1 (vzhled, legenda, karta, čitelnost notebook/TV) → pak task 5 `DataService`.
+1. Fáze 2 / task 6: dialog testu (nový + úprava, Ctrl+N, dvojklik, tažení přes prázdné dny).
 2. Zpětná vazba k prototypu (vzhled, čitelnost, TV) průběžně.
 3. Dodat ukázku stávajícího Excelu (pro import ve fázi 4).
 

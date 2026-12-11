@@ -27,7 +27,7 @@ Doména: python-uv (desktop-gui) + shared-folder-storage – obecná pravidla js
 - Schéma JSON = jen dataclasses v `models.py`; do fáze 4 se volně mění (bez migrací), data se generují znovu.
 - Moduly mimo `ui/` a `main.py` nesmí importovat Qt.
 - Každý zápis na sdílený disk jde přes `storage.py` → `fsio.py` – nikdy přímý `open(..., "w")` (výjimka: generátor ukázkových dat do vlastní složky).
-- GUI nesahá na disk přímo, jen přes worker ve vlákně (`ui/sync_worker.py`, ve fázi 2 `DataService`).
+- GUI nesahá na disk přímo, jen přes `DataService` (`ui/data_service.py`, pracovní vlákno + signály).
 - Plánuje se po celých dnech, `end_date` je včetně.
 
 ## Body napojení

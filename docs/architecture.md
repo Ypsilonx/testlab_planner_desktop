@@ -8,12 +8,14 @@ Krátký přehled pro toho, kdo bude aplikaci opravovat nebo rozšiřovat. Detai
 ```
 GUI vlákno                     pracovní vlákno (QThread)          sdílená složka (SMB)
 ──────────────────────         ───────────────────────────        ─────────────────────
-MainWindow ── QTimer 5 s ──▶   SyncWorker.poll()
+MainWindow ── QTimer 5 s ──▶   DataService → _Worker.poll()
   │                              DirectoryScanner.scan()  ──▶     reservations\res_*.json
-  │                              Storage.load_all_…()     ──▶     config\equipment.json
+  │                              Storage.load_all_…()     ──▶     config\*.json
 GanttView ◀── data_loaded ──   (při změně načte vše)
   layout.build_rows()
-  capacity.*                   [fáze 2: DataService – i zápisy]
+  capacity.*
+dialogy ── save/create/update ─▶ _Worker.run() (fronta, po jednom; po úspěchu hned poll)
+        ◀── saved / save_failed(kind: conflict|locked|not_found|io)
                                  Storage.save_reservation()
                                    fsio.file_lock()       ──▶     res_<id>.lock
                                    fsio.atomic_write_json ──▶     .tmp → os.replace
@@ -34,7 +36,8 @@ GanttView ◀── data_loaded ──   (při změně načte vše)
 | Klient spadne uprostřed zápisu | Cílový soubor je buď starý, nebo nový, nikdy rozepsaný; osiřelý zámek převezme jiný klient po 30 s (čas serveru) | `fsio.atomic_write_json`, `fsio.file_lock` |
 | Soubor má zrovna otevřený jiný klient | Opakování s náhodným rozptylem, celkem ~2–3 s | `fsio.retry_io` |
 | Někdo ručně rozbije JSON | Soubor se přeskočí, ostatní se načtou; počet chyb ve stavovém řádku | `storage.load_all_reservations` |
-| Výpadek sítě | Zůstane poslední načtený stav, stavový řádek červeně „Offline“; po obnovení se pokračuje | `ui/sync_worker.py` |
+| Výpadek sítě | Zůstane poslední načtený stav, stavový řádek červeně „Offline“; po obnovení se pokračuje | `ui/data_service.py` |
+| Zámek drží jiný klient (dlouhý zápis, zaseknutý PC) | Zápis po 3 s vzdá → `save_failed` „locked“ s identitou držitele; okno nezamrzne | `ui/data_service.py`, `fsio.LOCK_TIMEOUT` |
 | Hodiny PC se rozcházejí | Nevadí zámkům (měří se časem serveru); audit používá lokální čas klienta | `fsio.server_now` |
 
 ## Laditelné parametry

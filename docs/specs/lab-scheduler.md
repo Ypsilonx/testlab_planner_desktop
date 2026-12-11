@@ -124,7 +124,7 @@ src/lab_scheduler/
 ├── holidays.py          # státní svátky ČR (vč. Velikonoc) – fáze 2
 └── ui/
     ├── main_window.py   # okno, lišta, stavový řádek, QTimer + vlákno syncu
-    ├── sync_worker.py   # polling a načítání dat ve vlákně (ve fázi 2 → data_service.py i se zápisy)
+    ├── data_service.py  # synchronizace i zápisy ve vlákně, výsledky signály
     ├── layout.py        # rozvržení řádků Ganttu (bez Qt)
     ├── gantt_view.py    # QGraphicsView: mřížka, připnutá hlavička a sloupec, zoom
     └── reservation_item.py  # blok testu

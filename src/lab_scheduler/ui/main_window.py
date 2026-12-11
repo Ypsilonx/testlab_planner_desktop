@@ -4,22 +4,20 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from PySide6.QtCore import QSettings, QThread, QTimer, Signal
+from PySide6.QtCore import QSettings, QTimer
 from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
 from PySide6.QtWidgets import QLabel, QMainWindow, QScrollArea, QToolBar
 
 from lab_scheduler import config
 from lab_scheduler.storage import Snapshot, Storage
+from lab_scheduler.ui.data_service import DataService
 from lab_scheduler.ui.gantt_view import GanttView
 from lab_scheduler.ui.legend import LegendWidget
 from lab_scheduler.ui.side_panel import SlideOutHost
-from lab_scheduler.ui.sync_worker import SyncWorker
 
 
 class MainWindow(QMainWindow):
-    """Hlavní okno plánovače (prototyp: jen pro čtení)."""
-
-    poll_requested = Signal()
+    """Hlavní okno plánovače."""
 
     def __init__(self, storage: Storage, tv_mode: bool) -> None:
         super().__init__()
@@ -36,19 +34,15 @@ class MainWindow(QMainWindow):
         self._first_load = True
         self._last_snapshot: Snapshot | None = None
 
-        self._thread = QThread(self)
-        self._worker = SyncWorker(storage)
-        self._worker.moveToThread(self._thread)
-        self.poll_requested.connect(self._worker.poll)
-        self._worker.data_loaded.connect(self._on_data)
-        self._worker.failed.connect(self._on_failed)
-        self._thread.start()
+        self.data = DataService(storage, self)
+        self.data.data_loaded.connect(self._on_data)
+        self.data.failed.connect(self._on_failed)
 
         self._timer = QTimer(self)
         self._timer.setInterval(config.SYNC_INTERVAL_MS)
-        self._timer.timeout.connect(self.poll_requested)
+        self._timer.timeout.connect(self.data.poll)
         self._timer.start()
-        self.poll_requested.emit()
+        self.data.poll()
 
         self._apply_mode(tv_mode)
 
@@ -147,6 +141,5 @@ class MainWindow(QMainWindow):
         """Zastaví časovač a synchronizační vlákno před zavřením okna."""
         self._timer.stop()
         self.gantt.card.close()
-        self._thread.quit()
-        self._thread.wait(3000)
+        self.data.stop()
         super().closeEvent(event)

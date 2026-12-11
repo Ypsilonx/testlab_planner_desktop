@@ -67,10 +67,10 @@ mají stejný mechanismus: verze, zámek, audit. Ukládají se obecnou metodou `
 
 ⏸ **Kontrolní bod 1:** vzhled, legenda, karta, čitelnost na notebooku a TV.
 
-### 5. `DataService` – fronta zápisů ve vlákně
+### 5. `DataService` – fronta zápisů ve vlákně ✅
 - `ui/data_service.py` nahradí `sync_worker.py`:
-  - sloty: `poll()`, `save(res, request_id)`, `create(res, request_id)`, `update(res_id, changes, request_id)`,
-    `save_config(name, cfg, request_id)`,
+  - metody (vrací hned `request_id`): `poll()`, `save(res)`, `create(res)`, `update(res_id, mutate)`
+    (funkce měnící čerstvě načtený záznam), `save_config(name, cfg)`, `stop()`,
   - signály: `data_loaded`, `failed`, `saved(request_id, obj)`,
     `save_failed(request_id, kind, message, current)` (`kind` = `conflict | locked | not_found | io`).
 - Po úspěšném zápisu se hned spustí `poll()`.

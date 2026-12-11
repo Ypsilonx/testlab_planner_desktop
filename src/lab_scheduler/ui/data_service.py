@@ -1,0 +1,149 @@
+"""Přístup GUI k datům: synchronizace i zápisy běží v pracovním vlákně (SMB umí zamrznout).
+
+GUI volá metody `DataService` (vrací se hned s `request_id`); výsledek přijde signálem
+`saved` nebo `save_failed`. Požadavky se ve vlákně zpracují postupně v pořadí volání –
+zápisy jednoho klienta se tak nikdy nepředbíhají. Po každém úspěšném zápisu proběhne `poll`,
+takže Gantt ukáže uložený stav bez čekání na časovač.
+"""
+
+from __future__ import annotations
+
+import itertools
+from collections.abc import Callable
+from typing import Any
+
+from PySide6.QtCore import QObject, QThread, Signal, Slot
+
+from lab_scheduler.fsio import LockTimeoutError
+from lab_scheduler.models import Reservation
+from lab_scheduler.storage import ConflictError, NotFoundError, Storage
+from lab_scheduler.sync import DirectoryScanner
+
+# Druhy chyb zápisu (`save_failed.kind`) – GUI podle nich volí reakci
+CONFLICT = "conflict"  # záznam mezitím změnil někdo jiný; `current` = stav na disku
+LOCKED = "locked"  # zámek drží jiný klient déle než `fsio.LOCK_TIMEOUT`
+NOT_FOUND = "not_found"  # záznam mezitím zmizel (archivace)
+IO = "io"  # nedostupná složka, chyba disku, neplatná data
+
+
+class _Worker(QObject):
+    """Část, která žije v pracovním vlákně; sloty volá Qt frontou ve vlákně workeru."""
+
+    data_loaded = Signal(object)  # storage.Snapshot
+    failed = Signal(str)
+    saved = Signal(str, object)  # request_id, uložený objekt
+    save_failed = Signal(str, str, str, object)  # request_id, kind, zpráva, aktuální stav (u konfliktu)
+
+    def __init__(self, storage: Storage) -> None:
+        super().__init__()
+        self.storage = storage
+        self._reservations = DirectoryScanner(storage.reservations_dir)
+        self._configs = DirectoryScanner(storage.config_dir, pattern="*.json")
+        self._dirty = True  # první průchod vždy načte vše
+
+    @Slot()
+    def poll(self) -> None:
+        """Jeden průchod synchronizace; při změně (nebo po výpadku) znovu načte všechna data.
+
+        Načítá se vše najednou – při desítkách až stovkách aktivních souborů je to v řádu ms
+        a je to odolnější než skládat jednotlivé změny. Optimalizace jen při skutečné potřebě.
+        """
+        try:
+            # oba průchody vždy, aby si každý skener zapamatoval aktuální stav
+            changed = [bool(self._reservations.scan()), bool(self._configs.scan())]
+            if any(changed):
+                self._dirty = True
+            if not self._dirty:
+                return
+            snapshot = self.storage.load_snapshot()
+        except Exception as exc:  # noqa: BLE001 – jakákoli chyba = zobrazit stav, ne spadnout
+            self._dirty = True
+            self.failed.emit(f"{type(exc).__name__}: {exc}")
+            return
+        self._dirty = False
+        self.data_loaded.emit(snapshot)
+
+    @Slot(str, object)
+    def run(self, request_id: str, action: Callable[[Storage], Any]) -> None:
+        """Provede jeden zápis `action(storage)` a ohlásí výsledek; po úspěchu hned obnoví data."""
+        try:
+            result = action(self.storage)
+        except ConflictError as exc:
+            self.save_failed.emit(request_id, CONFLICT, str(exc), exc.current)
+            self._dirty = True  # na disku je novější stav – načíst ho
+            self.poll()
+            return
+        except LockTimeoutError as exc:
+            self.save_failed.emit(request_id, LOCKED, f"Záznam právě upravuje {exc.owner or 'jiný uživatel'}", None)
+            return
+        except NotFoundError:
+            self.save_failed.emit(request_id, NOT_FOUND, "Záznam mezitím zmizel (archivován nebo smazán)", None)
+            self._dirty = True
+            self.poll()
+            return
+        except Exception as exc:  # noqa: BLE001 – chyba disku/sítě nesmí shodit vlákno
+            self.save_failed.emit(request_id, IO, f"{type(exc).__name__}: {exc}", None)
+            return
+        self.saved.emit(request_id, result)
+        self._dirty = True
+        self.poll()
+
+
+class DataService(QObject):
+    """Fasáda pro GUI vlákno: vlastní pracovní vlákno a přeposílá do něj požadavky."""
+
+    data_loaded = Signal(object)  # storage.Snapshot
+    failed = Signal(str)  # synchronizace selhala (složka nedostupná …)
+    saved = Signal(str, object)  # request_id, uložený objekt
+    save_failed = Signal(str, str, str, object)  # request_id, kind (CONFLICT/LOCKED/…), zpráva, current
+
+    _poll_requested = Signal()
+    _run_requested = Signal(str, object)
+
+    def __init__(self, storage: Storage, parent: QObject | None = None) -> None:
+        super().__init__(parent)
+        self.storage = storage
+        self._ids = itertools.count(1)
+        self._thread = QThread(self)
+        self._worker = _Worker(storage)
+        self._worker.moveToThread(self._thread)
+        self._poll_requested.connect(self._worker.poll)
+        self._run_requested.connect(self._worker.run)
+        self._worker.data_loaded.connect(self.data_loaded)
+        self._worker.failed.connect(self.failed)
+        self._worker.saved.connect(self.saved)
+        self._worker.save_failed.connect(self.save_failed)
+        self._thread.start()
+
+    # --- veřejné API (volá se z GUI vlákna, vrací hned) ---------------------
+
+    def poll(self) -> None:
+        """Požádá o kontrolu změn na disku."""
+        self._poll_requested.emit()
+
+    def create(self, res: Reservation) -> str:
+        """Založí novou rezervaci."""
+        return self._submit(lambda s: s.create_reservation(res))
+
+    def save(self, res: Reservation) -> str:
+        """Uloží celou rezervaci načtenou ve verzi `res.version` (konflikt → `save_failed` CONFLICT)."""
+        return self._submit(lambda s: s.save_reservation(res))
+
+    def update(self, res_id: str, mutate: Callable[[Reservation], None]) -> str:
+        """Slučitelná změna (komentář, jedno pole): načte čerstvý stav, aplikuje `mutate`, uloží."""
+        return self._submit(lambda s: s.update_reservation(res_id, mutate))
+
+    def save_config(self, name: str, cfg: Any) -> str:
+        """Uloží konfigurační seznam (`equipment` / `projects` / `test_states`)."""
+        return self._submit(lambda s: s.save_config(name, cfg))
+
+    def stop(self) -> None:
+        """Ukončí pracovní vlákno (rozběhnutý zápis se nejdřív dokončí)."""
+        self._thread.quit()
+        self._thread.wait(5000)
+
+    def _submit(self, action: Callable[[Storage], Any]) -> str:
+        """Zařadí zápis do fronty vlákna a vrátí jeho `request_id`."""
+        request_id = f"r{next(self._ids)}"
+        self._run_requested.emit(request_id, action)
+        return request_id
