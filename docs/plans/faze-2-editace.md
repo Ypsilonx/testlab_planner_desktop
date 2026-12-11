@@ -1,100 +1,155 @@
-# Plán – Fáze 2: Editace v Ganttu
+# Plán – Fáze 2: Editace, projekty, informace o testu
 
-Navazuje na prototyp (jen čtení). Spec: `docs/specs/lab-scheduler.md`, kap. 5. Zbylé tasky fáze 1
-(svátky, úklid dokumentace) jsou zařazené sem a plán fáze 1 se maže.
+Navazuje na prototyp (jen čtení). Spec: `docs/specs/lab-scheduler.md`. Zbylé tasky fáze 1 (svátky, úklid
+dokumentace) jsou zařazené sem.
 
-**Hotovo** = v pracovním režimu jde test přetáhnout, změnit mu délku, stav a vrátit změnu (Ctrl+Z).
-Druhá instance aplikace změnu do ~5 s uvidí. Souběžná změna téhož testu skončí srozumitelnou hláškou,
-ne tichým přepsáním. TV režim zůstává jen pro čtení.
+**Hotovo** = v pracovním režimu jde test vytvořit, upravit, přetáhnout, změnit mu délku, stav a vrátit změnu
+(Ctrl+Z). Bloky mají barvy projektů a u Ganttu je legenda. Po najetí myší se zobrazí karta s detaily.
+Zařízení a projekty jde spravovat v aplikaci. Druhá instance změny do ~5 s uvidí a souběžná změna skončí
+srozumitelnou hláškou. TV režim zůstává jen pro čtení.
 
-## Klíčové rozhodnutí: zápisy mimo GUI vlákno
+Fáze je velká, proto má **kontrolní body** (⏸), kde se aplikace prakticky vyzkouší a doladí.
 
-Zápis na SMB může trvat sekundy: čekání na zámek až 3 s a retry až ~3 s. Proto se `SyncWorker` rozšíří
-na **`DataService`** (QObject ve stejném `QThread`). Ten zpracovává polling i zápisy **postupně jeden
-po druhém**, takže zápis a čtení se nikdy nepřekrývají.
+## Klíčová rozhodnutí
 
-GUI pošle požadavek signálem a blok hned zobrazí v nové poloze, ztlumeně jako „ukládá se“. Výsledek
-přijde signálem:
-- při úspěchu se blok zobrazí normálně,
-- při chybě se vrátí do původní polohy a zobrazí se hláška.
+**A. Barvy a styl bloku (k potvrzení):** každá informace má vlastní vizuální kanál, aby se nepletly.
+- **Výplň = barva projektu**, zvolená ve správě projektů.
+- **Styl = životní cyklus testu:**
+  - `tentative` (předběžně naplánováno): šrafa + čárkovaný okraj,
+  - `planned`: plná výplň,
+  - `running`: tlustý zelený okraj,
+  - `paused`: tlustý oranžový okraj,
+  - `done`: ztlumená výplň,
+  - `cancelled`: skryté.
+- **Aktuální stav provozu** („Měření“, „Porucha“, „Zastaveno“, „Čeká na klimu“ …) = barevný pruh vlevo
+  na bloku a jeho název v textu. Seznam stavů je konfigurovatelný (soubor na sdíleném disku, s barvou),
+  takže nový stav nevyžaduje novou verzi aplikace.
+- **Text** má automaticky bílou nebo tmavou barvu podle světlosti výplně (projekty můžou mít libovolnou
+  barvu, čitelnost musí zůstat).
+- **Chybí doporučené pole** → malý odznak „!“ v rohu bloku.
+- **Legenda:** panel vpravo (desktop, skrývatelný) / pás dole (TV) se seznamem projektů, stylů
+  životního cyklu a stavů provozu.
+
+**B. Zápisy mimo GUI vlákno:** `SyncWorker` se rozšíří na `DataService` (QObject ve stejném `QThread`).
+Ten zpracovává polling i zápisy postupně jeden po druhém. GUI blok hned zobrazí jako „ukládá se“; při
+chybě se blok vrátí zpět a zobrazí se hláška.
+
+**C. Konfigurační seznamy** (`config/equipment.json`, `config/projects.json`, `config/test_states.json`)
+mají stejný mechanismus: verze, zámek, audit. Ukládají se obecnou metodou `Storage.save_config(name, cfg)`.
 
 ## Tasky
 
-### 1. Svátky ČR (`holidays.py`)
-- `czech_holidays(year) -> dict[date, str]` (pevné svátky + Velký pátek a Velikonoční pondělí podle výpočtu
-  Velikonoc, offline). Funkce používá `functools.cache`.
-- Gantt podbarví svátky jako víkend a v hlavičce ukáže tooltip s názvem.
-- Ověření: `tests/test_holidays.py` – rok 2026 má 13 svátků, Velký pátek 3. 4., Velikonoční pondělí 6. 4.;
-  svátek je v prototypu podbarvený (25. 12.).
+### 1. Svátky ČR ✅
+`holidays.py` (výpočet Velikonoc offline), podbarvení v Ganttu, tooltip v hlavičce s datem, KW a názvem svátku.
 
-### 2. `DataService` – fronta zápisů ve vlákně
-- `ui/data_service.py` nahradí `sync_worker.py`. Sloty: `poll()`, `save(res: Reservation, request_id: int)`,
-  `update(res_id, changes: dict, request_id)`. Signály: `data_loaded(...)`, `failed(str)`,
-  `saved(request_id, Reservation)`, `save_failed(request_id, kind, message, current)`, kde `kind` je
-  `conflict | locked | not_found | io`.
-- Po úspěšném zápisu se hned spustí `poll()`, takže uživatel nečeká 5 s na vlastní změnu.
-- Ověření: aplikace běží, změna z jiné instance se dál propisuje a zápis nezablokuje okno ani při zámku
-  drženém jiným klientem (ruční test: zámek vytvořený ručně jako soubor `.lock`).
+### 2. Datový model v2 – projekty, stavy provozu, pole testu
+- `Project(id, name, color, active=True)`, `ProjectConfig(version, items)`.
+- `TestState(id, name, color)`, `TestStateConfig(version, items)`. Výchozí seznam je k potvrzení.
+- `Reservation`: `project_id` (povinné), `state_id` (nahrazuje volný text `phase`), nová pole podle
+  seznamu povinných a doporučených položek (k potvrzení).
+- `FIELD_RULES` v `models.py`: povinná / doporučená pole; `missing_recommended(res) -> list[str]`.
+- `Storage.save_config` / `load_config` (obecně pro všechny tři seznamy), generátor ukázkových dat
+  vytvoří projekty a stavy.
+- Ověření: testy round-trip nových tříd, `missing_recommended`, verze a konflikt u `save_config`.
 
-### 3. Výběr a přetažení bloku (posun v čase a mezi zařízeními)
-- `ReservationItem` zpracovává myš ručně (ne `ItemIsMovable`) kvůli přichycení:
-  - vodorovně se posouvá po celých dnech, svisle na řádek zařízení pod kurzorem,
-  - `Esc` během tažení akci zruší.
-- Během tažení se nová poloha ukazuje přes `capacity.conflict_days`: blok se při překročení kapacity
-  podbarví červeně.
-- Po puštění:
-  - při překročení kapacity se zeptá na potvrzení,
-  - pak zavolá `DataService.save`,
-  - přesun na zařízení ve stavu `broken`/`maintenance` vyžaduje potvrzení.
-- `GanttView` dostane převody `day_at(x) -> date` a `row_at(y) -> RowLayout | None`.
-- Ověření: přetažení se uloží (soubor na disku má nové datum/zařízení a `version+1`) a druhá instance
-  změnu uvidí.
+### 3. Vykreslení v2 + legenda
+- Blok podle rozhodnutí A, automatický kontrast textu, odznak „!“.
+- `ui/legend.py`: legenda (desktop panel / TV pás), barvy z dat.
+- Ověření: screenshot desktop + TV, všechny kombinace stylů jsou čitelné.
 
-### 4. Změna délky tažením za okraj
-- Kurzor `SizeHorCursor` u levého a pravého okraje bloku (~6 px). Tažení mění `start_date`/`end_date`,
-  minimum je 1 den. Kontrola kapacity stejně jako u přesunu.
-- Ověření: prodloužení i zkrácení z obou stran se uloží; test nejde zkrátit pod 1 den.
+### 4. Popup karta po najetí myší
+- `ui/popup_card.py`: vlastní frameless widget po ~300 ms. Zůstane otevřený, když na něj přejedete myší.
+  Obsah: název, projekt (barevně), zařízení, termín a délka, sloty, stav + stav provozu, povinná a vyplněná
+  doporučená pole, chybějící doporučená pole (šedě), poslední komentář a **klikací odkaz na složku**
+  (`os.startfile` ve vlákně).
+- Nahradí dočasný tooltip; v TV režimu je karta větší a bez odkazu.
+- Ověření: ručně – karta se neblikne při přejetí přes blok, odkaz otevře složku a nedostupná cesta nezamrazí okno.
 
-### 5. Konflikty a chybové stavy v UI
-- `conflict` → dialog „Test mezitím změnil {kdo} ({kdy}). Vaše změna nebyla uložena.“ s volbami
-  [Zobrazit aktuální stav] / [Přepsat mou změnou]. Přepsání = nový `save` nad aktuální verzí.
-- `locked` → hláška ve stavovém řádku „Test právě ukládá {kdo}, zkuste to znovu“ a blok se vrátí.
-- `not_found` → „Test byl mezitím archivován.“
-- Ověření: ručně se dvěma instancemi (stejný test přetažen v obou bez obnovení) se zobrazí dialog
-  konfliktu a obě volby fungují.
+⏸ **Kontrolní bod 1:** vzhled, legenda, karta, čitelnost na notebooku a TV.
 
-### 6. Undo / Redo vlastních akcí
-- `ui/undo.py`: zásobník `UndoEntry(res_id, before: dict, after: dict)` – jen změněná pole.
-- Ctrl+Z vrátí pole přes `DataService.update`. Pokud mezitím test změnil někdo jiný (verze na disku
-  ≠ verze po naší akci), zeptá se, zda vrátit jen naše pole.
-- Ctrl+Y opakuje vrácenou akci. Zásobník se nemaže syncem, jen restartem aplikace.
-- Ověření: přesun → Ctrl+Z → blok je zpět a na disku je původní datum (nová verze); test logiky zásobníku
-  v `tests/test_undo.py` (bez Qt).
+### 5. `DataService` – fronta zápisů ve vlákně
+- `ui/data_service.py` nahradí `sync_worker.py`:
+  - sloty: `poll()`, `save(res, request_id)`, `create(res, request_id)`, `update(res_id, changes, request_id)`,
+    `save_config(name, cfg, request_id)`,
+  - signály: `data_loaded`, `failed`, `saved(request_id, obj)`,
+    `save_failed(request_id, kind, message, current)` (`kind` = `conflict | locked | not_found | io`).
+- Po úspěšném zápisu se hned spustí `poll()`.
+- Ověření: zápis nezablokuje okno ani při ručně vytvořeném cizím `.lock`.
 
-### 7. Kontextové menu bloku
-- Otevřít složku s daty: `os.startfile` v samostatném vlákně, protože nedostupná UNC cesta blokuje;
-  chyba se zobrazí hláškou.
-- Změnit stav (podmenu se stavy).
-- Zrušit test (`cancelled`, s potvrzením).
-- Kopírovat cestu ke složce.
-- Ověření: každá položka ručně jednou; nedostupná cesta `\\neexistuje\x` nezamrazí okno.
+### 6. Dialog testu – nový i úprava
+- `ui/test_dialog.py`: formulář se všemi poli, povinná označená `*`. Bez povinných nejde uložit, chybějící
+  doporučená se jen žlutě zvýrazní. Projekt, zařízení a stav provozu jsou výběry z konfigurace.
+  Komentáře: seznam + přidání nového (přes `update`, slučitelné).
+- Vytvoření testu:
+  - tlačítko „Nový test“ (`Ctrl+N`),
+  - dvojklik do prázdného místa řádku (předvyplní zařízení a den),
+  - tažení přes prázdné dny (předvyplní rozsah).
+- Úprava: dvojklik na blok.
+- Ověření: vytvoření i úprava se uloží a druhá instance je uvidí; bez povinného pole nejde uložit.
 
-### 8. Režimy a úklid
-- TV režim: myš nic nemění (žádné tažení ani kontextové menu se zápisem), jen tooltip.
-- Spec kap. 3, 6, 7 doplnit o skutečný stav (fsio/audit, DataService, modul `ui/layout.py`).
-- Smazat `docs/plans/faze-1-datova-vrstva.md`, aktualizovat `STATUS.md` a `CLAUDE.md`.
-- Ověření: `uv run pytest` celé zeleně + jedno spuštění v TV režimu (tažení nic neudělá).
+### 7. Přetažení bloku (posun v čase a mezi zařízeními)
+- Ruční zpracování myši v `ReservationItem`: přichycení na dny a řádky, `Esc` zruší. Náhled konfliktu
+  kapacity (`capacity.conflict_days`) červeně.
+- Po puštění: při překročení kapacity a u zařízení `broken`/`maintenance` se zeptá na potvrzení, pak `save`.
+- `GanttView.day_at(x)`, `row_at(y)`. Během tažení se překreslení ze syncu odloží.
+- Ověření: přesun se uloží (nové datum/zařízení, `version+1`), druhá instance ho uvidí.
 
-Mimo tuto fázi (fáze 3): dialog pro nový test a úpravu všech polí, komentáře, popup karta s klikacím
-odkazem, správa zařízení, prohlížeč historie, CSV export.
+### 8. Změna délky tažením za okraj
+- `SizeHorCursor` u okraje bloku (~6 px), minimum 1 den, kontrola kapacity jako u přesunu.
+- Ověření: prodloužení i zkrácení z obou stran se uloží.
+
+### 9. Konflikty a chybové stavy v UI
+- `conflict` → dialog „Test mezitím změnil {kdo} ({kdy})“ s volbami [Zobrazit aktuální] / [Přepsat mou změnou].
+- `locked` → hláška „Test právě ukládá {kdo}“, blok se vrátí. `not_found` → „Test byl mezitím archivován.“
+- Ověření: ručně se dvěma instancemi.
+
+### 10. Undo / Redo
+- `ui/undo.py`: zásobník `UndoEntry(res_id, before, after)` jen se změněnými poli. Undo jde přes `update`.
+  Když test mezitím změnil někdo jiný, zeptá se. Ctrl+Y opakuje.
+- Ověření: přesun → Ctrl+Z → na disku původní datum; `tests/test_undo.py` (logika bez Qt).
+
+### 11. Kontextové menu bloku
+- Otevřít složku, změnit stav provozu (podmenu z konfigurace), změnit životní cyklus, upravit…, zrušit test
+  (s potvrzením), kopírovat cestu.
+- Ověření: každá položka ručně jednou.
+
+⏸ **Kontrolní bod 2:** práce s plánem jako v provozu (2 instance, souběžné úpravy).
+
+### 12. Správa zařízení, projektů a stavů provozu
+- `ui/admin_dialogs.py`: tabulky s přidáním a úpravou.
+  - zařízení: název, kategorie, kapacita, stav (v provozu / údržba / porucha / vyřazeno), pořadí,
+  - projekty: název, barva (výběr barvy), aktivní,
+  - stavy provozu: název, barva, pořadí.
+- Mazání se nahrazuje vyřazením (`retired` / `active=False`), protože testy na položky odkazují.
+- Rychlá změna stavu zařízení i z kontextového menu levého sloupce.
+- Ověření: změna kapacity a stavu zařízení se projeví v Ganttu obou instancí; souběžná úprava = konflikt.
+
+### 13. Režimy a úklid
+- TV režim: myš nic nemění (bez tažení a editace), jen karta.
+- Spec (kap. 4–6), `docs/architecture.md`, `STATUS.md`, `CLAUDE.md` podle skutečného stavu; smazat plán fáze 1.
+- Ověření: `uv run pytest` zeleně + spuštění v TV režimu.
+
+Mimo tuto fázi (fáze 3): prohlížeč historie (audit), filtry a hledání, CSV export, správa adminů.
 
 ## Body napojení – Qt (PySide6 6.12)
 
 | Vstupní bod | Parametry / návrat | Na co si dát pozor |
 |---|---|---|
-| `QGraphicsItem.mousePressEvent / mouseMoveEvent / mouseReleaseEvent` | `QGraphicsSceneMouseEvent` (`scenePos()`, `button()`) | Položka dostane move/release jen tehdy, když přijala press (`event.accept()`). Při `scene.clear()` během tažení (sync!) se položka smaže pod rukama → během tažení se překreslení ze syncu **odloží**. |
-| `hoverMoveEvent` + `setCursor` | `setAcceptHoverEvents(True)` | Kurzor u okraje vs. uprostřed; hover nefunguje během stisknutého tlačítka. |
-| Signály mezi vlákny | `Signal(object, …)` → slot v jiném vlákně | Automaticky queued; posílat neměnné kopie (`dataclasses.replace`), ne sdílené objekty. |
-| `QThread` + `moveToThread` | — | Objekt v cílovém vlákně nesmí mít rodiče; ukončení `quit()` + `wait()` v `closeEvent`. |
-| `os.startfile(path)` | UNC cesta | Blokuje při nedostupném serveru → vždy mimo GUI vlákno; výjimku předat zpět signálem. |
-| `QUndoStack` (Qt) | — | **Nepoužijeme**: undo je asynchronní zápis s možným konfliktem, Qt zásobník počítá se synchronním `undo()`. |
+| `QGraphicsItem.mousePress/Move/ReleaseEvent` | `QGraphicsSceneMouseEvent` | Move/release přijde jen po `accept()` pressu. `scene.clear()` ze syncu během tažení smaže položku → překreslení odložit. |
+| `hoverEnter/Move/LeaveEvent` | `setAcceptHoverEvents(True)` | Popup: zpoždění `QTimer.singleShot`, zrušit při odchodu; karta nesmí zavřít sama sebe, když na ni přejede myš (leave bloku ≠ zavřít). |
+| Frameless popup | `Qt.ToolTip` / `Qt.FramelessWindowHint \| Qt.Tool` | `Qt.ToolTip` okno nebere myš → pro klikací odkaz `Tool` + `WA_ShowWithoutActivating`. |
+| Signály mezi vlákny | `Signal(object, …)` | Automaticky queued; posílat kopie (`dataclasses.replace`). |
+| `QColorDialog.getColor` | → `QColor` (`isValid()`) | Zrušení vrací neplatnou barvu. |
+| `os.startfile(path)` | UNC cesta | Blokuje při nedostupném serveru → mimo GUI vlákno. |
+| `QUndoStack` | — | **Nepoužijeme**: undo je asynchronní zápis s možným konfliktem. |
+
+## K potvrzení před taskem 2
+
+1. **Barvy a styl** podle rozhodnutí A (výplň = projekt)?
+2. **Výchozí stavy provozu:** Příprava, Měření, Čeká na vzorky, Čeká na klimu, Porucha, Zastaveno,
+   Vyhodnocení. Seznam půjde měnit v aplikaci.
+3. **Pole testu.** Návrh:
+   - povinná: název, projekt, zařízení, od–do, sloty, stav;
+   - doporučená: odpovědná osoba, složka s daty, číslo zakázky, vzorky (popis/počet), norma/postup, poznámka.
+   
+   Skutečný seznam nejlépe podle sloupců vašeho Excelu.

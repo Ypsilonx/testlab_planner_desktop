@@ -10,12 +10,13 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import date, timedelta
 
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QEvent, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen, QWheelEvent
-from PySide6.QtWidgets import QGraphicsScene, QGraphicsView, QWidget
+from PySide6.QtWidgets import QGraphicsScene, QGraphicsView, QToolTip, QWidget
 
 from lab_scheduler import config
 from lab_scheduler.config import ViewConfig
+from lab_scheduler.holidays import holiday_name
 from lab_scheduler.models import Equipment, Reservation
 from lab_scheduler.ui.layout import RowLayout, build_rows, total_lanes
 from lab_scheduler.ui.reservation_item import ReservationItem
@@ -148,6 +149,19 @@ class GanttView(QGraphicsView):
         if self.base_cfg.fit_days or self.base_cfg.fit_height:
             self._rebuild()
 
+    def viewportEvent(self, event: QEvent) -> bool:  # noqa: N802 – Qt API
+        """Tooltip v hlavičce: datum, číslo týdne a název svátku (hlavička není položka scény)."""
+        if event.type() == QEvent.Type.ToolTip and event.pos().y() < self.cfg.header_height \
+                and event.pos().x() > self.cfg.label_width:
+            scene_x = self.horizontalScrollBar().value() + event.pos().x()
+            day = self.origin + timedelta(days=int((scene_x - self.cfg.label_width) // self.cfg.day_width))
+            text = f"{WEEKDAYS[day.weekday()]} {day:%d.%m.%Y} · KW {day.isocalendar().week}"
+            if name := holiday_name(day):
+                text += f"\n{name}"
+            QToolTip.showText(event.globalPos(), text, self.viewport())
+            return True
+        return super().viewportEvent(event)
+
     def wheelEvent(self, event: QWheelEvent) -> None:  # noqa: N802 – Qt API
         """Ctrl+kolečko = zoom časové osy, Shift+kolečko = vodorovný posun."""
         delta = event.angleDelta().y()
@@ -182,9 +196,13 @@ class GanttView(QGraphicsView):
 
         weekend = QColor(config.WEEKEND_BG)
         weekend.setAlpha(170)
+        holiday = QColor(config.HOLIDAY_BG)
+        holiday.setAlpha(200)
         for i in days:
             day = self.origin + timedelta(days=i)
-            if day.weekday() >= 5:
+            if holiday_name(day):
+                painter.fillRect(QRectF(self._x(day), top, cfg.day_width, bottom - top), holiday)
+            elif day.weekday() >= 5:
                 painter.fillRect(QRectF(self._x(day), top, cfg.day_width, bottom - top), weekend)
 
         over = QColor(config.OVERBOOKED_BG)
@@ -282,11 +300,16 @@ class GanttView(QGraphicsView):
             day = self.origin + timedelta(days=i)
             x = self._x(day) - scroll_x
             cell = QRectF(x, half, cfg.day_width, half)
-            if day.weekday() >= 5:
+            is_holiday = holiday_name(day) is not None
+            if is_holiday:
+                painter.fillRect(cell, QColor(config.HOLIDAY_BG))
+            elif day.weekday() >= 5:
                 painter.fillRect(cell, QColor(config.WEEKEND_BG))
             if day == self.today:
                 painter.fillRect(cell, QColor(config.TODAY_LINE))
-            painter.setPen(QColor("white" if day == self.today else config.HEADER_TEXT))
+                painter.setPen(QColor("white"))
+            else:
+                painter.setPen(QColor(config.HOLIDAY_TEXT if is_holiday else config.HEADER_TEXT))
             if cfg.day_width >= 34:
                 label = f"{WEEKDAYS[day.weekday()]} {day.day}"
             elif cfg.day_width >= metrics.horizontalAdvance("30") + 4:

@@ -19,13 +19,15 @@ Fáze 1 – datová vrstva: `models`, `storage`, `capacity`, `holidays` s testy;
 
 - Dokumentace: `docs/architecture.md`, README (spuštění, ovládání), spec srovnaná se stavem. Nový L1 skill `shared-folder-storage` + sekce PySide6 v `python-uv/references/desktop-gui.md`.
 
+- Fáze 2 / task 1: svátky ČR (`holidays.py`) v Ganttu + tooltip hlavičky.
+
 ## Rozpracováno
 
 - Fáze 1 podle `docs/plans/faze-1-datova-vrstva.md` – hotové tasky 1–5 ze 7; tasky 6 (svátky) a 7 (úklid dokumentace) odloženy za prototyp.
 
 ## Další krok
 
-1. Schválit plán fáze 2 (`docs/plans/faze-2-editace.md`) → task 1 (svátky).
+1. Potvrdit body „K potvrzení“ v `docs/plans/faze-2-editace.md` (barvy = projekt, stavy provozu, pole testu) → task 2 (datový model v2).
 2. Zpětná vazba k prototypu (vzhled, čitelnost, TV) průběžně.
 3. Dodat ukázku stávajícího Excelu (pro import ve fázi 4).
 
