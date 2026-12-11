@@ -1,0 +1,149 @@
+"""Testy doménového úložiště – dva „klienti“ (různí uživatelé/PC) nad stejnou dočasnou složkou."""
+
+from __future__ import annotations
+
+import dataclasses
+import threading
+from datetime import date
+
+import pytest
+
+from factories import make_equipment, make_reservation
+from lab_scheduler.models import Comment, EquipmentConfig, ReservationStatus, now_local
+from lab_scheduler.storage import ConflictError, NotFoundError, Storage
+
+
+@pytest.fixture
+def clients(tmp_path):
+    """Dva klienti nad stejnou datovou složkou."""
+    novak = Storage(tmp_path, "novak", "PC1")
+    dvorak = Storage(tmp_path, "dvorak", "PC2")
+    novak.ensure_layout()
+    return novak, dvorak
+
+
+def _add_comment(user: str, text: str):
+    """Vrátí mutaci pro `update_reservation`, která přidá komentář."""
+    return lambda res: res.comments.append(Comment(user, now_local(), text))
+
+
+def test_create_and_load(clients):
+    novak, dvorak = clients
+    saved = novak.create_reservation(make_reservation(owner="", version=0))
+    assert saved.version == 1 and saved.owner == "novak" and saved.updated_by == "novak"
+    assert dvorak.load_reservation(saved.id) == saved
+
+
+def test_second_writer_gets_conflict(clients):
+    novak, dvorak = clients
+    res = novak.create_reservation(make_reservation())
+    mine = novak.load_reservation(res.id)
+    theirs = dvorak.load_reservation(res.id)
+
+    dvorak.save_reservation(dataclasses.replace(theirs, end_date=date(2026, 12, 23)))
+    with pytest.raises(ConflictError) as exc:
+        novak.save_reservation(dataclasses.replace(mine, slots_used=3))
+    assert exc.value.current.end_date == date(2026, 12, 23)
+    assert exc.value.current.updated_by == "dvorak"
+
+
+def test_unchanged_save_does_not_bump_version(clients):
+    novak, _ = clients
+    res = novak.create_reservation(make_reservation())
+    assert novak.save_reservation(res).version == 1
+
+
+def test_comments_from_both_users_survive(clients):
+    novak, dvorak = clients
+    res = novak.create_reservation(make_reservation(comments=[]))
+    stale = dvorak.load_reservation(res.id)
+    novak.update_reservation(res.id, _add_comment("novak", "A"))
+    # dvorak má zastaralou kopii, ale update_reservation pracuje nad čerstvým stavem
+    assert stale.version == 1
+    dvorak.update_reservation(res.id, _add_comment("dvorak", "B"))
+    assert [c.text for c in novak.load_reservation(res.id).comments] == ["A", "B"]
+
+
+def test_concurrent_updates_lose_nothing(clients):
+    """2 vlákna × 50 komentářů přes update_reservation → 100 komentářů, verze 101."""
+    novak, dvorak = clients
+    res = novak.create_reservation(make_reservation(comments=[]))
+    errors: list[BaseException] = []
+
+    def worker(storage: Storage):
+        try:
+            for i in range(50):
+                storage.update_reservation(res.id, _add_comment(storage.user, str(i)), retries=50)
+        except BaseException as exc:  # noqa: BLE001 – předat chybu hlavnímu vláknu
+            errors.append(exc)
+
+    threads = [threading.Thread(target=worker, args=(c,)) for c in clients]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert not errors, errors
+    final = novak.load_reservation(res.id)
+    assert len(final.comments) == 100
+    assert final.version == 101
+
+
+def test_load_all_skips_broken_file(clients):
+    novak, _ = clients
+    novak.create_reservation(make_reservation())
+    (novak.reservations_dir / "res_broken.json").write_text("{nedopsáno", encoding="utf-8")
+    reservations, errors = novak.load_all_reservations()
+    assert list(reservations) == ["res_test000001"]
+    assert len(errors) == 1 and errors[0].startswith("res_broken.json")
+
+
+def test_archive_moves_only_finished_old(clients):
+    novak, dvorak = clients
+    old_done = novak.create_reservation(
+        make_reservation(id="res_old", status=ReservationStatus.DONE, end_date=date(2026, 11, 1),
+                         start_date=date(2026, 10, 20))
+    )
+    novak.create_reservation(
+        make_reservation(id="res_recent", status=ReservationStatus.DONE, end_date=date(2026, 12, 5),
+                         start_date=date(2026, 12, 1))
+    )
+    novak.create_reservation(make_reservation(id="res_running", status=ReservationStatus.RUNNING))
+
+    assert novak.archive_finished(today=date(2026, 12, 11)) == ["res_old"]
+    assert dvorak.archive_finished(today=date(2026, 12, 11)) == []  # druhý klient nic nezdvojí
+    assert (novak.archive_dir / "2026" / "res_old.json").exists()
+    with pytest.raises(NotFoundError):
+        dvorak.save_reservation(dataclasses.replace(old_done, title="pozdě"))
+
+
+def test_equipment_versioning(clients):
+    novak, dvorak = clients
+    saved = novak.save_equipment(EquipmentConfig(version=0, items=[make_equipment()]))
+    assert saved.version == 1
+    with pytest.raises(ConflictError):
+        dvorak.save_equipment(EquipmentConfig(version=0, items=[]))
+    dvorak.save_equipment(dataclasses.replace(saved, items=[make_equipment(capacity=6)]))
+    assert novak.load_equipment().items[0].capacity == 6
+
+
+def test_audit_log_contains_both_users(clients):
+    novak, dvorak = clients
+    res = novak.create_reservation(make_reservation())
+    dvorak.save_reservation(dataclasses.replace(res, slots_used=3))
+    dvorak.update_reservation(res.id, _add_comment("dvorak", "hotovo"))
+
+    month = now_local()
+    entries = novak.audit.read_month(month.year, month.month)
+    assert [(e.user, e.action) for e in entries] == [
+        ("novak", "create"),
+        ("dvorak", "update"),
+        ("dvorak", "update"),
+    ]
+    assert entries[1].changes == {"slots_used": [2, 3]}
+    assert entries[2].changes["comments"][0] is None  # jen nově přidaný komentář
+    assert len(entries[2].changes["comments"][1]) == 1
+    assert {p.name for p in novak.audit.directory.iterdir()} == {
+        f"{month:%Y-%m}_novak_PC1.jsonl",
+        f"{month:%Y-%m}_dvorak_PC2.jsonl",
+    }

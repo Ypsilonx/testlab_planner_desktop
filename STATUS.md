@@ -11,15 +11,16 @@ Fáze 1 – datová vrstva: `models`, `storage`, `capacity`, `holidays` s testy;
 - Revize původní specifikace, přepis do `docs/specs/lab-scheduler.md` (zámek + verze, retry, sync ve vlákně, archivace, `cancelled`, undo, offline režim, TV jen pro čtení).
 - Kostra projektu: git, uv, Python 3.12, `pyside6-essentials` (ověřen import), pytest.
 - Task 1: `models.py` + `serialization.py` (schéma jen v dataclasses), továrny `tests/factories.py`, generátor `tools/make_sample_data.py`.
-- Task 2: `fsio.py` – atomický zápis, retry s jitterem, souborový zámek s TTL podle času serveru; souběžný test 2 zapisovatelé + agresivní čtenář stabilní (5× za sebou). Celkem 22 testů.
+- Task 2: `fsio.py` – atomický zápis, retry s jitterem, souborový zámek s TTL podle času serveru; souběžný test 2 zapisovatelé + agresivní čtenář stabilní (5× za sebou). 
+- Task 3: `audit.py` (JSONL po klientech, rozbité řádky přeskočí) + `storage.py` (rezervace s verzí a zámkem, `update_reservation` se slučováním, archivace, zařízení s verzí). Testy 2 klientů vč. 2 vláken × 50 zápisů stabilní. Celkem 31 testů.
 
 ## Rozpracováno
 
-- Fáze 1 podle `docs/plans/faze-1-datova-vrstva.md` – hotové tasky 1–2 ze 7.
+- Fáze 1 podle `docs/plans/faze-1-datova-vrstva.md` – hotové tasky 1–3 ze 7.
 
 ## Další krok
 
-1. Task 3 plánu – `audit.py` + `storage.py` + testy 2 klientů.
+1. Task 4 plánu – `sync.py` (DirectoryScanner) + testy.
 2. Dodat ukázku stávajícího Excelu (pro import ve fázi 4).
 
 ## Otevřené otázky / slepé uličky
