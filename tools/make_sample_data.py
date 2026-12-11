@@ -20,9 +20,13 @@ from lab_scheduler.models import (
     Comment,
     Equipment,
     EquipmentConfig,
+    DEFAULT_TEST_STATES,
     EquipmentStatus,
+    Project,
+    ProjectConfig,
     Reservation,
     ReservationStatus,
+    TestStateConfig,
     new_reservation_id,
     now_local,
 )
@@ -42,9 +46,16 @@ EQUIPMENT = [
     ("eq_solna_01", "Solná komora", "Koroze", 6, EquipmentStatus.ACTIVE),
 ]
 USERS = ["novak", "dvorak", "svoboda", "cerna"]
-PROJECTS = ["Projekt X", "Projekt Y", "Brzdy B7", "Sensor S2", "Kabeláž K1", "Pouzdro P4"]
+# Ukázkové projekty: (id, název, barva)
+PROJECTS = [
+    ("prj_x", "Projekt X", "#2563eb"),
+    ("prj_y", "Projekt Y", "#7c3aed"),
+    ("prj_b7", "Brzdy B7", "#0d9488"),
+    ("prj_s2", "Sensor S2", "#ea580c"),
+    ("prj_k1", "Kabeláž K1", "#db2777"),
+    ("prj_p4", "Pouzdro P4", "#facc15"),  # záměrně světlá – ověření automatického kontrastu textu
+]
 TESTS = ["Cyklování -40/+85 °C", "Vlhké teplo", "Vibrace sinus", "Životnost 10k", "Solná mlha 96 h"]
-PHASES = ["Čeká na vzorky", "Příprava", "Měření", "Vyhodnocení", ""]
 
 
 def generate(out: Path, seed: int = 42, count: int = 30) -> None:
@@ -60,6 +71,9 @@ def generate(out: Path, seed: int = 42, count: int = 30) -> None:
 
     items = [Equipment(i, n, c, cap, st) for i, n, c, cap, st in EQUIPMENT]
     _write(out / "config" / "equipment.json", EquipmentConfig(version=1, items=items))
+    projects = [Project(i, n, c) for i, n, c in PROJECTS]
+    _write(out / "config" / "projects.json", ProjectConfig(version=1, items=projects))
+    _write(out / "config" / "test_states.json", TestStateConfig(version=1, items=DEFAULT_TEST_STATES))
 
     today = date.today()
     for _ in range(count):
@@ -69,24 +83,33 @@ def generate(out: Path, seed: int = 42, count: int = 30) -> None:
         status = _status_for(start, end, today, rng)
         owner = rng.choice(USERS)
         stamp = now_local()
-        project = rng.choice(PROJECTS)
+        project = rng.choice(projects)
+        complete = rng.random() < 0.6  # část testů bez doporučených polí → odznak „!“
         res = Reservation(
             id=new_reservation_id(),
             equipment_id=eq.id,
-            title=f"{project} – {rng.choice(TESTS)}",
+            title=f"{project.name} – {rng.choice(TESTS)}",
+            project_id=project.id,
             start_date=start,
             end_date=end,
             version=1,
             slots_used=rng.randint(1, eq.capacity),
             status=status,
-            phase=rng.choice(PHASES) if status is ReservationStatus.RUNNING else "",
-            data_folder=f"\\\\server\\mereni\\{start.year}\\{project.replace(' ', '_')}",
+            state_id=rng.choice(DEFAULT_TEST_STATES).id if status in _ACTIVE else "",
+            responsible=rng.choice(USERS),
+            data_folder=f"\\\\server\\mereni\\{start.year}\\{project.name.replace(' ', '_')}",
+            order_number=f"Z-{rng.randint(1000, 9999)}" if complete else "",
+            samples=f"{rng.randint(1, 12)} ks" if complete else "",
+            procedure=rng.choice(["IEC 60068-2-1", "IEC 60068-2-14", "ISO 9227", "interní PP-12"]) if complete else "",
             owner=owner,
             updated_at=stamp,
             updated_by=owner,
             comments=[Comment(owner, stamp, "Ukázkový komentář.")] if rng.random() < 0.4 else [],
         )
         _write(out / "reservations" / f"{res.id}.json", res)
+
+
+_ACTIVE = {ReservationStatus.RUNNING, ReservationStatus.PAUSED}
 
 
 def _status_for(start: date, end: date, today: date, rng: random.Random) -> ReservationStatus:

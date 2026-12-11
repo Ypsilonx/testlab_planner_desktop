@@ -65,10 +65,20 @@ Obecná pravidla tohoto vzoru jsou ve skillu `shared-folder-storage`. Tok dat a 
 `status` ∈ `active | maintenance | broken | retired`. Zařízení se nemaže (rezervace na něj odkazují) – `retired`
 ho skryje z Ganttu.
 
-**Rezervace:** `id`, `version`, `equipment_id`, `title`, `start_date`, `end_date`, `slots_used`, `status`,
-`phase`, `data_folder` (UNC), `owner`, `updated_at`, `updated_by`, `comments[] {author, time, text}`.
+**Projekty** (`projects.json`): `id`, `name`, `color` (výplň bloků), `active`. **Stavy provozu**
+(`test_states.json`): `id`, `name`, `color` – konfigurovatelný seznam (Příprava, Měření, Čeká na vzorky,
+Čeká na klimu, Porucha, Zastaveno, Vyhodnocení); chybí-li soubor, platí výchozí seznam z kódu. Všechny tři
+konfigurační seznamy mají verzi, zámek a audit (`Storage.save_config`).
+
+**Rezervace:** `id`, `version`, `equipment_id`, `title`, `start_date`, `end_date`, `project_id`, `slots_used`,
+`status` (životní cyklus), `state_id` (stav provozu), `responsible`, `data_folder` (UNC), `order_number`,
+`samples`, `procedure`, `note`, `owner` (kdo založil), `updated_at`, `updated_by`, `comments[] {author, time, text}`.
 `status` ∈ `tentative | planned | running | paused | done | cancelled`.
 Časy ISO 8601 s lokálním offsetem (`datetime.now().astimezone()`).
+
+**Povinná pole:** název, projekt, zařízení, od, do, sloty, stav. **Doporučená:** odpovědná osoba, složka s daty,
+číslo zakázky, vzorky, norma/postup (chybějící → odznak „!“). Pravidla a české popisky jsou v `models.py`
+(`REQUIRED_FIELDS`, `RECOMMENDED_FIELDS`, `FIELD_LABELS`); kontroluje je dialog, ne načítání souborů.
 
 **Kapacita:** v každém dni musí platit Σ `slots_used` ≤ `capacity`. Protože různí uživatelé píšou různé soubory,
 překročení **může vzniknout i v uložených datech** (dva souběžné zápisy) → Gantt dny s překročením trvale

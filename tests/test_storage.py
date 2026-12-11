@@ -9,7 +9,7 @@ from datetime import date
 import pytest
 
 from factories import make_equipment, make_reservation
-from lab_scheduler.models import Comment, EquipmentConfig, ReservationStatus, now_local
+from lab_scheduler.models import Comment, EquipmentConfig, Project, ProjectConfig, ReservationStatus, now_local
 from lab_scheduler.storage import ConflictError, NotFoundError, Storage
 
 
@@ -117,14 +117,38 @@ def test_archive_moves_only_finished_old(clients):
         dvorak.save_reservation(dataclasses.replace(old_done, title="pozdě"))
 
 
-def test_equipment_versioning(clients):
+def test_config_versioning(clients):
     novak, dvorak = clients
-    saved = novak.save_equipment(EquipmentConfig(version=0, items=[make_equipment()]))
+    saved = novak.save_config("equipment", EquipmentConfig(version=0, items=[make_equipment()]))
     assert saved.version == 1
     with pytest.raises(ConflictError):
-        dvorak.save_equipment(EquipmentConfig(version=0, items=[]))
-    dvorak.save_equipment(dataclasses.replace(saved, items=[make_equipment(capacity=6)]))
-    assert novak.load_equipment().items[0].capacity == 6
+        dvorak.save_config("equipment", EquipmentConfig(version=0, items=[]))
+    dvorak.save_config("equipment", dataclasses.replace(saved, items=[make_equipment(capacity=6)]))
+    assert novak.load_config("equipment").items[0].capacity == 6
+
+
+def test_config_defaults_and_order_change(clients):
+    novak, _ = clients
+    states = novak.load_config("test_states")
+    assert states.version == 0 and [s.name for s in states.items][:2] == ["Příprava", "Měření"]
+    saved = novak.save_config("test_states", states)  # uloží výchozí seznam na disk
+    assert saved.version == 1
+
+    reordered = dataclasses.replace(saved, items=list(reversed(saved.items)))
+    novak.save_config("test_states", reordered)
+    month = now_local()
+    last = novak.audit.read_month(month.year, month.month)[-1]
+    assert last.target_id == "config:test_states" and "_order" in last.changes
+
+
+def test_snapshot(clients):
+    novak, _ = clients
+    novak.save_config("projects", ProjectConfig(version=0, items=[Project("prj_x", "Projekt X", "#2563eb")]))
+    novak.create_reservation(make_reservation())
+    snap = novak.load_snapshot()
+    assert snap.projects.items[0].name == "Projekt X"
+    assert list(snap.reservations) == ["res_test000001"] and snap.errors == []
+    assert snap.equipment.version == 0  # zatím neuloženo
 
 
 def test_audit_log_contains_both_users(clients):

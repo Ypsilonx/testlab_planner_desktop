@@ -28,6 +28,7 @@ def make_reservation(**overrides) -> Reservation:
         start_date=date(2026, 12, 14),
         end_date=date(2026, 12, 22),
         version=1,
+        project_id="prj_x",
         slots_used=2,
         status=ReservationStatus.TENTATIVE,
         owner="novak",

@@ -9,8 +9,7 @@ from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
 from PySide6.QtWidgets import QLabel, QMainWindow, QToolBar
 
 from lab_scheduler import config
-from lab_scheduler.models import EquipmentConfig, Reservation
-from lab_scheduler.storage import Storage
+from lab_scheduler.storage import Snapshot, Storage
 from lab_scheduler.ui.gantt_view import GanttView
 from lab_scheduler.ui.sync_worker import SyncWorker
 
@@ -76,9 +75,10 @@ class MainWindow(QMainWindow):
             self.showNormal()
         self.gantt.set_config(config.TV if tv_mode else config.DESKTOP)
 
-    def _on_data(self, equipment: EquipmentConfig, reservations: dict[str, Reservation], errors: list[str]) -> None:
+    def _on_data(self, snapshot: Snapshot) -> None:
         """Nová data ze synchronizace → překreslit Gantt a aktualizovat stavový řádek."""
-        self.gantt.set_data(equipment.items, list(reservations.values()))
+        reservations, errors = snapshot.reservations, snapshot.errors
+        self.gantt.set_data(snapshot)
         if self._first_load:
             self.gantt.scroll_to_today()
             self._first_load = False

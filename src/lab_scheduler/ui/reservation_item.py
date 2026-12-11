@@ -9,7 +9,7 @@ from PySide6.QtGui import QBrush, QColor, QFont, QFontMetrics, QPainter, QPen
 from PySide6.QtWidgets import QGraphicsItem, QStyleOptionGraphicsItem, QWidget
 
 from lab_scheduler import config
-from lab_scheduler.models import Reservation, ReservationStatus
+from lab_scheduler.models import Project, Reservation, ReservationStatus, TestState
 
 STATUS_LABELS = {
     ReservationStatus.TENTATIVE: "Předběžná",
@@ -26,13 +26,24 @@ _LIGHT_FILL = {ReservationStatus.TENTATIVE, ReservationStatus.DONE, ReservationS
 class ReservationItem(QGraphicsItem):
     """Obdélník testu umístěný v souřadnicích scény; vzhled podle stavu testu."""
 
-    def __init__(self, res: Reservation, equipment_name: str, width: float, height: float, font: QFont) -> None:
+    def __init__(
+        self,
+        res: Reservation,
+        equipment_name: str,
+        project: Project | None,
+        state: TestState | None,
+        width: float,
+        height: float,
+        font: QFont,
+    ) -> None:
         super().__init__()
         self.res = res
+        self.project = project
+        self.state = state
         self._rect = QRectF(0, 0, width, height)
         self._font = font
         self.setAcceptHoverEvents(True)
-        self.setToolTip(_tooltip(res, equipment_name))
+        self.setToolTip(_tooltip(res, equipment_name, project, state))
 
     def boundingRect(self) -> QRectF:
         """Oblast, kterou blok kreslí (včetně tlustšího okraje běžícího testu)."""
@@ -63,8 +74,8 @@ class ReservationItem(QGraphicsItem):
         painter.drawRoundedRect(rect, radius, radius)
 
         text = self.res.title
-        if status is ReservationStatus.RUNNING and self.res.phase:
-            text = f"{text} · {self.res.phase}"
+        if self.state:
+            text = f"{text} · {self.state.name}"
         text_rect = rect.adjusted(5, 0, -4, 0)
         # Blok začínající vlevo pod připnutým sloupcem: text se posune na viditelný okraj
         visible_left = self._visible_left() - self.pos().x()
@@ -87,14 +98,14 @@ class ReservationItem(QGraphicsItem):
         return view.horizontalScrollBar().value() + view.cfg.label_width
 
 
-def _tooltip(res: Reservation, equipment_name: str) -> str:
+def _tooltip(res: Reservation, equipment_name: str, project: Project | None, state: TestState | None) -> str:
     """HTML tooltip s metadaty testu (dočasně místo plnohodnotné popup karty z fáze 3)."""
     days = (res.end_date - res.start_date).days + 1
     lines = [
         f"<b>{escape(res.title)}</b>",
-        f"{escape(equipment_name)}",
+        f"{escape(project.name if project else '(bez projektu)')} · {escape(equipment_name)}",
         f"{res.start_date:%d.%m.} – {res.end_date:%d.%m.%Y} ({days} d)",
-        f"Stav: {STATUS_LABELS[res.status]}" + (f" · {escape(res.phase)}" if res.phase else ""),
+        f"Stav: {STATUS_LABELS[res.status]}" + (f" · {escape(state.name)}" if state else ""),
         f"Sloty: {res.slots_used} · Vlastník: {escape(res.owner)}",
     ]
     if res.comments:

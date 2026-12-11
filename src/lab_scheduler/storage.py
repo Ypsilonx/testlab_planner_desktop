@@ -1,4 +1,4 @@
-"""Doménové operace nad sdílenou datovou složkou: rezervace, zařízení, archivace, audit.
+"""Doménové operace nad sdílenou datovou složkou: rezervace, konfigurační seznamy, archivace, audit.
 
 Každý zápis běží pod krátkodobým zámkem daného souboru a porovnává verzi (optimistické
 zamykání): klient ukládá změnu objektu, který načetl ve verzi N; pokud je na disku už jiná
@@ -17,10 +17,13 @@ from typing import Any
 from lab_scheduler.audit import AuditLog
 from lab_scheduler.fsio import atomic_write_json, file_lock, read_json, retry_io, safe_tag
 from lab_scheduler.models import (
+    DEFAULT_TEST_STATES,
     AuditEntry,
     EquipmentConfig,
+    ProjectConfig,
     Reservation,
     ReservationStatus,
+    TestStateConfig,
     now_local,
 )
 from lab_scheduler.serialization import ModelError, from_dict, to_dict
@@ -28,6 +31,24 @@ from lab_scheduler.serialization import ModelError, from_dict, to_dict
 # Pole, která se mění při každém zápisu – do auditu nepatří
 _BOOKKEEPING = {"version", "updated_at", "updated_by"}
 _FINISHED = {ReservationStatus.DONE, ReservationStatus.CANCELLED}
+
+# Konfigurační seznamy v `config/<název>.json`: (třída, výchozí položky, když soubor chybí)
+CONFIGS: dict[str, tuple[type, list[Any]]] = {
+    "equipment": (EquipmentConfig, []),
+    "projects": (ProjectConfig, []),
+    "test_states": (TestStateConfig, DEFAULT_TEST_STATES),
+}
+
+
+@dataclasses.dataclass
+class Snapshot:
+    """Kompletní stav dat pro zobrazení (posílá se z pracovního vlákna do GUI)."""
+
+    equipment: EquipmentConfig
+    projects: ProjectConfig
+    test_states: TestStateConfig
+    reservations: dict[str, Reservation]
+    errors: list[str]
 
 
 class StorageError(Exception):
@@ -65,31 +86,40 @@ class Storage:
         for directory in (self.config_dir, self.reservations_dir, self.archive_dir, self.audit.directory):
             directory.mkdir(parents=True, exist_ok=True)
 
-    # --- zařízení ---------------------------------------------------------
+    # --- konfigurační seznamy (zařízení, projekty, stavy provozu) ----------
 
-    @property
-    def _equipment_path(self) -> Path:
-        return self.config_dir / "equipment.json"
+    def load_config(self, name: str) -> Any:
+        """Načte seznam `name` (klíč `CONFIGS`); chybí-li soubor, vrátí výchozí obsah ve verzi 0."""
+        cls, default_items = CONFIGS[name]
+        path = self.config_dir / f"{name}.json"
+        if not path.exists():
+            return cls(version=0, items=[dataclasses.replace(i) for i in default_items])
+        return from_dict(cls, read_json(path))
 
-    def load_equipment(self) -> EquipmentConfig:
-        """Načte konfiguraci zařízení; chybí-li soubor, vrátí prázdnou konfiguraci (verze 0)."""
-        if not self._equipment_path.exists():
-            return EquipmentConfig()
-        return from_dict(EquipmentConfig, read_json(self._equipment_path))
-
-    def save_equipment(self, cfg: EquipmentConfig) -> EquipmentConfig:
-        """Uloží konfiguraci zařízení načtenou ve verzi `cfg.version`; vyhodí `ConflictError`."""
-        with file_lock(self.config_dir / "equipment.lock", self.owner):
-            current = self.load_equipment()
+    def save_config(self, name: str, cfg: Any) -> Any:
+        """Uloží seznam načtený ve verzi `cfg.version`; vyhodí `ConflictError` s aktuálním stavem."""
+        with file_lock(self.config_dir / f"{name}.lock", self.owner):
+            current = self.load_config(name)
             if current.version != cfg.version:
                 raise ConflictError(current)
-            changes = _diff_equipment(current, cfg)
-            if not changes:
+            changes = _diff_items(current.items, cfg.items)
+            if not changes and current.version > 0:
                 return current
             saved = dataclasses.replace(cfg, version=current.version + 1)
-            atomic_write_json(self._equipment_path, to_dict(saved), self.tag)
-        self._log("update", "equipment", changes)
+            atomic_write_json(self.config_dir / f"{name}.json", to_dict(saved), self.tag)
+        self._log("update", f"config:{name}", changes)
         return saved
+
+    def load_snapshot(self) -> Snapshot:
+        """Načte vše, co potřebuje zobrazení: konfigurační seznamy a aktivní rezervace."""
+        reservations, errors = self.load_all_reservations()
+        return Snapshot(
+            equipment=self.load_config("equipment"),
+            projects=self.load_config("projects"),
+            test_states=self.load_config("test_states"),
+            reservations=reservations,
+            errors=errors,
+        )
 
     # --- rezervace --------------------------------------------------------
 
@@ -234,15 +264,21 @@ def _diff(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
     return changes
 
 
-def _diff_equipment(old: EquipmentConfig, new: EquipmentConfig) -> dict[str, Any]:
-    """Rozdíl konfigurací zařízení po jednotlivých zařízeních a polích (`{"eq_id.pole": [stará, nová]}`)."""
-    before = {e.id: to_dict(e) for e in old.items}
-    after = {e.id: to_dict(e) for e in new.items}
+def _diff_items(old: list[Any], new: list[Any]) -> dict[str, Any]:
+    """Rozdíl seznamů položek s `id` po položkách a polích (`{"id.pole": [stará, nová]}`).
+
+    Změna pořadí (určuje pořadí v Ganttu a nabídkách) se zapíše jako `_order`.
+    """
+    before = {i.id: to_dict(i) for i in old}
+    after = {i.id: to_dict(i) for i in new}
     changes: dict[str, Any] = {}
-    for eq_id in before.keys() | after.keys():
-        if eq_id not in before or eq_id not in after:
-            changes[eq_id] = [before.get(eq_id), after.get(eq_id)]
+    for item_id in before.keys() | after.keys():
+        if item_id not in before or item_id not in after:
+            changes[item_id] = [before.get(item_id), after.get(item_id)]
             continue
-        for key, value in _diff(before[eq_id], after[eq_id]).items():
-            changes[f"{eq_id}.{key}"] = value
+        for key, value in _diff(before[item_id], after[item_id]).items():
+            changes[f"{item_id}.{key}"] = value
+    old_order, new_order = [i.id for i in old], [i.id for i in new]
+    if before.keys() == after.keys() and old_order != new_order:
+        changes["_order"] = [old_order, new_order]
     return changes

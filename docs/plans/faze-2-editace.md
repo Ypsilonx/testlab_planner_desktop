@@ -42,7 +42,7 @@ mají stejný mechanismus: verze, zámek, audit. Ukládají se obecnou metodou `
 ### 1. Svátky ČR ✅
 `holidays.py` (výpočet Velikonoc offline), podbarvení v Ganttu, tooltip v hlavičce s datem, KW a názvem svátku.
 
-### 2. Datový model v2 – projekty, stavy provozu, pole testu
+### 2. Datový model v2 – projekty, stavy provozu, pole testu ✅
 - `Project(id, name, color, active=True)`, `ProjectConfig(version, items)`.
 - `TestState(id, name, color)`, `TestStateConfig(version, items)`. Výchozí seznam je k potvrzení.
 - `Reservation`: `project_id` (povinné), `state_id` (nahrazuje volný text `phase`), nová pole podle
@@ -129,7 +129,8 @@ mají stejný mechanismus: verze, zámek, audit. Ukládají se obecnou metodou `
 - Spec (kap. 4–6), `docs/architecture.md`, `STATUS.md`, `CLAUDE.md` podle skutečného stavu; smazat plán fáze 1.
 - Ověření: `uv run pytest` zeleně + spuštění v TV režimu.
 
-Mimo tuto fázi (fáze 3): prohlížeč historie (audit), filtry a hledání, CSV export, správa adminů.
+Mimo tuto fázi (fáze 3): prohlížeč historie (audit), filtry a hledání, CSV export, správa adminů,
+**tmavý režim** (výchozí zůstává světlý kvůli čitelnosti; druhá sada barev v `config.py` + přepínač).
 
 ## Body napojení – Qt (PySide6 6.12)
 
@@ -143,13 +144,8 @@ Mimo tuto fázi (fáze 3): prohlížeč historie (audit), filtry a hledání, CS
 | `os.startfile(path)` | UNC cesta | Blokuje při nedostupném serveru → mimo GUI vlákno. |
 | `QUndoStack` | — | **Nepoužijeme**: undo je asynchronní zápis s možným konfliktem. |
 
-## K potvrzení před taskem 2
+## Potvrzeno
 
-1. **Barvy a styl** podle rozhodnutí A (výplň = projekt)?
-2. **Výchozí stavy provozu:** Příprava, Měření, Čeká na vzorky, Čeká na klimu, Porucha, Zastaveno,
-   Vyhodnocení. Seznam půjde měnit v aplikaci.
-3. **Pole testu.** Návrh:
-   - povinná: název, projekt, zařízení, od–do, sloty, stav;
-   - doporučená: odpovědná osoba, složka s daty, číslo zakázky, vzorky (popis/počet), norma/postup, poznámka.
-   
-   Skutečný seznam nejlépe podle sloupců vašeho Excelu.
+Rozhodnutí A (výplň = projekt), výchozí stavy provozu a pole testu podle návrhu (poznámka je volitelná,
+ne doporučená – její absence nemá vyvolat „!“). Úprava podle sloupců Excelu = změna `REQUIRED_FIELDS` /
+`RECOMMENDED_FIELDS` / polí `Reservation` v `models.py`.

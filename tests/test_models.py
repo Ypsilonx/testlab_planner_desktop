@@ -9,10 +9,18 @@ import pytest
 
 from factories import make_equipment, make_reservation
 from lab_scheduler.models import (
+    DEFAULT_TEST_STATES,
+    FIELD_LABELS,
+    RECOMMENDED_FIELDS,
+    REQUIRED_FIELDS,
     AuditEntry,
     EquipmentConfig,
+    Project,
+    ProjectConfig,
     Reservation,
     ReservationStatus,
+    TestStateConfig,
+    missing_fields,
 )
 from lab_scheduler.serialization import ModelError, from_dict, to_dict
 
@@ -39,6 +47,21 @@ def test_equipment_config_and_audit_round_trip():
         changes={"end_date": ["2026-12-22", "2026-12-23"]},
     )
     assert _json_round_trip(entry) == entry
+
+
+def test_project_and_state_configs_round_trip():
+    projects = ProjectConfig(version=2, items=[Project("prj_x", "Projekt X", "#2563eb", active=False)])
+    states = TestStateConfig(version=1, items=list(DEFAULT_TEST_STATES))
+    assert _json_round_trip(projects) == projects
+    assert _json_round_trip(states) == states
+
+
+def test_missing_fields():
+    res = make_reservation(responsible="cerna", data_folder="", order_number="Z-1", samples="", procedure="")
+    assert missing_fields(res, REQUIRED_FIELDS) == []
+    assert missing_fields(res, RECOMMENDED_FIELDS) == ["data_folder", "samples", "procedure"]
+    assert missing_fields(make_reservation(project_id=""), REQUIRED_FIELDS) == ["project_id"]
+    assert set(REQUIRED_FIELDS + RECOMMENDED_FIELDS) <= FIELD_LABELS.keys()
 
 
 def test_serialized_form():
@@ -106,8 +129,12 @@ def test_sample_data_generator(tmp_path):
     out = tmp_path / "devdata"
     generate(out, seed=1)
     cfg = from_dict(EquipmentConfig, json.loads((out / "config" / "equipment.json").read_text("utf-8")))
+    projects = from_dict(ProjectConfig, json.loads((out / "config" / "projects.json").read_text("utf-8")))
+    states = from_dict(TestStateConfig, json.loads((out / "config" / "test_states.json").read_text("utf-8")))
     files = list((out / "reservations").glob("res_*.json"))
-    assert cfg.items and files
+    assert cfg.items and projects.items and states.items and files
     for path in files:
         res = from_dict(Reservation, json.loads(path.read_text("utf-8")))
         assert res.equipment_id in {eq.id for eq in cfg.items}
+        assert res.project_id in {p.id for p in projects.items}
+        assert res.state_id in {s.id for s in states.items} | {""}

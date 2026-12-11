@@ -17,7 +17,8 @@ from PySide6.QtWidgets import QGraphicsScene, QGraphicsView, QToolTip, QWidget
 from lab_scheduler import config
 from lab_scheduler.config import ViewConfig
 from lab_scheduler.holidays import holiday_name
-from lab_scheduler.models import Equipment, Reservation
+from lab_scheduler.models import Equipment, Project, Reservation, TestState
+from lab_scheduler.storage import Snapshot
 from lab_scheduler.ui.layout import RowLayout, build_rows, total_lanes
 from lab_scheduler.ui.reservation_item import ReservationItem
 
@@ -46,16 +47,20 @@ class GanttView(QGraphicsView):
         self.cfg = cfg
         self._equipment: list[Equipment] = []
         self._reservations: list[Reservation] = []
+        self.projects: dict[str, Project] = {}
+        self.test_states: dict[str, TestState] = {}
         self.rows: list[RowLayout] = []
         self.orphans: list[Reservation] = []
         self._fonts()
 
     # --- veřejné API ------------------------------------------------------
 
-    def set_data(self, equipment: list[Equipment], reservations: list[Reservation]) -> None:
+    def set_data(self, snapshot: Snapshot) -> None:
         """Nahradí zobrazená data a překreslí; pozice scrollu zůstane zachována."""
-        self._equipment = equipment
-        self._reservations = reservations
+        self._equipment = snapshot.equipment.items
+        self._reservations = list(snapshot.reservations.values())
+        self.projects = {p.id: p for p in snapshot.projects.items}
+        self.test_states = {s.id: s for s in snapshot.test_states.items}
         self._rebuild()
 
     def set_config(self, cfg: ViewConfig) -> None:
@@ -132,6 +137,8 @@ class GanttView(QGraphicsView):
                 item = ReservationItem(
                     res,
                     row.equipment.name,
+                    self.projects.get(res.project_id),
+                    self.test_states.get(res.state_id),
                     ((res.end_date - res.start_date).days + 1) * cfg.day_width,
                     res.slots_used * cfg.slot_height,
                     self.font_block,

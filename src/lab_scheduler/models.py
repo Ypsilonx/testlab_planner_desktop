@@ -62,6 +62,57 @@ class EquipmentConfig:
 
 
 @dataclass
+class Project:
+    """Projekt; `color` je výplň bloků jeho testů v Ganttu (#rrggbb)."""
+
+    id: str
+    name: str
+    color: str = "#5b8fd1"
+    active: bool = True  # neaktivní se nenabízí pro nové testy, staré testy ho dál ukazují
+
+
+@dataclass
+class ProjectConfig:
+    """Obsah `config/projects.json`."""
+
+    version: int = 0
+    items: list[Project] = field(default_factory=list)
+
+
+@dataclass
+class TestState:
+    """Aktuální stav provozu testu (Měření, Porucha, Čeká na klimu …) – konfigurovatelný seznam."""
+
+    __test__ = False  # pytest: není to testovací třída, i když začíná na „Test“
+
+    id: str
+    name: str
+    color: str = "#888888"
+
+
+@dataclass
+class TestStateConfig:
+    """Obsah `config/test_states.json`."""
+
+    __test__ = False
+
+    version: int = 0
+    items: list[TestState] = field(default_factory=list)
+
+
+# Výchozí stavy provozu, dokud admin neuloží vlastní seznam
+DEFAULT_TEST_STATES = [
+    TestState("st_priprava", "Příprava", "#8b5cf6"),
+    TestState("st_mereni", "Měření", "#16a34a"),
+    TestState("st_vzorky", "Čeká na vzorky", "#0ea5e9"),
+    TestState("st_klima", "Čeká na klimu", "#06b6d4"),
+    TestState("st_porucha", "Porucha", "#dc2626"),
+    TestState("st_zastaveno", "Zastaveno", "#f59e0b"),
+    TestState("st_vyhodnoceni", "Vyhodnocení", "#64748b"),
+]
+
+
+@dataclass
 class Comment:
     """Komentář k testu."""
 
@@ -83,10 +134,16 @@ class Reservation:
     start_date: date
     end_date: date
     version: int = 0
+    project_id: str = ""
     slots_used: int = 1
     status: ReservationStatus = ReservationStatus.PLANNED
-    phase: str = ""
+    state_id: str = ""  # aktuální stav provozu (TestState.id), prázdné = bez stavu
+    responsible: str = ""  # odpovědná osoba (owner = kdo test založil)
     data_folder: str = ""
+    order_number: str = ""
+    samples: str = ""
+    procedure: str = ""  # norma / zkušební postup
+    note: str = ""
     owner: str = ""
     updated_at: datetime | None = None
     updated_by: str = ""
@@ -115,6 +172,33 @@ class AuditEntry:
     action: str
     target_id: str
     changes: dict[str, Any] = field(default_factory=dict)
+
+
+# Pravidla vyplnění polí testu – kontroluje je dialog (hranice systému), ne načítání ze souboru.
+# Pořadí určuje i pořadí v dialogu a popup kartě.
+FIELD_LABELS = {
+    "title": "Název",
+    "project_id": "Projekt",
+    "equipment_id": "Zařízení",
+    "start_date": "Od",
+    "end_date": "Do",
+    "slots_used": "Sloty",
+    "status": "Stav",
+    "state_id": "Stav provozu",
+    "responsible": "Odpovědná osoba",
+    "data_folder": "Složka s daty",
+    "order_number": "Číslo zakázky",
+    "samples": "Vzorky",
+    "procedure": "Norma / postup",
+    "note": "Poznámka",
+}
+REQUIRED_FIELDS = ("title", "project_id", "equipment_id", "start_date", "end_date", "slots_used", "status")
+RECOMMENDED_FIELDS = ("responsible", "data_folder", "order_number", "samples", "procedure")
+
+
+def missing_fields(res: Reservation, fields: tuple[str, ...]) -> list[str]:
+    """Vrátí názvy polí z `fields`, která jsou v rezervaci prázdná."""
+    return [name for name in fields if getattr(res, name) in ("", None)]
 
 
 def new_reservation_id() -> str:
