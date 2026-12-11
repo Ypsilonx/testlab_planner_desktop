@@ -16,7 +16,7 @@ GanttView ◀── data_loaded ──   (při změně načte vše)
   capacity.*
 dialogy ── save/create/update ─▶ _Worker.run() (fronta, po jednom; po úspěchu hned poll)
         ◀── saved / save_failed(kind: conflict|locked|not_found|io)
-                                 Storage.save_reservation()
+                                 Storage.save(kind, …)
                                    fsio.file_lock()       ──▶     res_<id>.lock
                                    fsio.atomic_write_json ──▶     .tmp → os.replace
                                    AuditLog.append()      ──▶     audit_logs\YYYY-MM_<user>_<pc>.jsonl
@@ -30,8 +30,8 @@ dialogy ── save/create/update ─▶ _Worker.run() (fronta, po jednom; po ú
 
 | Situace | Chování | Kde |
 |---|---|---|
-| Dva lidé uloží stejný test současně | Druhý dostane `ConflictError` s aktuálním stavem (kdo a co změnil); nic se tiše nepřepíše | `storage.save_reservation` |
-| Dva lidé přidají komentář současně | Oba komentáře přežijí (automatické opakování nad čerstvými daty) | `storage.update_reservation` |
+| Dva lidé uloží stejný test současně | Druhý dostane `ConflictError` s aktuálním stavem (kdo a co změnil); nic se tiše nepřepíše | `storage.save` (test i rezervace zvlášť) |
+| Dva lidé přidají komentář současně | Oba komentáře přežijí (automatické opakování nad čerstvými daty) | `storage.update` |
 | Dva lidé přidají různé testy na plnou komoru | Uloží se obě (různé soubory); Gantt přetížené dny trvale označí červeně | `capacity.overbooked_days` |
 | Klient spadne uprostřed zápisu | Cílový soubor je buď starý, nebo nový, nikdy rozepsaný; osiřelý zámek převezme jiný klient po 30 s (čas serveru) | `fsio.atomic_write_json`, `fsio.file_lock` |
 | Soubor má zrovna otevřený jiný klient | Opakování s náhodným rozptylem, celkem ~2–3 s | `fsio.retry_io` |

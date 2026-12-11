@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
 
-from lab_scheduler.models import Comment, Equipment, Reservation, ReservationStatus
+from lab_scheduler.models import Comment, Equipment, Reservation, ReservationStatus, Test
 
 FIXED_TIME = datetime(2026, 12, 10, 18, 15, tzinfo=timezone(timedelta(hours=1)))
 
@@ -19,22 +19,38 @@ def make_equipment(**overrides) -> Equipment:
     return Equipment(**values)
 
 
+def make_test(**overrides) -> Test:
+    """Vytvoří test s rozumnými výchozími hodnotami; libovolné pole lze přepsat."""
+    values = dict(
+        id="test_000000000001",
+        title="Projekt X – cyklování",
+        version=1,
+        project_id="prj_x",
+        requester="os_novak",
+        owner="novak",
+        updated_at=FIXED_TIME,
+        updated_by="novak",
+        comments=[Comment(author="novak", time=FIXED_TIME, text="Vzorky v pátek.")],
+    )
+    values.update(overrides)
+    return Test(**values)
+
+
 def make_reservation(**overrides) -> Reservation:
     """Vytvoří rezervaci s rozumnými výchozími hodnotami; libovolné pole lze přepsat."""
     values = dict(
         id="res_test000001",
+        test_id="test_000000000001",
         equipment_id="eq_klima_01",
-        title="Projekt X – cyklování",
         start_date=date(2026, 12, 14),
         end_date=date(2026, 12, 22),
         version=1,
-        project_id="prj_x",
+        purpose_id="pu_hlavni",
         slots_used=2,
         status=ReservationStatus.TENTATIVE,
         owner="novak",
         updated_at=FIXED_TIME,
         updated_by="novak",
-        comments=[Comment(author="novak", time=FIXED_TIME, text="Vzorky v pátek.")],
     )
     values.update(overrides)
     return Reservation(**values)

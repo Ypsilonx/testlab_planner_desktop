@@ -17,7 +17,8 @@ from PySide6.QtGui import QFont, QGuiApplication
 from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout
 
 from lab_scheduler import config
-from lab_scheduler.models import FIELD_LABELS, Project, Reservation, TestState
+from lab_scheduler.models import TEST_FIELD_LABELS
+from lab_scheduler.ui.block_info import BlockInfo
 from lab_scheduler.ui.block_style import STATUS_LABELS
 
 _FOLDER_LINK = "open-folder"  # href odkazu; skutečná cesta je v `_folder` (UNC by se v URL rozbila)
@@ -145,47 +146,49 @@ class PopupCard(QFrame):
         self._hide_timer.start()
 
 
-def card_html(
-    res: Reservation,
-    equipment_name: str,
-    project: Project | None,
-    state: TestState | None,
-    missing: list[str],
-    link: bool,
-) -> str:
-    """HTML obsah karty; `link=False` (TV) zobrazí cestu ke složce jen jako text."""
+def card_html(info: BlockInfo, link: bool) -> str:
+    """HTML obsah karty rezervace a jejího testu; `link=False` (TV) zobrazí cestu ke složce jen jako text."""
+    res, test, project = info.res, info.test, info.project
     days = (res.end_date - res.start_date).days + 1
     color = project.color if project else config.NO_PROJECT_FILL
     project_name = escape(project.name) if project else "(bez projektu)"
     status = STATUS_LABELS[res.status]
-    if state:
-        status += f" · {escape(state.icon)} {escape(state.name)}"
+    if info.state:
+        status += f" · {escape(info.state.icon)} {escape(info.state.name)}"
+    slots = f"{res.slots_used} slot{'y' if 1 < res.slots_used < 5 else 'ů' if res.slots_used >= 5 else ''}"
 
     rows: list[tuple[str, str]] = [
         ("Projekt", f"<span style='color:{color}; font-size:120%'>■</span> {project_name}"),
-        ("Zařízení", f"{escape(equipment_name)} · {res.slots_used} slot{'y' if 1 < res.slots_used < 5 else 'ů' if res.slots_used >= 5 else ''}"),
+        ("Účel", escape(info.purpose) or "–"),
+        ("Zařízení", f"{escape(info.equipment_name)} · {slots}"),
         ("Termín", f"{res.start_date:%d.%m.} – {res.end_date:%d.%m.%Y} ({days} d)"),
         ("Stav", status),
     ]
-    for field in ("responsible", "order_number", "samples", "procedure", "note"):
-        value = getattr(res, field)
-        if value:
-            rows.append((FIELD_LABELS[field], escape(value).replace("\n", "<br>")))
-    if res.data_folder:
-        folder = escape(res.data_folder)
-        rows.append((FIELD_LABELS["data_folder"], f"<a href='{_FOLDER_LINK}'>📁 {folder}</a>" if link else folder))
+    if res.responsible:
+        rows.append(("Odpovědná osoba", escape(info.person(res.responsible))))
+    if res.note:
+        rows.append(("Poznámka k rezervaci", _multiline(res.note)))
+    if test:
+        for field in ("requester", "processor"):
+            if getattr(test, field):
+                rows.append((TEST_FIELD_LABELS[field], escape(info.person(getattr(test, field)))))
+        for field in ("order_number", "samples", "procedure", "note"):
+            if getattr(test, field):
+                rows.append((TEST_FIELD_LABELS[field], _multiline(getattr(test, field))))
+        if test.data_folder:
+            folder = escape(test.data_folder)
+            rows.append((TEST_FIELD_LABELS["data_folder"],
+                         f"<a href='{_FOLDER_LINK}'>📁 {folder}</a>" if link else folder))
 
     table = "".join(
         f"<tr><td style='color:{config.CARD_MUTED}; padding-right:8px'>{label}</td><td>{value}</td></tr>"
         for label, value in rows
     )
-    parts = [f"<div style='font-size:120%'><b>{escape(res.title)}</b></div>", f"<table cellspacing='2'>{table}</table>"]
-    if missing:
-        parts.append(
-            f"<div style='color:{config.CARD_WARN}'>⚠ Chybí: " + ", ".join(FIELD_LABELS[f] for f in missing) + "</div>"
-        )
-    if res.comments:
-        last = res.comments[-1]
+    parts = [f"<div style='font-size:120%'><b>{escape(info.title)}</b></div>", f"<table cellspacing='2'>{table}</table>"]
+    if info.missing:
+        parts.append(f"<div style='color:{config.CARD_WARN}'>⚠ Chybí: " + ", ".join(info.missing) + "</div>")
+    if test and test.comments:
+        last = test.comments[-1]
         parts.append(
             f"<div style='color:{config.CARD_MUTED}'><i>💬 {escape(last.author)} ({last.time:%d.%m. %H:%M}): "
             f"{escape(last.text)}</i></div>"
@@ -195,3 +198,8 @@ def card_html(
     if who or when:
         parts.append(f"<div style='color:{config.CARD_MUTED}; font-size:85%'>Změnil: {who} {when}</div>")
     return "".join(parts)
+
+
+def _multiline(text: str) -> str:
+    """Escapuje víceřádkový text pro HTML karty."""
+    return escape(text).replace("\n", "<br>")

@@ -113,6 +113,51 @@ DEFAULT_TEST_STATES = [
 
 
 @dataclass
+class Purpose:
+    """Účel rezervace v rámci testu (Hlavní test, Měření před, Klima …) – konfigurovatelný seznam."""
+
+    id: str
+    name: str
+
+
+@dataclass
+class PurposeConfig:
+    """Obsah `config/purposes.json`."""
+
+    version: int = 0
+    items: list[Purpose] = field(default_factory=list)
+
+
+# Výchozí účely, dokud admin neuloží vlastní seznam
+DEFAULT_PURPOSES = [
+    Purpose("pu_hlavni", "Hlavní test"),
+    Purpose("pu_pred", "Měření před"),
+    Purpose("pu_behem", "Měření během"),
+    Purpose("pu_po", "Měření po"),
+    Purpose("pu_klima", "Klima"),
+    Purpose("pu_kond", "Kondicionování"),
+    Purpose("pu_vizual", "Vizuální kontrola"),
+]
+
+
+@dataclass
+class Person:
+    """Osoba (žadatel, zpracovatel, odpovědná osoba rezervace); v záznamech se ukládá `id`."""
+
+    id: str
+    name: str
+    active: bool = True  # neaktivní se nenabízí, staré záznamy ho dál ukazují
+
+
+@dataclass
+class PeopleConfig:
+    """Obsah `config/people.json`."""
+
+    version: int = 0
+    items: list[Person] = field(default_factory=list)
+
+
+@dataclass
 class Comment:
     """Komentář k testu."""
 
@@ -122,32 +167,55 @@ class Comment:
 
 
 @dataclass
-class Reservation:
-    """Rezervace zařízení pro jeden test (1 rezervace = 1 JSON soubor).
+class Test:
+    """Test (zkouška) se společnými údaji; jeho rezervace zařízení jsou samostatné soubory s `test_id`."""
 
-    `start_date` i `end_date` jsou včetně – test 14.–22. obsazuje i 22. den.
-    """
+    __test__ = False  # pytest: není to testovací třída
 
     id: str
-    equipment_id: str
     title: str
-    start_date: date
-    end_date: date
     version: int = 0
     project_id: str = ""
-    slots_used: int = 1
-    status: ReservationStatus = ReservationStatus.PLANNED
-    state_id: str = ""  # aktuální stav provozu (TestState.id), prázdné = bez stavu
-    responsible: str = ""  # odpovědná osoba (owner = kdo test založil)
-    data_folder: str = ""
+    requester: str = ""  # žadatel testu (Person.id)
+    processor: str = ""  # zpracovatel testu (Person.id)
     order_number: str = ""
     samples: str = ""
     procedure: str = ""  # norma / zkušební postup
+    data_folder: str = ""
+    note: str = ""
+    owner: str = ""  # kdo test založil
+    updated_at: datetime | None = None
+    updated_by: str = ""
+    comments: list[Comment] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        """Kontrola invariantů testu."""
+        if not self.id:
+            raise ModelError("id nesmí být prázdné")
+
+
+@dataclass
+class Reservation:
+    """Rezervace jednoho zařízení pro test (1 rezervace = 1 JSON soubor, 1 blok v Ganttu).
+
+    `start_date` i `end_date` jsou včetně – rezervace 14.–22. obsazuje i 22. den.
+    """
+
+    id: str
+    test_id: str
+    equipment_id: str
+    start_date: date
+    end_date: date
+    version: int = 0
+    purpose_id: str = ""
+    slots_used: int = 1
+    status: ReservationStatus = ReservationStatus.PLANNED
+    state_id: str = ""  # aktuální stav provozu (TestState.id), prázdné = bez stavu
+    responsible: str = ""  # odpovědná osoba této rezervace (Person.id)
     note: str = ""
     owner: str = ""
     updated_at: datetime | None = None
     updated_by: str = ""
-    comments: list[Comment] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         """Kontrola invariantů rezervace."""
@@ -174,31 +242,44 @@ class AuditEntry:
     changes: dict[str, Any] = field(default_factory=dict)
 
 
-# Pravidla vyplnění polí testu – kontroluje je dialog (hranice systému), ne načítání ze souboru.
+# Pravidla vyplnění polí – kontroluje je dialog (hranice systému), ne načítání ze souboru.
 # Pořadí určuje i pořadí v dialogu a popup kartě.
-FIELD_LABELS = {
+TEST_FIELD_LABELS = {
     "title": "Název",
     "project_id": "Projekt",
+    "requester": "Žadatel",
+    "processor": "Zpracovatel",
+    "order_number": "Číslo zakázky",
+    "samples": "Vzorky",
+    "procedure": "Norma / postup",
+    "data_folder": "Složka s daty",
+    "note": "Poznámka",
+}
+RESERVATION_FIELD_LABELS = {
     "equipment_id": "Zařízení",
+    "purpose_id": "Účel",
     "start_date": "Od",
     "end_date": "Do",
     "slots_used": "Sloty",
     "status": "Stav",
     "state_id": "Stav provozu",
     "responsible": "Odpovědná osoba",
-    "data_folder": "Složka s daty",
-    "order_number": "Číslo zakázky",
-    "samples": "Vzorky",
-    "procedure": "Norma / postup",
     "note": "Poznámka",
 }
-REQUIRED_FIELDS = ("title", "project_id", "equipment_id", "start_date", "end_date", "slots_used", "status")
-RECOMMENDED_FIELDS = ("responsible", "data_folder", "order_number", "samples", "procedure")
+TEST_REQUIRED = ("title", "project_id")
+TEST_RECOMMENDED = ("requester", "processor", "order_number", "samples", "procedure", "data_folder")
+RESERVATION_REQUIRED = ("equipment_id", "purpose_id", "start_date", "end_date", "slots_used", "status")
+RESERVATION_RECOMMENDED = ("responsible",)
 
 
-def missing_fields(res: Reservation, fields: tuple[str, ...]) -> list[str]:
-    """Vrátí názvy polí z `fields`, která jsou v rezervaci prázdná."""
-    return [name for name in fields if getattr(res, name) in ("", None)]
+def missing_fields(record: Any, fields: tuple[str, ...]) -> list[str]:
+    """Vrátí názvy polí z `fields`, která jsou v záznamu (test / rezervace) prázdná."""
+    return [name for name in fields if getattr(record, name) in ("", None)]
+
+
+def new_test_id() -> str:
+    """Vygeneruje nové unikátní id testu (zároveň základ názvu souboru)."""
+    return f"test_{uuid.uuid4().hex[:12]}"
 
 
 def new_reservation_id() -> str:

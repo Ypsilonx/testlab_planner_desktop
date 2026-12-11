@@ -1,4 +1,4 @@
-"""Doménové operace nad sdílenou datovou složkou: rezervace, konfigurační seznamy, archivace, audit.
+"""Doménové operace nad sdílenou datovou složkou: testy, rezervace, konfigurační seznamy, archivace, audit.
 
 Každý zápis běží pod krátkodobým zámkem daného souboru a porovnává verzi (optimistické
 zamykání): klient ukládá změnu objektu, který načetl ve verzi N; pokud je na disku už jiná
@@ -17,12 +17,16 @@ from typing import Any
 from lab_scheduler.audit import AuditLog
 from lab_scheduler.fsio import atomic_write_json, file_lock, read_json, retry_io, safe_tag
 from lab_scheduler.models import (
+    DEFAULT_PURPOSES,
     DEFAULT_TEST_STATES,
     AuditEntry,
     EquipmentConfig,
+    PeopleConfig,
     ProjectConfig,
+    PurposeConfig,
     Reservation,
     ReservationStatus,
+    Test,
     TestStateConfig,
     now_local,
 )
@@ -37,6 +41,14 @@ CONFIGS: dict[str, tuple[type, list[Any]]] = {
     "equipment": (EquipmentConfig, []),
     "projects": (ProjectConfig, []),
     "test_states": (TestStateConfig, DEFAULT_TEST_STATES),
+    "purposes": (PurposeConfig, DEFAULT_PURPOSES),
+    "people": (PeopleConfig, []),
+}
+
+# Záznamy „1 záznam = 1 soubor“: druh → (třída, podsložka, předpona souboru)
+_RECORDS: dict[str, tuple[type, str, str]] = {
+    "reservation": (Reservation, "reservations", "res_"),
+    "test": (Test, "tests", "test_"),
 }
 
 
@@ -47,6 +59,9 @@ class Snapshot:
     equipment: EquipmentConfig
     projects: ProjectConfig
     test_states: TestStateConfig
+    purposes: PurposeConfig
+    people: PeopleConfig
+    tests: dict[str, Test]
     reservations: dict[str, Reservation]
     errors: list[str]
 
@@ -78,12 +93,14 @@ class Storage:
         self.tag = safe_tag(user, pc)
         self.config_dir = root / "config"
         self.reservations_dir = root / "reservations"
+        self.tests_dir = root / "tests"
         self.archive_dir = root / "archive"
         self.audit = AuditLog(root / "audit_logs", user, pc)
 
     def ensure_layout(self) -> None:
         """Vytvoří chybějící podsložky datové struktury."""
-        for directory in (self.config_dir, self.reservations_dir, self.archive_dir, self.audit.directory):
+        for directory in (self.config_dir, self.reservations_dir, self.tests_dir, self.archive_dir,
+                          self.audit.directory):
             directory.mkdir(parents=True, exist_ok=True)
 
     # --- konfigurační seznamy (zařízení, projekty, stavy provozu) ----------
@@ -111,124 +128,168 @@ class Storage:
         return saved
 
     def load_snapshot(self) -> Snapshot:
-        """Načte vše, co potřebuje zobrazení: konfigurační seznamy a aktivní rezervace."""
-        reservations, errors = self.load_all_reservations()
+        """Načte vše, co potřebuje zobrazení: konfigurační seznamy, aktivní testy a rezervace."""
+        tests, test_errors = self.load_all("test")
+        reservations, res_errors = self.load_all("reservation")
         return Snapshot(
             equipment=self.load_config("equipment"),
             projects=self.load_config("projects"),
             test_states=self.load_config("test_states"),
+            purposes=self.load_config("purposes"),
+            people=self.load_config("people"),
+            tests=tests,
             reservations=reservations,
-            errors=errors,
+            errors=test_errors + res_errors,
         )
 
-    # --- rezervace --------------------------------------------------------
+    # --- záznamy (testy, rezervace): 1 záznam = 1 soubor s verzí --------------
 
-    def _path(self, res_id: str) -> Path:
-        return self.reservations_dir / f"{res_id}.json"
+    def _dir(self, kind: str) -> Path:
+        return self.root / _RECORDS[kind][1]
 
-    def _lock(self, res_id: str) -> Path:
-        return self.reservations_dir / f"{res_id}.lock"
+    def _path(self, kind: str, record_id: str) -> Path:
+        return self._dir(kind) / f"{record_id}.json"
 
-    def load_reservation(self, res_id: str) -> Reservation:
-        """Načte jednu rezervaci; vyhodí `NotFoundError`."""
+    def _lock(self, kind: str, record_id: str) -> Path:
+        return self._dir(kind) / f"{record_id}.lock"
+
+    def load(self, kind: str, record_id: str) -> Any:
+        """Načte jeden záznam druhu `kind` ("test" / "reservation"); vyhodí `NotFoundError`."""
         try:
-            return from_dict(Reservation, read_json(self._path(res_id)))
+            return from_dict(_RECORDS[kind][0], read_json(self._path(kind, record_id)))
         except FileNotFoundError:
-            raise NotFoundError(res_id) from None
+            raise NotFoundError(record_id) from None
 
-    def load_all_reservations(self) -> tuple[dict[str, Reservation], list[str]]:
-        """Načte všechny aktivní rezervace.
+    def load_all(self, kind: str) -> tuple[dict[str, Any], list[str]]:
+        """Načte všechny aktivní záznamy druhu `kind`.
 
-        Vrací `(rezervace podle id, chyby)`; poškozený soubor se přeskočí a nahlásí,
+        Vrací `(záznamy podle id, chyby)`; poškozený soubor se přeskočí a nahlásí,
         nezablokuje načtení ostatních.
         """
-        result: dict[str, Reservation] = {}
+        cls, _, prefix = _RECORDS[kind]
+        result: dict[str, Any] = {}
         errors: list[str] = []
-        for path in self.reservations_dir.glob("res_*.json"):
+        for path in self._dir(kind).glob(f"{prefix}*.json"):
             try:
-                res = from_dict(Reservation, read_json(path))
+                record = from_dict(cls, read_json(path))
             except FileNotFoundError:
                 continue  # mezitím archivováno
             except (ValueError, ModelError) as exc:
                 errors.append(f"{path.name}: {exc}")
                 continue
-            result[res.id] = res
+            result[record.id] = record
         return result, errors
 
-    def create_reservation(self, res: Reservation) -> Reservation:
-        """Uloží novou rezervaci (verze 1); vlastníkem je aktuální uživatel, pokud není zadán."""
-        with file_lock(self._lock(res.id), self.owner):
-            if self._path(res.id).exists():
-                raise StorageError(f"Rezervace {res.id} už existuje")
+    def create(self, kind: str, record: Any) -> Any:
+        """Uloží nový záznam (verze 1); vlastníkem je aktuální uživatel, pokud není zadán."""
+        with file_lock(self._lock(kind, record.id), self.owner):
+            if self._path(kind, record.id).exists():
+                raise StorageError(f"Záznam {record.id} už existuje")
             saved = dataclasses.replace(
-                res, version=1, owner=res.owner or self.user, updated_at=now_local(), updated_by=self.user
+                record, version=1, owner=record.owner or self.user, updated_at=now_local(), updated_by=self.user
             )
-            atomic_write_json(self._path(res.id), to_dict(saved), self.tag)
-        self._log("create", res.id, _diff({}, to_dict(saved)))
+            atomic_write_json(self._path(kind, record.id), to_dict(saved), self.tag)
+        self._log("create", record.id, _diff({}, to_dict(saved)))
         return saved
 
-    def save_reservation(self, res: Reservation) -> Reservation:
-        """Uloží změněnou rezervaci načtenou ve verzi `res.version`.
+    def save(self, kind: str, record: Any) -> Any:
+        """Uloží změněný záznam načtený ve verzi `record.version`.
 
         Vyhodí `ConflictError` (na disku je jiná verze) nebo `NotFoundError` (mezitím archivováno).
         Bez věcné změny se nic nezapisuje a vrátí se stav z disku.
         """
-        with file_lock(self._lock(res.id), self.owner):
-            current = self.load_reservation(res.id)
-            if current.version != res.version:
+        with file_lock(self._lock(kind, record.id), self.owner):
+            current = self.load(kind, record.id)
+            if current.version != record.version:
                 raise ConflictError(current)
-            changes = _diff(to_dict(current), to_dict(res))
+            changes = _diff(to_dict(current), to_dict(record))
             if not changes:
                 return current
             saved = dataclasses.replace(
-                res, version=current.version + 1, updated_at=now_local(), updated_by=self.user
+                record, version=current.version + 1, updated_at=now_local(), updated_by=self.user
             )
-            atomic_write_json(self._path(res.id), to_dict(saved), self.tag)
-        self._log("update", res.id, changes)
+            atomic_write_json(self._path(kind, record.id), to_dict(saved), self.tag)
+        self._log("update", record.id, changes)
         return saved
 
-    def update_reservation(
-        self, res_id: str, mutate: Callable[[Reservation], None], retries: int = 5
-    ) -> Reservation:
+    def update(self, kind: str, record_id: str, mutate: Callable[[Any], None], retries: int = 5) -> Any:
         """Načte čerstvý stav, aplikuje `mutate` a uloží; při konfliktu to zopakuje.
 
         Pro změny, které jdou bezpečně sloučit s cizími (přidání komentáře, undo jednoho pole).
         """
         for attempt in range(retries):
-            res = self.load_reservation(res_id)
-            mutate(res)
+            record = self.load(kind, record_id)
+            mutate(record)
             try:
-                return self.save_reservation(res)
+                return self.save(kind, record)
             except ConflictError:
                 if attempt == retries - 1:
                     raise
         raise AssertionError("nedosažitelné")
 
+    # Pojmenované zkratky – čitelnější volání a stávající testy
+    def load_reservation(self, res_id: str) -> Reservation:
+        """Načte jednu rezervaci."""
+        return self.load("reservation", res_id)
+
+    def load_all_reservations(self) -> tuple[dict[str, Reservation], list[str]]:
+        """Načte všechny aktivní rezervace."""
+        return self.load_all("reservation")
+
+    def create_reservation(self, res: Reservation) -> Reservation:
+        """Uloží novou rezervaci."""
+        return self.create("reservation", res)
+
+    def save_reservation(self, res: Reservation) -> Reservation:
+        """Uloží změněnou rezervaci (optimisticky podle verze)."""
+        return self.save("reservation", res)
+
+    def update_reservation(self, res_id: str, mutate: Callable[[Reservation], None], retries: int = 5) -> Reservation:
+        """Slučitelná změna rezervace."""
+        return self.update("reservation", res_id, mutate, retries)
+
     def archive_finished(self, today: date, after_days: int = 14) -> list[str]:
-        """Přesune hotové/zrušené rezervace s `end_date` starším než `after_days` do `archive/YYYY/`.
+        """Přesune do `archive/YYYY/` hotové/zrušené rezervace s `end_date` starším než `after_days`
+        a potom testy, které už nemají žádnou aktivní rezervaci a `after_days` se neměnily.
 
         Může běžet u více klientů současně: přesun je pod zámkem a přes `os.rename`
-        (cíl nesmí existovat), takže každou rezervaci archivuje právě jeden klient.
+        (cíl nesmí existovat), takže každý záznam archivuje právě jeden klient.
         """
         cutoff = today - timedelta(days=after_days)
-        reservations, _ = self.load_all_reservations()
+        reservations, _ = self.load_all("reservation")
         archived = []
         for res in reservations.values():
             if res.status not in _FINISHED or res.end_date >= cutoff:
                 continue
-            with file_lock(self._lock(res.id), self.owner):
-                try:
-                    current = self.load_reservation(res.id)
-                except NotFoundError:
-                    continue
-                if current.status not in _FINISHED or current.end_date >= cutoff:
-                    continue  # mezitím ji někdo vrátil do hry
-                target_dir = self.archive_dir / str(current.end_date.year)
-                target_dir.mkdir(parents=True, exist_ok=True)
-                retry_io(os.rename, self._path(res.id), target_dir / f"{res.id}.json")
-            self._log("archive", res.id, {})
-            archived.append(res.id)
+            if self._archive("reservation", res.id, lambda r: r.status in _FINISHED and r.end_date < cutoff,
+                             res.end_date.year):
+                archived.append(res.id)
+
+        # test bez aktivních rezervací; čerstvě založený (rezervace se ještě zapisuje) chrání stáří změny
+        active_tests = {r.test_id for r in self.load_all("reservation")[0].values()}
+        tests, _ = self.load_all("test")
+        for test in tests.values():
+            if test.id in active_tests or (test.updated_at and test.updated_at.date() >= cutoff):
+                continue
+            year = (test.updated_at or datetime.now()).year
+            if self._archive("test", test.id, lambda t: not t.updated_at or t.updated_at.date() < cutoff, year):
+                archived.append(test.id)
         return archived
+
+    def _archive(self, kind: str, record_id: str, still_ok: Callable[[Any], bool], year: int) -> bool:
+        """Pod zámkem ověří `still_ok` na čerstvém stavu a přesune záznam do archivu."""
+        with file_lock(self._lock(kind, record_id), self.owner):
+            try:
+                current = self.load(kind, record_id)
+            except NotFoundError:
+                return False
+            if not still_ok(current):
+                return False  # mezitím ho někdo vrátil do hry
+            target_dir = self.archive_dir / str(year)
+            target_dir.mkdir(parents=True, exist_ok=True)
+            retry_io(os.rename, self._path(kind, record_id), target_dir / f"{record_id}.json")
+        self._log("archive", record_id, {})
+        return True
 
     # --- audit ------------------------------------------------------------
 

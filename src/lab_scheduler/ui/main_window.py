@@ -11,15 +11,14 @@ from PySide6.QtWidgets import QLabel, QMainWindow, QMessageBox, QScrollArea, QTo
 
 from lab_scheduler import config
 from lab_scheduler.capacity import conflict_days
-from lab_scheduler.editing import changed_fields, merge_onto
-from lab_scheduler.models import FIELD_LABELS, EquipmentStatus, Reservation, ReservationStatus
+from lab_scheduler.editing import RESERVATION_FIELDS, changed_fields, merge_onto
+from lab_scheduler.models import RESERVATION_FIELD_LABELS, EquipmentStatus, Reservation, ReservationStatus
 from lab_scheduler.storage import Snapshot, Storage
 from lab_scheduler.ui import data_service as ds
 from lab_scheduler.ui.data_service import DataService
 from lab_scheduler.ui.gantt_view import GanttView
 from lab_scheduler.ui.legend import LegendWidget
 from lab_scheduler.ui.side_panel import SlideOutHost
-from lab_scheduler.ui.test_dialog import TestDialog, new_draft
 
 
 class MainWindow(QMainWindow):
@@ -137,7 +136,7 @@ class MainWindow(QMainWindow):
 
     def _update_legend(self, snapshot: Snapshot) -> None:
         """Naplní legendu projekty a stavy provozu z aktuálních dat."""
-        used = {r.project_id for r in snapshot.reservations.values()}
+        used = {t.project_id for t in snapshot.tests.values()}
         self.legend.set_data(snapshot.projects.items, snapshot.test_states.items, used)
         # nové prvky legendy Qt rozvrhne až v další smyčce událostí – do té doby je sizeHint mylný
         QTimer.singleShot(0, self._fit_legend)
@@ -149,15 +148,17 @@ class MainWindow(QMainWindow):
         self.side.set_panel_width(hint.width() + scrollbar + 4)
 
     def _new_test(self, equipment_id: str, start: date, end: date) -> None:
-        """Otevře dialog nového testu předvyplněný zařízením a termínem."""
-        if self.gantt.cfg.editable and self._last_snapshot:
-            TestDialog(self.data, self._last_snapshot, new_draft(equipment_id, start, end), True, self).exec()
+        """Nový test – dialog s tabulkou rezervací přijde v tasku A3."""
+        self.statusBar().showMessage("Zakládání testů bude zpět s novým dialogem (task A3).", 4000)
 
     def _edit_test(self, res_id: str) -> None:
-        """Otevře dialog úpravy testu z posledních načtených dat."""
-        res = self._last_snapshot.reservations.get(res_id) if self._last_snapshot else None
-        if self.gantt.cfg.editable and res:
-            TestDialog(self.data, self._last_snapshot, res, False, self).exec()
+        """Úprava testu – dialog s tabulkou rezervací přijde v tasku A3."""
+        self.statusBar().showMessage("Úprava testů bude zpět s novým dialogem (task A3).", 4000)
+
+    def _test_title(self, res: Reservation) -> str:
+        """Název testu, ke kterému rezervace patří (pro hlášky)."""
+        test = self._last_snapshot.tests.get(res.test_id) if self._last_snapshot else None
+        return test.title if test else "(neznámý test)"
 
     def _reschedule_test(self, res_id: str, equipment_id: str, start: date, end: date) -> None:
         """Přetažený blok / okraj: při přetížení nebo nedostupném zařízení se zeptat, pak uložit."""
@@ -175,22 +176,22 @@ class MainWindow(QMainWindow):
         if equipment.status in (EquipmentStatus.BROKEN, EquipmentStatus.MAINTENANCE):
             warnings.append(f"zařízení {equipment.name} je v poruše / údržbě")
         if warnings and QMessageBox.question(
-            self, "Změnit termín testu?", f"Test „{res.title}“ po změně " + " a ".join(warnings) + ".\n\nPřesto uložit?"
+            self, "Změnit termín testu?", f"Test „{self._test_title(res)}“ po změně " + " a ".join(warnings) + ".\n\nPřesto uložit?"
         ) != QMessageBox.StandardButton.Yes:
             self.gantt.set_data(snapshot)  # vrátit blok na původní místo
             return
-        self._quick_save(res, changed_fields(res, moved))
+        self._quick_save(res, changed_fields(res, moved, RESERVATION_FIELDS))
 
     def _quick_save(self, loaded: Reservation, mine: dict) -> None:
         """Uloží změnu provedenou přímo v Ganttu (jen změněná pole nad verzí `loaded`)."""
-        request_id = self.data.save(dataclasses.replace(loaded, **mine))
+        request_id = self.data.save("reservation", dataclasses.replace(loaded, **mine))
         self._quick[request_id] = (loaded, mine)
         self.statusBar().showMessage("Ukládám…")
 
     def _on_quick_saved(self, request_id: str, obj: object) -> None:
         """Rychlá úprava uložena (data se obnoví samy)."""
         if self._quick.pop(request_id, None) is not None:
-            self.statusBar().showMessage(f"Uloženo: {obj.title}", 4000)
+            self.statusBar().showMessage(f"Uloženo: {self._test_title(obj)}", 4000)
 
     def _on_quick_failed(self, request_id: str, kind: str, message: str, current: object) -> None:
         """Rychlá úprava neprošla: cizí změnu jiných polí sloučit, při kolizi se zeptat, jinak vrátit blok."""
@@ -201,13 +202,13 @@ class MainWindow(QMainWindow):
         self.statusBar().clearMessage()
         if kind == ds.CONFLICT:
             merged, collisions = merge_onto(current, loaded, mine)
-            names = ", ".join(FIELD_LABELS[n] for n in collisions)
+            names = ", ".join(RESERVATION_FIELD_LABELS[n] for n in collisions)
             if not collisions or QMessageBox.question(
                 self, "Test mezitím změnil někdo jiný",
-                f"{current.updated_by or 'Jiný uživatel'} mezitím změnil u testu „{current.title}“: {names}."
+                f"{current.updated_by or 'Jiný uživatel'} mezitím změnil u testu „{self._test_title(current)}“: {names}."
                 "\n\nPřepsat vaší změnou?",
             ) == QMessageBox.StandardButton.Yes:
-                self._quick_save(current, changed_fields(current, merged))
+                self._quick_save(current, changed_fields(current, merged, RESERVATION_FIELDS))
                 return
         else:
             QMessageBox.warning(self, "Neuloženo", message)

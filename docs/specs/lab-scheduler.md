@@ -45,7 +45,7 @@ Obecná pravidla tohoto vzoru jsou ve skillu `shared-folder-storage`. Tok dat a 
    s exponenciálním backoffem s náhodným rozptylem (až 10 pokusů, celkem ~2–3 s), teprve pak hlásí chybu.
 4. **Slučitelné změny bez konfliktu:** přidání komentáře se při změně verze automaticky zopakuje nad čerstvými
    daty (načti → připoj → zapiš), uživatel nic neřeší.
-5. **Sync:** pracovní vlákno (ne GUI vlákno – SMB umí zamrznout) každých 5 s projde `reservations/`
+5. **Sync:** pracovní vlákno (ne GUI vlákno – SMB umí zamrznout) každých 5 s projde `reservations/`, `tests/`
    přes `os.scandir()` a porovná `(mtime_ns, size)` s minulým během; sleduje i `config/equipment.json`.
    Při jakékoli změně načte všechna aktivní data znovu (desítky až stovky souborů = ms) a pošle je signálem
    do GUI. Kvůli cache metadat SMB klienta (`DirectoryCacheLifetime`, výchozí 10 s) je reálné zpoždění změn

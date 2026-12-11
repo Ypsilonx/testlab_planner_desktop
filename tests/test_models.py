@@ -7,18 +7,26 @@ from datetime import date, datetime
 
 import pytest
 
-from factories import make_equipment, make_reservation
+from factories import make_equipment, make_reservation, make_test
 from lab_scheduler.models import (
+    DEFAULT_PURPOSES,
     DEFAULT_TEST_STATES,
-    FIELD_LABELS,
-    RECOMMENDED_FIELDS,
-    REQUIRED_FIELDS,
+    RESERVATION_FIELD_LABELS,
+    RESERVATION_RECOMMENDED,
+    RESERVATION_REQUIRED,
+    TEST_FIELD_LABELS,
+    TEST_RECOMMENDED,
+    TEST_REQUIRED,
     AuditEntry,
     EquipmentConfig,
+    PeopleConfig,
+    Person,
     Project,
     ProjectConfig,
+    PurposeConfig,
     Reservation,
     ReservationStatus,
+    Test,
     TestStateConfig,
     missing_fields,
 )
@@ -30,9 +38,11 @@ def _json_round_trip(obj):
     return from_dict(type(obj), json.loads(json.dumps(to_dict(obj))))
 
 
-def test_reservation_round_trip():
+def test_test_and_reservation_round_trip():
     res = make_reservation()
     assert _json_round_trip(res) == res
+    test = make_test()
+    assert _json_round_trip(test) == test
 
 
 def test_equipment_config_and_audit_round_trip():
@@ -54,14 +64,21 @@ def test_project_and_state_configs_round_trip():
     states = TestStateConfig(version=1, items=list(DEFAULT_TEST_STATES))
     assert _json_round_trip(projects) == projects
     assert _json_round_trip(states) == states
+    purposes = PurposeConfig(version=1, items=list(DEFAULT_PURPOSES))
+    people = PeopleConfig(version=1, items=[Person("os_novak", "Jan Novák", active=False)])
+    assert _json_round_trip(purposes) == purposes
+    assert _json_round_trip(people) == people
 
 
 def test_missing_fields():
-    res = make_reservation(responsible="cerna", data_folder="", order_number="Z-1", samples="", procedure="")
-    assert missing_fields(res, REQUIRED_FIELDS) == []
-    assert missing_fields(res, RECOMMENDED_FIELDS) == ["data_folder", "samples", "procedure"]
-    assert missing_fields(make_reservation(project_id=""), REQUIRED_FIELDS) == ["project_id"]
-    assert set(REQUIRED_FIELDS + RECOMMENDED_FIELDS) <= FIELD_LABELS.keys()
+    test = make_test(processor="", order_number="Z-1", samples="", procedure="", data_folder="")
+    assert missing_fields(test, TEST_REQUIRED) == []
+    assert missing_fields(test, TEST_RECOMMENDED) == ["processor", "samples", "procedure", "data_folder"]
+    assert missing_fields(make_test(project_id=""), TEST_REQUIRED) == ["project_id"]
+    assert missing_fields(make_reservation(), RESERVATION_RECOMMENDED) == ["responsible"]
+    assert missing_fields(make_reservation(purpose_id=""), RESERVATION_REQUIRED) == ["purpose_id"]
+    assert set(TEST_REQUIRED + TEST_RECOMMENDED) <= TEST_FIELD_LABELS.keys()
+    assert set(RESERVATION_REQUIRED + RESERVATION_RECOMMENDED) <= RESERVATION_FIELD_LABELS.keys()
 
 
 def test_serialized_form():
@@ -76,15 +93,15 @@ def test_defaults_and_unknown_keys():
         Reservation,
         {
             "id": "res_1",
+            "test_id": "test_1",
             "equipment_id": "eq_1",
-            "title": "T",
             "start_date": "2026-12-01",
             "end_date": "2026-12-01",
             "future_field": 123,
         },
     )
     assert res.status is ReservationStatus.PLANNED
-    assert res.comments == [] and res.updated_at is None
+    assert res.purpose_id == "" and res.updated_at is None
 
 
 def test_naive_datetime_is_taken_as_local():
@@ -98,12 +115,11 @@ def test_naive_datetime_is_taken_as_local():
 @pytest.mark.parametrize(
     ("change", "expected_path"),
     [
-        (lambda d: d.pop("title"), "Reservation.title"),
+        (lambda d: d.pop("test_id"), "Reservation.test_id"),
         (lambda d: d.update(slots_used="2"), "Reservation.slots_used"),
         (lambda d: d.update(slots_used=True), "Reservation.slots_used"),
         (lambda d: d.update(status="hotovo"), "Reservation.status"),
         (lambda d: d.update(start_date="14.12.2026"), "Reservation.start_date"),
-        (lambda d: d["comments"][0].update(time=None), "Reservation.comments[0].time"),
         (lambda d: d.update(end_date="2026-12-01"), "Reservation: end_date"),
         (lambda d: d.update(slots_used=0), "Reservation: slots_used"),
     ],
@@ -131,10 +147,15 @@ def test_sample_data_generator(tmp_path):
     cfg = from_dict(EquipmentConfig, json.loads((out / "config" / "equipment.json").read_text("utf-8")))
     projects = from_dict(ProjectConfig, json.loads((out / "config" / "projects.json").read_text("utf-8")))
     states = from_dict(TestStateConfig, json.loads((out / "config" / "test_states.json").read_text("utf-8")))
+    purposes = from_dict(PurposeConfig, json.loads((out / "config" / "purposes.json").read_text("utf-8")))
+    tests = {t.id: t for t in (from_dict(Test, json.loads(p.read_text("utf-8")))
+                               for p in (out / "tests").glob("test_*.json"))}
     files = list((out / "reservations").glob("res_*.json"))
-    assert cfg.items and projects.items and states.items and files
+    assert cfg.items and projects.items and states.items and tests and len(files) > len(tests)
+    assert {t.project_id for t in tests.values()} <= {p.id for p in projects.items}
     for path in files:
         res = from_dict(Reservation, json.loads(path.read_text("utf-8")))
+        assert res.test_id in tests
         assert res.equipment_id in {eq.id for eq in cfg.items}
-        assert res.project_id in {p.id for p in projects.items}
+        assert res.purpose_id in {p.id for p in purposes.items}
         assert res.state_id in {s.id for s in states.items} | {""}

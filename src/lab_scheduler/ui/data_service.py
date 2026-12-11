@@ -15,7 +15,6 @@ from typing import Any
 from PySide6.QtCore import QObject, QThread, Signal, Slot
 
 from lab_scheduler.fsio import LockTimeoutError
-from lab_scheduler.models import Reservation
 from lab_scheduler.storage import ConflictError, NotFoundError, Storage
 from lab_scheduler.sync import DirectoryScanner
 
@@ -37,8 +36,11 @@ class _Worker(QObject):
     def __init__(self, storage: Storage) -> None:
         super().__init__()
         self.storage = storage
-        self._reservations = DirectoryScanner(storage.reservations_dir)
-        self._configs = DirectoryScanner(storage.config_dir, pattern="*.json")
+        self._scanners = [
+            DirectoryScanner(storage.reservations_dir),
+            DirectoryScanner(storage.tests_dir, pattern="test_*.json"),
+            DirectoryScanner(storage.config_dir, pattern="*.json"),
+        ]
         self._dirty = True  # první průchod vždy načte vše
 
     @Slot()
@@ -49,8 +51,8 @@ class _Worker(QObject):
         a je to odolnější než skládat jednotlivé změny. Optimalizace jen při skutečné potřebě.
         """
         try:
-            # oba průchody vždy, aby si každý skener zapamatoval aktuální stav
-            changed = [bool(self._reservations.scan()), bool(self._configs.scan())]
+            # všechny průchody vždy, aby si každý skener zapamatoval aktuální stav
+            changed = [bool(scanner.scan()) for scanner in self._scanners]
             if any(changed):
                 self._dirty = True
             if not self._dirty:
@@ -121,17 +123,17 @@ class DataService(QObject):
         """Požádá o kontrolu změn na disku."""
         self._poll_requested.emit()
 
-    def create(self, res: Reservation) -> str:
-        """Založí novou rezervaci."""
-        return self._submit(lambda s: s.create_reservation(res))
+    def create(self, kind: str, record: Any) -> str:
+        """Založí nový záznam (`kind` = "test" / "reservation")."""
+        return self._submit(lambda s: s.create(kind, record))
 
-    def save(self, res: Reservation) -> str:
-        """Uloží celou rezervaci načtenou ve verzi `res.version` (konflikt → `save_failed` CONFLICT)."""
-        return self._submit(lambda s: s.save_reservation(res))
+    def save(self, kind: str, record: Any) -> str:
+        """Uloží záznam načtený ve verzi `record.version` (konflikt → `save_failed` CONFLICT)."""
+        return self._submit(lambda s: s.save(kind, record))
 
-    def update(self, res_id: str, mutate: Callable[[Reservation], None]) -> str:
+    def update(self, kind: str, record_id: str, mutate: Callable[[Any], None]) -> str:
         """Slučitelná změna (komentář, jedno pole): načte čerstvý stav, aplikuje `mutate`, uloží."""
-        return self._submit(lambda s: s.update_reservation(res_id, mutate))
+        return self._submit(lambda s: s.update(kind, record_id, mutate))
 
     def save_config(self, name: str, cfg: Any) -> str:
         """Uloží konfigurační seznam (`equipment` / `projects` / `test_states`)."""

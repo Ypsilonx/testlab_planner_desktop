@@ -17,17 +17,23 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from lab_scheduler.models import (
+    DEFAULT_PURPOSES,
+    DEFAULT_TEST_STATES,
     Comment,
     Equipment,
     EquipmentConfig,
-    DEFAULT_TEST_STATES,
     EquipmentStatus,
+    PeopleConfig,
+    Person,
     Project,
     ProjectConfig,
+    PurposeConfig,
     Reservation,
     ReservationStatus,
+    Test,
     TestStateConfig,
     new_reservation_id,
+    new_test_id,
     now_local,
 )
 from lab_scheduler.serialization import to_dict
@@ -45,7 +51,15 @@ EQUIPMENT = [
     ("eq_stav_03", "Zkušební stav A3", "Životnost", 1, EquipmentStatus.MAINTENANCE),
     ("eq_solna_01", "Solná komora", "Koroze", 6, EquipmentStatus.ACTIVE),
 ]
-USERS = ["novak", "dvorak", "svoboda", "cerna"]
+USERS = ["novak", "dvorak", "svoboda", "cerna"]  # přihlašovací jména (owner / updated_by)
+# Ukázkové osoby: (id, jméno)
+PEOPLE = [
+    ("os_novak", "Jan Novák"),
+    ("os_dvorak", "Petr Dvořák"),
+    ("os_svoboda", "Eva Svobodová"),
+    ("os_cerna", "Lucie Černá"),
+    ("os_kral", "Martin Král"),
+]
 # Ukázkové projekty: (id, název, barva)
 PROJECTS = [
     ("prj_x", "Projekt X", "#2563eb"),
@@ -56,57 +70,95 @@ PROJECTS = [
     ("prj_p4", "Pouzdro P4", "#facc15"),  # záměrně světlá – ověření automatického kontrastu textu
 ]
 TESTS = ["Cyklování -40/+85 °C", "Vlhké teplo", "Vibrace sinus", "Životnost 10k", "Solná mlha 96 h"]
+MAIN_EQUIPMENT = ["eq_klima_01", "eq_klima_02", "eq_stav_01", "eq_stav_02", "eq_stav_03", "eq_solna_01", "eq_vib_01"]
+MEASURE_EQUIPMENT = ["eq_vib_01", "eq_stav_01", "eq_teplo_01"]  # kde se měří před / po
+CLIMATE_EQUIPMENT = ["eq_klima_01", "eq_klima_02", "eq_teplo_01"]
 
 
-def generate(out: Path, seed: int = 42, count: int = 30) -> None:
-    """Vytvoří ve složce `out` kompletní datovou strukturu s ukázkovými daty kolem dnešního dne."""
+def generate(out: Path, seed: int = 42, count: int = 16) -> None:
+    """Vytvoří ve složce `out` datovou strukturu s `count` ukázkovými testy kolem dnešního dne.
+
+    Každý test má hlavní rezervaci a podle náhody měření před / po, klima a měření během.
+    """
     if out.exists():
         if not (out / MARKER).exists():
             raise SystemExit(f"{out} existuje a nebyla vytvořena generátorem – nepřepisuji.")
         shutil.rmtree(out)
     rng = random.Random(seed)
-    for sub in ("config", "reservations", "archive", "audit_logs"):
+    for sub in ("config", "tests", "reservations", "archive", "audit_logs"):
         (out / sub).mkdir(parents=True)
     (out / MARKER).write_text("vygenerováno tools/make_sample_data.py\n", encoding="utf-8")
 
     items = [Equipment(i, n, c, cap, st) for i, n, c, cap, st in EQUIPMENT]
+    capacity = {e.id: e.capacity for e in items}
     _write(out / "config" / "equipment.json", EquipmentConfig(version=1, items=items))
     projects = [Project(i, n, c) for i, n, c in PROJECTS]
     _write(out / "config" / "projects.json", ProjectConfig(version=1, items=projects))
     _write(out / "config" / "test_states.json", TestStateConfig(version=1, items=DEFAULT_TEST_STATES))
+    _write(out / "config" / "purposes.json", PurposeConfig(version=1, items=DEFAULT_PURPOSES))
+    people = [Person(i, n) for i, n in PEOPLE]
+    _write(out / "config" / "people.json", PeopleConfig(version=1, items=people))
+    person_ids = [p.id for p in people]
 
     today = date.today()
     for _ in range(count):
-        eq = rng.choice([e for e in items if e.status is not EquipmentStatus.RETIRED])
-        start = today + timedelta(days=rng.randint(-21, 35))
-        end = start + timedelta(days=rng.randint(0, 14))
-        status = _status_for(start, end, today, rng)
         owner = rng.choice(USERS)
         stamp = now_local()
         project = rng.choice(projects)
         complete = rng.random() < 0.6  # část testů bez doporučených polí → odznak „!“
-        res = Reservation(
-            id=new_reservation_id(),
-            equipment_id=eq.id,
+        test = Test(
+            id=new_test_id(),
             title=f"{project.name} – {rng.choice(TESTS)}",
-            project_id=project.id,
-            start_date=start,
-            end_date=end,
             version=1,
-            slots_used=rng.randint(1, eq.capacity),
-            status=status,
-            state_id=rng.choice(DEFAULT_TEST_STATES).id if status in _ACTIVE else "",
-            responsible=rng.choice(USERS),
-            data_folder=f"\\\\server\\mereni\\{start.year}\\{project.name.replace(' ', '_')}",
+            project_id=project.id,
+            requester=rng.choice(person_ids),
+            processor=rng.choice(person_ids) if complete else "",
             order_number=f"Z-{rng.randint(1000, 9999)}" if complete else "",
             samples=f"{rng.randint(1, 12)} ks" if complete else "",
             procedure=rng.choice(["IEC 60068-2-1", "IEC 60068-2-14", "ISO 9227", "interní PP-12"]) if complete else "",
+            data_folder=f"\\\\server\\mereni\\{today.year}\\{project.name.replace(' ', '_')}",
             owner=owner,
             updated_at=stamp,
             updated_by=owner,
             comments=[Comment(owner, stamp, "Ukázkový komentář.")] if rng.random() < 0.4 else [],
         )
-        _write(out / "reservations" / f"{res.id}.json", res)
+        _write(out / "tests" / f"{test.id}.json", test)
+
+        def book(purpose: str, equipment_id: str, start: date, end: date) -> None:
+            status = _status_for(start, end, today, rng)
+            res = Reservation(
+                id=new_reservation_id(),
+                test_id=test.id,
+                equipment_id=equipment_id,
+                start_date=start,
+                end_date=end,
+                version=1,
+                purpose_id=purpose,
+                slots_used=rng.randint(1, capacity[equipment_id]),
+                status=status,
+                state_id=rng.choice(DEFAULT_TEST_STATES).id if status in _ACTIVE else "",
+                responsible=rng.choice(person_ids) if rng.random() < 0.8 else "",
+                owner=owner,
+                updated_at=stamp,
+                updated_by=owner,
+            )
+            _write(out / "reservations" / f"{res.id}.json", res)
+
+        start = today + timedelta(days=rng.randint(-21, 30))
+        end = start + timedelta(days=rng.randint(4, 21))
+        book("pu_hlavni", rng.choice(MAIN_EQUIPMENT), start, end)
+        if rng.random() < 0.6:
+            day = start - timedelta(days=rng.randint(1, 3))
+            book("pu_pred", rng.choice(MEASURE_EQUIPMENT), day, day + timedelta(days=rng.randint(0, 1)))
+        if rng.random() < 0.6:
+            day = end + timedelta(days=rng.randint(1, 3))
+            book("pu_po", rng.choice(MEASURE_EQUIPMENT), day, day + timedelta(days=rng.randint(0, 1)))
+        if rng.random() < 0.3:
+            day = start + timedelta(days=(end - start).days // 2)
+            book("pu_behem", rng.choice(MEASURE_EQUIPMENT), day, day)
+        if rng.random() < 0.35:
+            day = start + timedelta(days=rng.randint(1, 3))
+            book("pu_klima", rng.choice(CLIMATE_EQUIPMENT), day, day + timedelta(days=rng.randint(2, 5)))
 
 
 _ACTIVE = {ReservationStatus.RUNNING, ReservationStatus.PAUSED}
@@ -131,7 +183,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, default=Path(".devdata"), help="cílová složka (výchozí .devdata)")
     parser.add_argument("--seed", type=int, default=42, help="seed náhodného generátoru")
-    parser.add_argument("--count", type=int, default=30, help="počet rezervací")
+    parser.add_argument("--count", type=int, default=16, help="počet testů (každý má 1–5 rezervací)")
     args = parser.parse_args()
     generate(args.out, args.seed, args.count)
     print(f"Ukázková data vygenerována do {args.out.resolve()}")

@@ -1,4 +1,7 @@
-"""Dialog testu – založení nového i úprava existujícího.
+"""DOČASNĚ NENAPOJENO: psáno pro schéma před rozdělením na test + rezervace; task A3 ho přepíše
+(dialog testu s tabulkou rezervací). Nemazat – rozvržení a logika ukládání se převezmou.
+
+Dialog testu – založení nového i úprava existujícího.
 
 Ukládá přes `DataService` (vlákno) a čeká na výsledek signálem; okno mezitím nezamrzne.
 U úpravy se ukládají jen pole, která uživatel změnil. Když test mezitím upravil někdo jiný,
