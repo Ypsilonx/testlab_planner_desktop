@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
 from PySide6.QtCore import QSettings, QTimer
 from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
@@ -14,6 +14,7 @@ from lab_scheduler.ui.data_service import DataService
 from lab_scheduler.ui.gantt_view import GanttView
 from lab_scheduler.ui.legend import LegendWidget
 from lab_scheduler.ui.side_panel import SlideOutHost
+from lab_scheduler.ui.test_dialog import TestDialog, new_draft
 
 
 class MainWindow(QMainWindow):
@@ -37,6 +38,8 @@ class MainWindow(QMainWindow):
         self.data = DataService(storage, self)
         self.data.data_loaded.connect(self._on_data)
         self.data.failed.connect(self._on_failed)
+        self.gantt.create_requested.connect(self._new_test)
+        self.gantt.edit_requested.connect(self._edit_test)
 
         self._timer = QTimer(self)
         self._timer.setInterval(config.SYNC_INTERVAL_MS)
@@ -52,6 +55,9 @@ class MainWindow(QMainWindow):
         self.toolbar.setMovable(False)
         self.addToolBar(self.toolbar)
 
+        new_test = QAction("Nový test", self, shortcut=QKeySequence("Ctrl+N"))
+        new_test.setToolTip("Nový test (Ctrl+N); také dvojklik nebo tažení přes prázdné dny v řádku zařízení")
+        new_test.triggered.connect(lambda: self._new_test("", date.today(), date.today() + timedelta(days=6)))
         today = QAction("Dnes", self, shortcut=QKeySequence("Home"))
         today.triggered.connect(self.gantt.scroll_to_today)
         zoom_in = QAction("Přiblížit", self, shortcut=QKeySequence.StandardKey.ZoomIn)
@@ -65,7 +71,7 @@ class MainWindow(QMainWindow):
         self.legend_action.setToolTip("Připnout / odepnout legendu (F2); bez připnutí se vysune najetím na pravý okraj")
         self.legend_action.setChecked(self.side.is_pinned())
         self.legend_action.toggled.connect(lambda checked: self.side.set_pinned(checked))
-        for action in (today, zoom_in, zoom_out, self.legend_action, self.tv_action):
+        for action in (new_test, today, zoom_in, zoom_out, self.legend_action, self.tv_action):
             self.toolbar.addAction(action)
             self.addAction(action)  # zkratky fungují i při skryté liště (TV režim)
 
@@ -131,6 +137,17 @@ class MainWindow(QMainWindow):
         hint = self.legend.sizeHint()
         scrollbar = self._legend_scroll.verticalScrollBar().sizeHint().width()
         self.side.set_panel_width(hint.width() + scrollbar + 4)
+
+    def _new_test(self, equipment_id: str, start: date, end: date) -> None:
+        """Otevře dialog nového testu předvyplněný zařízením a termínem."""
+        if self.gantt.cfg.editable and self._last_snapshot:
+            TestDialog(self.data, self._last_snapshot, new_draft(equipment_id, start, end), True, self).exec()
+
+    def _edit_test(self, res_id: str) -> None:
+        """Otevře dialog úpravy testu z posledních načtených dat."""
+        res = self._last_snapshot.reservations.get(res_id) if self._last_snapshot else None
+        if self.gantt.cfg.editable and res:
+            TestDialog(self.data, self._last_snapshot, res, False, self).exec()
 
     def _on_failed(self, message: str) -> None:
         """Složka nedostupná – ponechat poslední data a zobrazit varování."""

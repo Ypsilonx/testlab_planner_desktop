@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import date, timedelta
 
-from PySide6.QtCore import QEvent, QPointF, QRectF, Qt
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen, QWheelEvent
 from PySide6.QtWidgets import QGraphicsScene, QGraphicsView, QToolButton, QToolTip, QWidget
 
@@ -30,7 +30,14 @@ ZOOM_STEP = 1.15  # násobek šířky dne na jeden krok kolečka
 
 
 class GanttView(QGraphicsView):
-    """Zobrazení plánu; data se předávají přes `set_data`, režim přes `set_config`."""
+    """Zobrazení plánu; data se předávají přes `set_data`, režim přes `set_config`.
+
+    Editaci jen ohlašuje signály (dialog otevírá hlavní okno):
+    dvojklik na blok → `edit_requested`, dvojklik / tažení přes prázdné dny → `create_requested`.
+    """
+
+    create_requested = Signal(str, object, object)  # equipment_id, první den, poslední den (včetně)
+    edit_requested = Signal(str)  # id rezervace
 
     def __init__(self, cfg: ViewConfig, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -53,6 +60,8 @@ class GanttView(QGraphicsView):
         self.rows: list[RowLayout] = []
         self.orphans: list[Reservation] = []
         self._items: dict[str, ReservationItem] = {}
+        self._selection: tuple[str, date, date] | None = None  # tažení: (equipment_id, od, do)
+        self._anchor: tuple[str, date] | None = None  # kde tažení začalo
         self.card = PopupCard()
         self.viewport().setMouseTracking(True)
         # TV nemá lištu → návrat na dnešek tlačítkem v rohu hlavičky
@@ -174,6 +183,22 @@ class GanttView(QGraphicsView):
         self.today_button.setGeometry(margin, margin, int(self.cfg.label_width) - 2 * margin,
                                       int(self.cfg.header_height) - 2 * margin)
 
+    def _cell_at(self, pos: QPoint) -> tuple[RowLayout, date] | None:
+        """Řádek zařízení a den pod bodem viewportu (mimo připnutou hlavičku a sloupec)."""
+        if pos.x() <= self.cfg.label_width or pos.y() <= self.cfg.header_height:
+            return None
+        scene = self.mapToScene(pos)
+        y = scene.y() - self.cfg.header_height
+        row = next((r for r in self.rows if r.top <= y < r.top + r.height), None)
+        if row is None:
+            return None
+        return row, self._day_at_scene_x(scene.x())
+
+    def _day_at_scene_x(self, x: float) -> date:
+        """Den, do kterého padne scénová x-souřadnice (oříznuto na rozsah osy)."""
+        index = int((x - self.cfg.label_width) // self.cfg.day_width)
+        return self.origin + timedelta(days=min(max(index, 0), self.day_count - 1))
+
     def _item_at(self, pos) -> ReservationItem | None:
         """Blok testu pod bodem viewportu; připnutá hlavička a levý sloupec bloky zakrývají."""
         if pos.x() <= self.cfg.label_width or pos.y() <= self.cfg.header_height:
@@ -185,8 +210,52 @@ class GanttView(QGraphicsView):
 
     # --- události ---------------------------------------------------------
 
+    def mousePressEvent(self, event) -> None:  # noqa: N802 – Qt API
+        """Stisk na prázdném místě řádku začne výběr dnů pro nový test."""
+        pos = event.position().toPoint()
+        cell = self._cell_at(pos)
+        if (self.cfg.editable and event.button() == Qt.MouseButton.LeftButton
+                and cell and self._item_at(pos) is None):
+            row, day = cell
+            self._anchor = (row.equipment.id, day)
+            self._selection = (row.equipment.id, day, day)
+            self.card.hide_now()
+            self.viewport().update()
+            return
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:  # noqa: N802 – Qt API
+        """Konec tažení: přes víc dnů → nový test na vybraný rozsah (jeden den řeší dvojklik)."""
+        if self._anchor is not None:
+            selection = self._selection
+            self._anchor = self._selection = None
+            self.viewport().update()
+            if selection and selection[1] != selection[2]:
+                self.create_requested.emit(*selection)
+            return
+        super().mouseReleaseEvent(event)
+
+    def mouseDoubleClickEvent(self, event) -> None:  # noqa: N802 – Qt API
+        """Dvojklik na blok = úprava, na prázdné místo = nový test na ten den."""
+        pos = event.position().toPoint()
+        if not self.cfg.editable or event.button() != Qt.MouseButton.LeftButton:
+            return
+        self._anchor = self._selection = None
+        if item := self._item_at(pos):
+            self.card.hide_now()
+            self.edit_requested.emit(item.res.id)
+        elif cell := self._cell_at(pos):
+            row, day = cell
+            self.create_requested.emit(row.equipment.id, day, day)
+
     def mouseMoveEvent(self, event) -> None:  # noqa: N802 – Qt API
-        """Najetí na blok → karta s detaily (se zpožděním), mimo blok → zavřít."""
+        """Tažení rozšiřuje výběr dnů; jinak najetí na blok → karta s detaily, mimo blok → zavřít."""
+        if self._anchor is not None:
+            equipment_id, start = self._anchor
+            day = self._day_at_scene_x(self.mapToScene(event.position().toPoint()).x())
+            self._selection = (equipment_id, min(start, day), max(start, day))
+            self.viewport().update()
+            return
         super().mouseMoveEvent(event)
         item = self._item_at(event.position().toPoint())
         if item is None:
@@ -306,12 +375,31 @@ class GanttView(QGraphicsView):
             for day in row.overbooked:
                 painter.fillRect(QRectF(self._x(day), cfg.header_height + row.top, cfg.day_width, 4), over)
 
+        if self._selection:
+            self._draw_selection(painter)
+
         painter.save()
         painter.resetTransform()  # dál se kreslí v souřadnicích viewportu
         offset = self.mapFromScene(QPointF(0, 0))
         self._draw_labels(painter, offset.y())
         self._draw_header(painter, -offset.x())
         painter.restore()
+
+    def _draw_selection(self, painter: QPainter) -> None:
+        """Vybrané dny pro nový test (tažení myší) s počtem dní."""
+        equipment_id, start, end = self._selection
+        row = next((r for r in self.rows if r.equipment.id == equipment_id), None)
+        if row is None:
+            return
+        rect = QRectF(self._x(start), self.cfg.header_height + row.top,
+                      self._x(end) - self._x(start) + self.cfg.day_width, row.height)
+        fill = QColor(config.SELECTION_FILL)
+        fill.setAlpha(60)
+        painter.fillRect(rect, fill)
+        painter.setPen(QPen(QColor(config.SELECTION_FILL), 2, Qt.PenStyle.DashLine))
+        painter.drawRect(rect)
+        painter.setFont(self.font_block)
+        painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, f"{(end - start).days + 1} d")
 
     def _draw_labels(self, painter: QPainter, dy: float) -> None:
         """Levý sloupec: tečka stavu zařízení, název a vytížení dnes (např. 2/4)."""

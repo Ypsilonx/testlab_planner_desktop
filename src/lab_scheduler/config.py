@@ -35,6 +35,7 @@ class ViewConfig:
     card_width: int = 380  # px, šířka karty s detaily testu (najetí myší)
     card_link: bool = True  # klikací odkaz na složku v kartě (TV: jen text)
     today_button: bool = False  # tlačítko „Dnes“ v levém horním rohu Ganttu (TV nemá lištu)
+    editable: bool = True  # dvojklik / tažení / Ctrl+N (TV kiosk jen zobrazuje)
 
 
 # Pracovní režim – 14" notebook / monitor
@@ -55,6 +56,7 @@ TV = ViewConfig(
     card_width=620,
     card_link=False,
     today_button=True,
+    editable=False,
 )
 
 CARD_SHOW_DELAY_MS = 300  # zpoždění karty po najetí na blok
@@ -113,3 +115,5 @@ CARD_BG = "#ffffff"
 CARD_BORDER = "#94a3b8"
 CARD_MUTED = "#64748b"  # popisky a vedlejší údaje
 CARD_WARN = "#b45309"  # chybějící doporučené údaje
+RECOMMENDED_EMPTY_BG = "#fef3c7"  # dialog testu: prázdné doporučené pole
+SELECTION_FILL = "#3b82f6"  # tažení přes prázdné dny (nový test), kreslí se poloprůhledně

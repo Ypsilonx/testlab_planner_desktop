@@ -76,7 +76,7 @@ mají stejný mechanismus: verze, zámek, audit. Ukládají se obecnou metodou `
 - Po úspěšném zápisu se hned spustí `poll()`.
 - Ověření: zápis nezablokuje okno ani při ručně vytvořeném cizím `.lock`.
 
-### 6. Dialog testu – nový i úprava
+### 6. Dialog testu – nový i úprava ✅
 - `ui/test_dialog.py`: formulář se všemi poli, povinná označená `*`. Bez povinných nejde uložit, chybějící
   doporučená se jen žlutě zvýrazní. Projekt, zařízení a stav provozu jsou výběry z konfigurace.
   Komentáře: seznam + přidání nového (přes `update`, slučitelné).
