@@ -65,8 +65,8 @@ Obecná pravidla tohoto vzoru jsou ve skillu `shared-folder-storage`. Tok dat a 
 `status` ∈ `active | maintenance | broken | retired`. Zařízení se nemaže (rezervace na něj odkazují) – `retired`
 ho skryje z Ganttu.
 
-**Projekty** (`projects.json`): `id`, `name`, `color` (výplň bloků), `active`. **Stavy provozu**
-(`test_states.json`): `id`, `name`, `color` – konfigurovatelný seznam (Příprava, Měření, Čeká na vzorky,
+**Projekty** (`projects.json`): `id`, `name`, `icon` (emoji) (výplň bloků), `active`. **Stavy provozu**
+(`test_states.json`): `id`, `name`, `icon` (emoji) – konfigurovatelný seznam (Příprava, Měření, Čeká na vzorky,
 Čeká na klimu, Porucha, Zastaveno, Vyhodnocení); chybí-li soubor, platí výchozí seznam z kódu. Všechny tři
 konfigurační seznamy mají verzi, zámek a audit (`Storage.save_config`).
 

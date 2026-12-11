@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from lab_scheduler.models import EquipmentStatus, ReservationStatus
+from lab_scheduler.models import EquipmentStatus
 
 
 @dataclass(frozen=True)
@@ -48,24 +48,26 @@ TV = ViewConfig(
     weeks_before=0,
     fit_days=28,
     fit_height=True,
+    min_slot_height=34.0,  # aby se vešlo tučné písmo; když se zařízení nevejdou, objeví se svislý posuvník
 )
 
 SYNC_INTERVAL_MS = 5000  # jak často se kontroluje sdílená složka
 TIMELINE_WEEKS_BACK = 12  # rozsah časové osy kolem dneška (scroll)
 TIMELINE_WEEKS_AHEAD = 52
 
-# Barvy bloků podle stavu testu (výplň)
-STATUS_FILL = {
-    ReservationStatus.TENTATIVE: "#a9c4e4",
-    ReservationStatus.PLANNED: "#5b8fd1",
-    ReservationStatus.RUNNING: "#5b8fd1",
-    ReservationStatus.PAUSED: "#e8913a",
-    ReservationStatus.DONE: "#c4c4c4",
-    ReservationStatus.CANCELLED: "#e2e2e2",
-}
+# Bloky testů: výplň = barva projektu, styl = životní cyklus, pruh vlevo = stav provozu
+NO_PROJECT_FILL = "#9aa4b2"  # test bez projektu / s neznámým projektem
 RUNNING_BORDER = "#16a34a"  # výrazný zelený okraj běžícího testu
-BLOCK_TEXT = "#ffffff"
-BLOCK_TEXT_LIGHT_BG = "#1f2a37"  # text na světlých blocích (tentative, done)
+PAUSED_BORDER = "#f97316"  # oranžový okraj pozastaveného testu
+STATUS_BORDER_WIDTH = 3.0  # px, okraj běžícího / pozastaveného testu
+TENTATIVE_LIGHTEN = 0.55  # předběžný test: podíl bílé ve výplni (0 = plná barva projektu)
+TENTATIVE_HATCH_ALPHA = 110  # průhlednost šrafování předběžného testu (0–255; méně = jemnější)
+DONE_MUTE = 0.65  # hotový test: podíl šedé ve výplni
+BLOCK_TEXT = "#ffffff"  # text na tmavé výplni
+BLOCK_TEXT_DARK = "#1f2a37"  # text na světlé výplni (volí se automaticky podle jasu)
+TEXT_LUMINANCE_THRESHOLD = 0.6  # jas výplně (0–1), nad kterým se použije tmavý text
+BADGE_FILL = "#fbbf24"  # odznak „!“ – chybí doporučené údaje
+BADGE_TEXT = "#1f2a37"
 
 # Barva tečky stavu zařízení
 EQUIPMENT_DOT = {

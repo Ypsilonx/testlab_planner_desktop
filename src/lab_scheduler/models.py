@@ -87,7 +87,7 @@ class TestState:
 
     id: str
     name: str
-    color: str = "#888888"
+    icon: str = ""  # emoji zobrazené před názvem testu v Ganttu
 
 
 @dataclass
@@ -102,13 +102,13 @@ class TestStateConfig:
 
 # Výchozí stavy provozu, dokud admin neuloží vlastní seznam
 DEFAULT_TEST_STATES = [
-    TestState("st_priprava", "Příprava", "#8b5cf6"),
-    TestState("st_mereni", "Měření", "#16a34a"),
-    TestState("st_vzorky", "Čeká na vzorky", "#0ea5e9"),
-    TestState("st_klima", "Čeká na klimu", "#06b6d4"),
-    TestState("st_porucha", "Porucha", "#dc2626"),
-    TestState("st_zastaveno", "Zastaveno", "#f59e0b"),
-    TestState("st_vyhodnoceni", "Vyhodnocení", "#64748b"),
+    TestState("st_priprava", "Příprava", "🔧"),
+    TestState("st_mereni", "Měření", "📈"),
+    TestState("st_vzorky", "Čeká na vzorky", "📦"),
+    TestState("st_klima", "Čeká na klimu", "❄️"),
+    TestState("st_porucha", "Porucha", "⚠️"),
+    TestState("st_zastaveno", "Zastaveno", "⛔"),
+    TestState("st_vyhodnoceni", "Vyhodnocení", "📊"),
 ]
 
 

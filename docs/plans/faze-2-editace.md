@@ -21,13 +21,13 @@ Fáze je velká, proto má **kontrolní body** (⏸), kde se aplikace prakticky 
   - `paused`: tlustý oranžový okraj,
   - `done`: ztlumená výplň,
   - `cancelled`: skryté.
-- **Aktuální stav provozu** („Měření“, „Porucha“, „Zastaveno“, „Čeká na klimu“ …) = barevný pruh vlevo
+- **Aktuální stav provozu** („Měření“, „Porucha“, „Zastaveno“, „Čeká na klimu“ …) = emoji před názvem testu (barva patří jen projektu)
   na bloku a jeho název v textu. Seznam stavů je konfigurovatelný (soubor na sdíleném disku, s barvou),
   takže nový stav nevyžaduje novou verzi aplikace.
 - **Text** má automaticky bílou nebo tmavou barvu podle světlosti výplně (projekty můžou mít libovolnou
   barvu, čitelnost musí zůstat).
 - **Chybí doporučené pole** → malý odznak „!“ v rohu bloku.
-- **Legenda:** panel vpravo (desktop, skrývatelný) / pás dole (TV) se seznamem projektů, stylů
+- **Legenda:** vysouvací panel vpravo (desktop i TV; najetí = náhled, klik/📌/F2 = připnout) se seznamem projektů, stylů
   životního cyklu a stavů provozu.
 
 **B. Zápisy mimo GUI vlákno:** `SyncWorker` se rozšíří na `DataService` (QObject ve stejném `QThread`).
@@ -44,7 +44,7 @@ mají stejný mechanismus: verze, zámek, audit. Ukládají se obecnou metodou `
 
 ### 2. Datový model v2 – projekty, stavy provozu, pole testu ✅
 - `Project(id, name, color, active=True)`, `ProjectConfig(version, items)`.
-- `TestState(id, name, color)`, `TestStateConfig(version, items)`. Výchozí seznam je k potvrzení.
+- `TestState(id, name, icon)` (emoji místo barvy – barva patří projektu), `TestStateConfig(version, items)`. Výchozí seznam je k potvrzení.
 - `Reservation`: `project_id` (povinné), `state_id` (nahrazuje volný text `phase`), nová pole podle
   seznamu povinných a doporučených položek (k potvrzení).
 - `FIELD_RULES` v `models.py`: povinná / doporučená pole; `missing_recommended(res) -> list[str]`.
@@ -52,9 +52,9 @@ mají stejný mechanismus: verze, zámek, audit. Ukládají se obecnou metodou `
   vytvoří projekty a stavy.
 - Ověření: testy round-trip nových tříd, `missing_recommended`, verze a konflikt u `save_config`.
 
-### 3. Vykreslení v2 + legenda
+### 3. Vykreslení v2 + legenda ✅
 - Blok podle rozhodnutí A, automatický kontrast textu, odznak „!“.
-- `ui/legend.py`: legenda (desktop panel / TV pás), barvy z dat.
+- `ui/legend.py`: legenda ve vysouvacím panelu `ui/side_panel.py`, barvy z dat.
 - Ověření: screenshot desktop + TV, všechny kombinace stylů jsou čitelné.
 
 ### 4. Popup karta po najetí myší

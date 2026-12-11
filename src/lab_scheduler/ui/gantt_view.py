@@ -155,6 +155,8 @@ class GanttView(QGraphicsView):
         super().resizeEvent(event)
         if self.base_cfg.fit_days or self.base_cfg.fit_height:
             self._rebuild()
+        if self.base_cfg.fit_days:
+            self.scroll_to_today()  # šířka dne se změnila → stará pozice posuvníku by ukazovala jiné datum
 
     def viewportEvent(self, event: QEvent) -> bool:  # noqa: N802 – Qt API
         """Tooltip v hlavičce: datum, číslo týdne a název svátku (hlavička není položka scény)."""
