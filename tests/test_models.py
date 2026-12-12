@@ -137,6 +137,8 @@ def test_invariants_in_code():
         make_equipment(capacity=0)
     with pytest.raises(ModelError):
         make_reservation(start_date=date(2026, 12, 2), end_date=date(2026, 12, 1))
+    with pytest.raises(ModelError):  # regrese: dialog „sirotka“ by spadl na Test(id="")
+        make_reservation(test_id="")
 
 
 def test_sample_data_generator(tmp_path):

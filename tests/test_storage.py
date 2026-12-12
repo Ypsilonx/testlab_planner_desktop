@@ -140,6 +140,15 @@ def test_archive_test_without_active_reservations(clients):
     assert novak.archive_finished(today=old.updated_at.date()) == []  # čerstvý test bez rezervací zůstává
 
 
+def test_archive_keeps_tests_when_a_reservation_is_unreadable(clients):
+    """Poškozená rezervace může odkazovat na kterýkoli test → testy se tentokrát nearchivují."""
+    novak, _ = clients
+    novak.create("test", make_test(id="test_old"))
+    (novak.reservations_dir / "res_broken.json").write_text("{nedočteno", encoding="utf-8")
+    assert novak.archive_finished(today=date(2027, 6, 1)) == []
+    assert novak.load("test", "test_old").id == "test_old"
+
+
 def test_config_versioning(clients):
     novak, dvorak = clients
     saved = novak.save_config("equipment", EquipmentConfig(version=0, items=[make_equipment()]))

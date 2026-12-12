@@ -266,15 +266,28 @@ class Storage:
                 archived.append(res.id)
 
         # test bez aktivních rezervací; čerstvě založený (rezervace se ještě zapisuje) chrání stáří změny
-        active_tests = {r.test_id for r in self.load_all("reservation")[0].values()}
+        active_tests = self._referenced_tests()
+        if active_tests is None:
+            return archived  # poškozená rezervace může patřit kterémukoli testu → testy tentokrát ne
         tests, _ = self.load_all("test")
         for test in tests.values():
             if test.id in active_tests or (test.updated_at and test.updated_at.date() >= cutoff):
                 continue
             year = (test.updated_at or datetime.now()).year
-            if self._archive("test", test.id, lambda t: not t.updated_at or t.updated_at.date() < cutoff, year):
+
+            def still_ok(t: Test) -> bool:
+                """Pod zámkem znovu: test se neměnil a mezitím k němu nikdo nepřidal rezervaci."""
+                refs = self._referenced_tests()
+                return (not t.updated_at or t.updated_at.date() < cutoff) and refs is not None and t.id not in refs
+
+            if self._archive("test", test.id, still_ok, year):
                 archived.append(test.id)
         return archived
+
+    def _referenced_tests(self) -> set[str] | None:
+        """Id testů, na které odkazuje některá aktivní rezervace; `None`, když nejde načíst všechny."""
+        reservations, errors = self.load_all("reservation")
+        return None if errors else {r.test_id for r in reservations.values()}
 
     def _archive(self, kind: str, record_id: str, still_ok: Callable[[Any], bool], year: int) -> bool:
         """Pod zámkem ověří `still_ok` na čerstvém stavu a přesune záznam do archivu."""

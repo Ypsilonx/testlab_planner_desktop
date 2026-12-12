@@ -221,6 +221,8 @@ class Reservation:
         """Kontrola invariantů rezervace."""
         if not self.id:
             raise ModelError("id nesmí být prázdné")
+        if not self.test_id:
+            raise ModelError("test_id nesmí být prázdné")  # každá rezervace patří k testu (sirotek = neznámé id)
         if self.end_date < self.start_date:
             raise ModelError(f"end_date {self.end_date} je před start_date {self.start_date}")
         if self.slots_used < 1:
