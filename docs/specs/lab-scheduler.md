@@ -94,7 +94,7 @@ zvýrazní červeně. Při drag & drop / uložení s překročením: varování 
 
 | | Pracovní režim (notebook/monitor) | TV režim (kiosk na výšku) |
 |---|---|---|
-| Ovládání | lišta s filtry, hledáním, akcemi | skryté, jen datum/čas a stav syncu |
+| Ovládání | lišta s akcemi (filtry a hledání – fáze 3) | skrytá lišta, tlačítko „Dnes“ v hlavičce |
 | Osa X | 4–6 týdnů, scroll, `Ctrl+kolečko` zoom | aktuální + 2–3 týdny |
 | Osa Y | řádky ~36 px na slot | roztažení, aby se vešla všechna zařízení |
 | Písmo | 10–11 pt | 14–18 pt tučně, vysoký kontrast |
@@ -108,11 +108,18 @@ víkendy a státní svátky ČR podbarvené, červená čára „dnes“). Stavy
 `planned` plná barva, `running` zelený okraj + fáze, `paused` oranžová, `done` šedá, `cancelled` skryté
 (zobrazitelné filtrem).
 
-**Interakce:** hover karta (~300 ms, vlastní frameless widget – musí jít na něj najet myší a kliknout
-na odkaz složky; existence UNC cesty se ověřuje asynchronně nebo vůbec), otevření složky `os.startfile`,
-drag vodorovně = posun data (přichycení na dny), svisle = jiné zařízení, tažení okraje = délka. **Ctrl+Z** vrací
-poslední vlastní akce (undo = nový zápis přes zámek a verzi). Dialogy: editace testu a komentáře, správa
-zařízení, prohlížeč historie. Export viditelného plánu do CSV (stdlib, otevře Excel).
+**Interakce (stav po fázi 2):**
+- Najetí na blok: karta s detaily testu a seznamem jeho rezervací (zpoždění `CARD_SHOW_DELAY_MS`, odkaz na složku
+  otevírá `os.startfile` mimo GUI vlákno), obrys všech bloků téhož testu.
+- Tažení bloku = posun termínu (přichycení na dny) / jiné zařízení, tažení okraje = délka, `Esc` zruší;
+  při přetížení nebo poruše zařízení potvrzení.
+- Dvojklik na blok = dialog testu (údaje testu + tabulka rezervací, komentáře); dvojklik / tažení přes prázdné
+  dny nebo `Ctrl+N` = nový test nebo doplnění rezervace k existujícímu testu.
+- Pravé tlačítko: na bloku stav provozu, životní cyklus, složka, zrušení rezervace / testu; na názvu zařízení
+  jeho stav. „Číselníky…“ = zařízení, projekty, stavy provozu, účely, osoby (vyřazení místo mazání).
+- **Ctrl+Z / Ctrl+Y** vrací / opakuje vlastní akce relace – nový zápis jen změněných polí přes zámek a verzi.
+- Souběžná změna: různá pole se sloučí, o kolizi stejného pole rozhodne uživatel; zámek / výpadek → „Zkusit znovu“.
+- Fáze 3: prohlížeč historie (audit), filtry a hledání, export do CSV, tmavý režim.
 
 ## 6. Struktura
 
@@ -124,19 +131,27 @@ src/lab_scheduler/
 ├── serialization.py     # obecný převod dataclass ⇄ JSON podle typových anotací
 ├── fsio.py              # atomický zápis, retry s jitterem, souborový zámek, čas serveru
 ├── audit.py             # audit log (JSONL po klientech)
-├── storage.py           # rezervace/zařízení: verze, konflikty, slučování, archivace
+├── storage.py           # testy, rezervace, konfigurace: verze, konflikty, slučování, archivace
 ├── sync.py              # DirectoryScanner – detekce změn (bez Qt)
 ├── capacity.py          # vytížení po dnech, přetížení, rozvržení do podřádků (lanes)
-├── holidays.py          # státní svátky ČR (vč. Velikonoc) – fáze 2
+├── holidays.py          # státní svátky ČR (vč. Velikonoc)
+├── editing.py           # změněná pole, sloučení se souběžnou změnou, validace dialogu
+├── undo.py              # historie Zpět / Znovu (jen změněná pole před/po)
+├── config_edit.py       # slučování konfiguračních seznamů po položkách
 └── ui/
-    ├── main_window.py   # okno, lišta, stavový řádek, QTimer + vlákno syncu
+    ├── main_window.py   # okno, lišta, stavový řádek, rychlé zápisy (přetažení, menu)
     ├── data_service.py  # synchronizace i zápisy ve vlákně, výsledky signály
     ├── layout.py        # rozvržení řádků Ganttu (bez Qt)
-    ├── gantt_view.py    # QGraphicsView: mřížka, připnutá hlavička a sloupec, zoom
-    └── reservation_item.py  # blok testu
+    ├── gantt_view.py    # QGraphicsView: mřížka, hlavička a sloupec, zoom, tažení, menu
+    ├── reservation_item.py, block_style.py, block_info.py  # blok rezervace: vzhled, údaje testu
+    ├── popup_card.py, legend.py, side_panel.py             # karta po najetí, legenda ve vysouvacím panelu
+    ├── test_dialog.py, reservation_table.py, test_picker.py, combos.py  # dialog testu a jeho části
+    ├── block_menu.py, explorer.py                          # kontextové menu bloku, otevření složky
+    ├── admin_dialog.py, config_lists.py                    # Číselníky, ukládání seznamů se sloučením
+    └── history.py, save_errors.py                          # Ctrl+Z / Ctrl+Y, hlášky při neúspěšném uložení
 tools/make_sample_data.py  # ukázková data do .devdata/
 tools/import_excel.py      # jednorázový import ze stávajícího Excelu (fáze 4)
-tests/                     # models, fsio, storage (2 klienti), sync, capacity; továrny v factories.py
+tests/                     # logika bez Qt (storage se 2 klienty, editing, undo, config_edit …); továrny v factories.py
 ```
 
 Vše mimo `ui/` a `main.py` neimportuje Qt → testovatelné bez GUI.
@@ -145,8 +160,9 @@ Vše mimo `ui/` a `main.py` neimportuje Qt → testovatelné bez GUI.
 
 1. **Datová vrstva:** models, storage (zámek, verze, retry, archiv, audit), capacity + testy. ✅
    Prototyp Ganttu jen pro čtení (zobrazení, sync, zoom, Desktop/TV režim). ✅
-2. **Editace v Ganttu:** svátky, zápisy ve vlákně, drag & drop, resize, konflikty v UI, undo, kontextové menu.
-3. **Interakce a správa:** popup, dialogy, komentáře, správa zařízení, historie, CSV export.
+2. **Editace a správa:** svátky, zápisy ve vlákně, test s více rezervacemi, karta, dialogy, komentáře, drag & drop,
+   resize, konflikty v UI, Ctrl+Z, kontextová menu, Číselníky, TV jen pro čtení. ✅
+3. **Přehled a pohodlí:** prohlížeč historie (audit), filtry a hledání, CSV export, správa adminů, tmavý režim.
 4. **Migrace a nasazení:** kompatibilita schématu mezi verzemi `.exe` (`schema_version` + migrace, zachování
    neznámých polí při uložení, starší klient nad novějšími daty jen čte), import z Excelu, `.exe`, pilotní
    provoz na síťovém disku se 2–3 lidmi, kiosk na TV.

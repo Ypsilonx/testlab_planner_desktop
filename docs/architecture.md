@@ -9,12 +9,13 @@ Krátký přehled pro toho, kdo bude aplikaci opravovat nebo rozšiřovat. Detai
 GUI vlákno                     pracovní vlákno (QThread)          sdílená složka (SMB)
 ──────────────────────         ───────────────────────────        ─────────────────────
 MainWindow ── QTimer 5 s ──▶   DataService → _Worker.poll()
-  │                              DirectoryScanner.scan()  ──▶     reservations\res_*.json
-  │                              Storage.load_all_…()     ──▶     config\*.json
+  │                              DirectoryScanner.scan()  ──▶     reservations\res_*.json, tests\test_*.json
+  │                              Storage.load_snapshot()  ──▶     config\*.json
 GanttView ◀── data_loaded ──   (při změně načte vše)
   layout.build_rows()
   capacity.*
-dialogy ── save/create/update ─▶ _Worker.run() (fronta, po jednom; po úspěchu hned poll)
+dialogy, quick_save,  ─────▶    _Worker.run() (fronta, po jednom; po úspěchu hned poll)
+ConfigSaver (save/create/update/save_config)
         ◀── saved / save_failed(kind: conflict|locked|not_found|io)
                                  Storage.save(kind, …)
                                    fsio.file_lock()       ──▶     res_<id>.lock
@@ -23,7 +24,9 @@ dialogy ── save/create/update ─▶ _Worker.run() (fronta, po jednom; po ú
 ```
 
 - **Bez Qt** (testovatelné, `tests/`): `models`, `serialization`, `fsio`, `audit`, `storage`, `sync`, `capacity`,
-  `ui/layout.py`.
+  `holidays`, `editing`, `undo`, `config_edit`, `ui/layout.py`.
+- **Zápisy mimo dialog** (přetažení, kontextové menu, Ctrl+Z) jdou přes `MainWindow.quick_save` / `quick_edit`:
+  jen změněná pole nad načtenou verzí, při konfliktu `editing.merge_onto`, výsledek do historie `ui/history.py`.
 - **S Qt:** `main.py`, `ui/*` kromě `layout.py`. GUI nikdy nesahá na disk přímo, jen přes signály workeru.
 
 ## Záruky a co se stane, když…
@@ -31,20 +34,23 @@ dialogy ── save/create/update ─▶ _Worker.run() (fronta, po jednom; po ú
 | Situace | Chování | Kde |
 |---|---|---|
 | Dva lidé uloží stejný test současně | Druhý dostane `ConflictError` s aktuálním stavem (kdo a co změnil); nic se tiše nepřepíše | `storage.save` (test i rezervace zvlášť) |
+| Dva lidé upraví různá pole téhož testu / rezervace | Druhému se změna sloučí s cizí (`merge_onto`); o kolizi stejného pole rozhodne v dialogu | `editing.py`, `ui/test_dialog.py`, `MainWindow._on_quick_failed` |
+| Dva lidé upraví stejný číselník (zařízení, osoby …) | Sloučení po položkách a polích, cizí nové položky přežijí; kolize stejného pole → dotaz | `config_edit.merge_items`, `ui/config_lists.ConfigSaver` |
+| Ctrl+Z po cizí změně | Vrátí jen moje pole; když stejné pole mezitím změnil jiný, zeptá se | `undo.Step.foreign_fields`, `ui/history.py` |
 | Dva lidé přidají komentář současně | Oba komentáře přežijí (automatické opakování nad čerstvými daty) | `storage.update` |
 | Dva lidé přidají různé testy na plnou komoru | Uloží se obě (různé soubory); Gantt přetížené dny trvale označí červeně | `capacity.overbooked_days` |
 | Klient spadne uprostřed zápisu | Cílový soubor je buď starý, nebo nový, nikdy rozepsaný; osiřelý zámek převezme jiný klient po 30 s (čas serveru) | `fsio.atomic_write_json`, `fsio.file_lock` |
 | Soubor má zrovna otevřený jiný klient | Opakování s náhodným rozptylem, celkem ~2–3 s | `fsio.retry_io` |
-| Někdo ručně rozbije JSON | Soubor se přeskočí, ostatní se načtou; počet chyb ve stavovém řádku | `storage.load_all_reservations` |
+| Někdo ručně rozbije JSON | Soubor se přeskočí, ostatní se načtou; počet chyb ve stavovém řádku. Archivace testů se v takovém běhu vynechá | `storage.load_all` |
 | Výpadek sítě | Zůstane poslední načtený stav, stavový řádek červeně „Offline“; po obnovení se pokračuje | `ui/data_service.py` |
-| Zámek drží jiný klient (dlouhý zápis, zaseknutý PC) | Zápis po 3 s vzdá → `save_failed` „locked“ s identitou držitele; okno nezamrzne | `ui/data_service.py`, `fsio.LOCK_TIMEOUT` |
+| Zámek drží jiný klient (dlouhý zápis, zaseknutý PC) | Zápis po 3 s vzdá → hláška „právě ukládá {kdo}“ s volbou „Zkusit znovu“; okno nezamrzne | `ui/data_service.py`, `ui/save_errors.py`, `fsio.LOCK_TIMEOUT` |
 | Hodiny PC se rozcházejí | Nevadí zámkům (měří se časem serveru); audit používá lokální čas klienta | `fsio.server_now` |
 
 ## Laditelné parametry
 
 | Co | Kde |
 |---|---|
-| Rozměry, písma, barvy, interval syncu, rozsah osy | `src/lab_scheduler/config.py` |
+| Rozměry, písma, barvy, interval syncu, rozsah osy, zpoždění karty, počet kroků Ctrl+Z | `src/lab_scheduler/config.py` |
 | Retry, timeout a stáří zámku | `src/lab_scheduler/fsio.py` (konstanty nahoře) |
 | Po kolika dnech archivovat hotové testy | `Storage.archive_finished(after_days=14)` |
 | Ukázková zařízení a data | `tools/make_sample_data.py` (konstanty nahoře) |

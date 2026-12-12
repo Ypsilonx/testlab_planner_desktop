@@ -117,11 +117,21 @@ class GanttView(QGraphicsView):
         self._rebuild()
 
     def set_config(self, cfg: ViewConfig) -> None:
-        """Přepne režim zobrazení (Desktop / TV) a posune osu na dnešek."""
+        """Přepne režim zobrazení (Desktop / TV) a posune osu na dnešek.
+
+        Rozběhnuté tažení nebo výběr dnů se zruší – jinak by F11 uprostřed tažení
+        a puštění myši v TV režimu (jen pro čtení) změnu přesto uložilo.
+        """
+        interrupted = self._drag is not None or self._anchor is not None
+        self._drag = None
+        self._anchor = self._selection = None
         self.base_cfg = cfg
         self.cfg = cfg
         self._fonts()
-        self._rebuild()
+        if interrupted:
+            self._end_drag_view()  # vrátí blok podle dat (i odložených ze syncu)
+        else:
+            self._rebuild()
         self.scroll_to_today()
 
     def scroll_to_today(self) -> None:
