@@ -124,7 +124,11 @@ class PopupCard(QFrame):
         html, self._folder = content()
         self._label.setText(html)
         # zalamovaný text: výška závisí na šířce; bez pevné výšky dá adjustSize() menší rozměr, než
-        # pak vynutí layout, a Windows hlásí „QWindowsWindow::setGeometry: Unable to set geometry“
+        # pak vynutí layout, a Windows hlásí „QWindowsWindow::setGeometry: Unable to set geometry“.
+        # Předchozí pevnou výšku nejdřív uvolnit – heightForWidth ji respektuje, takže by karta jen
+        # rostla (např. po návratu z TV režimu zůstala vysoká).
+        self._label.setMinimumHeight(0)
+        self._label.setMaximumHeight(16777215)  # QWIDGETSIZE_MAX
         self._label.setFixedHeight(self._label.heightForWidth(self._label.width()))
         self.adjustSize()
 

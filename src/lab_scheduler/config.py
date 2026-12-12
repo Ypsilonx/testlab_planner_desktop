@@ -60,8 +60,8 @@ TV = ViewConfig(
 )
 
 RESIZE_EDGE_PX = 6  # jak blízko okraje bloku se tažením mění délka (u úzkých bloků méně)
-CARD_SHOW_DELAY_MS = 300  # zpoždění karty po najetí na blok
-CARD_HIDE_DELAY_MS = 250  # jak dlouho karta vydrží po odjetí myší (stihne se na ni přejet)
+CARD_SHOW_DELAY_MS = 800  # zpoždění karty po najetí na blok
+CARD_HIDE_DELAY_MS = 00  # jak dlouho karta vydrží po odjetí myší (stihne se na ni přejet)
 SYNC_INTERVAL_MS = 5000  # jak často se kontroluje sdílená složka
 TIMELINE_WEEKS_BACK = 12  # rozsah časové osy kolem dneška (scroll)
 TIMELINE_WEEKS_AHEAD = 52
