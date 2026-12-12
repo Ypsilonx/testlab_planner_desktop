@@ -39,7 +39,9 @@ B 31. 3. (Měření po), C 10.–14. 3. (Klima, 🔧 Příprava).
   pole povinná/doporučená zvlášť pro test a rezervaci.
 - `storage.py`: `tests/` – `load_test`, `create_test`, `save_test`, `update_test`; `Snapshot.tests`; archivace testů.
 - `editing.py`: `changed_fields` / `merge_onto` pro libovolný záznam.
-- UI: `test_dialog.py` (přepis: test + tabulka rezervací), `popup_card.py`, `reservation_item.py`,
+- UI: `test_dialog.py` (test + tabulka rezervací, ukládání), `reservation_table.py` (řádky rezervací),
+  `test_picker.py` (nový test / přidat k existujícímu), `combos.py` (výběry z konfigurace), `block_info.py`,
+  `popup_card.py`, `reservation_item.py`,
   `gantt_view.py` (zvýraznění sourozenců), `legend.py` beze změny.
 - `tools/make_sample_data.py`: testy s 1–4 rezervacemi (hlavní + měření před/po + klima).
 

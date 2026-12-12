@@ -29,14 +29,15 @@ Fáze 2 – editace (`docs/plans/faze-2-editace.md`, vložené tasky A1–A3 = t
 - Fáze 2 / task 8: změna délky tažením za levý/pravý okraj bloku (kurzor ↔, min. 1 den, stejný náhled, potvrzení i ukládání jako přesun).
 - Fáze 2 / task A1: test + rezervace – `Test` (společné údaje, žadatel, zpracovatel, komentáře) v `tests/`, štíhlá `Reservation` (`test_id`, `purpose_id`, vlastní stav a odpovědná osoba); konfigurovatelné `purposes.json` a `people.json`; storage obecně podle druhu záznamu (`load/create/save/update(kind, …)`), archivace testu bez aktivních rezervací; generátor s 1–5 rezervacemi na test. Gantt/karta přes `ui/block_info.py`. 54 testů.
 - Fáze 2 / task A2: po najetí na blok obrys všech bloků téhož testu, karta se seznamem rezervací testu (zrušené přeškrtnuté), počet rezervací bez testu ve stavovém řádku; oprava varování `setGeometry` karty, čitelné tlačítko „Dnes“ v TV.
+- Fáze 2 / task A3: nový dialog testu (`ui/test_dialog.py`: test nahoře, tabulka rezervací `ui/reservation_table.py`, „+ Přidat zařízení“); z Ganttu volba nový test / přidat k existujícímu (`ui/test_picker.py`); ukládá test → rezervace, jen změněné záznamy, sloučení/kolize po záznamech, při částečném selhání dialog zůstane a opakované uložení pošle jen zbytek; sirotek dostane test se stejným id. Ověřeno E2E (7 scénářů se 2 klienty).
 
 ## Rozpracováno
 
-- Fáze 2: tasky 1–8, A1 a A2 hotové, další A3, 9–13. Dialog testu (`ui/test_dialog.py`) je do A3 odpojený – zakládání a úpravy v GUI dočasně nejdou, přetahování ano. Plán fáze 1 (`docs/plans/faze-1-datova-vrstva.md`) se smaže v tasku 13.
+- Fáze 2: tasky 1–8 a A1–A3 hotové, další 9–13. Plán fáze 1 (`docs/plans/faze-1-datova-vrstva.md`) se smaže v tasku 13.
 
 ## Další krok
 
-1. Fáze 2 / task A3: dialog testu s tabulkou rezervací (vrátí zakládání a úpravy).
+1. Fáze 2 / task 9: konflikty a chybové stavy v UI.
 2. Zpětná vazba k prototypu (vzhled, čitelnost, TV) průběžně.
 3. Dodat ukázku stávajícího Excelu (pro import ve fázi 4).
 

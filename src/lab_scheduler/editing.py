@@ -44,6 +44,39 @@ def changed_fields(before: Any, after: Any, fields: tuple[str, ...]) -> dict[str
     return {name: getattr(after, name) for name in fields if getattr(after, name) != getattr(before, name)}
 
 
+@dataclasses.dataclass
+class RecordEdit:
+    """Rozpracovaná úprava jednoho záznamu (test / rezervace) v dialogu.
+
+    `loaded` = stav, ze kterého formulář vyšel (základ pro „co jsem změnil“),
+    `base` = poslední známý stav z disku (nese verzi pro uložení), `is_new` = ještě neexistuje.
+    """
+
+    kind: str  # "test" / "reservation" – druh záznamu pro `Storage`
+    loaded: Any
+    is_new: bool = False
+    base: Any = None
+
+    def __post_init__(self) -> None:
+        """Bez zadaného `base` vychází ukládání z načteného stavu."""
+        if self.base is None:
+            self.base = self.loaded
+
+    @property
+    def fields(self) -> tuple[str, ...]:
+        """Pole, která edituje dialog."""
+        return TEST_FIELDS if self.kind == "test" else RESERVATION_FIELDS
+
+    def changes(self, candidate: Any) -> dict[str, Any]:
+        """Pole, která uživatel ve formuláři změnil (u nového záznamu všechna vyplněná)."""
+        return changed_fields(self.loaded, candidate, self.fields)
+
+    def saved(self, obj: Any) -> None:
+        """Záznam se uložil: od teď je to výchozí stav (opakované uložení ho nepošle znovu)."""
+        self.loaded = self.base = obj
+        self.is_new = False
+
+
 def merge_onto(current: Any, loaded: Any, mine: dict[str, Any]) -> tuple[Any, list[str]]:
     """Přenese moje změny `mine` na aktuální stav `current` (verze z disku).
 

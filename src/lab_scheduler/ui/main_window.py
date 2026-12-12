@@ -19,6 +19,8 @@ from lab_scheduler.ui.data_service import DataService
 from lab_scheduler.ui.gantt_view import GanttView
 from lab_scheduler.ui.legend import LegendWidget
 from lab_scheduler.ui.side_panel import SlideOutHost
+from lab_scheduler.ui.test_dialog import add_to_test_dialog, edit_dialog, new_test_dialog
+from lab_scheduler.ui.test_picker import NEW_TEST, choose_test
 
 
 class MainWindow(QMainWindow):
@@ -150,12 +152,27 @@ class MainWindow(QMainWindow):
         self.side.set_panel_width(hint.width() + scrollbar + 4)
 
     def _new_test(self, equipment_id: str, start: date, end: date) -> None:
-        """Nový test – dialog s tabulkou rezervací přijde v tasku A3."""
-        self.statusBar().showMessage("Zakládání testů bude zpět s novým dialogem (task A3).", 4000)
+        """Nová rezervace: z Ganttu se nejdřív zeptá, zda jde o nový test, nebo doplnění existujícího."""
+        snapshot = self._last_snapshot
+        if not self.gantt.cfg.editable or snapshot is None:
+            return
+        test_id = NEW_TEST
+        if equipment_id:  # z Ganttu (Ctrl+N zakládá rovnou nový test)
+            name = next((e.name for e in snapshot.equipment.items if e.id == equipment_id), equipment_id)
+            test_id = choose_test(snapshot, f"{name}, {start:%d.%m.} – {end:%d.%m.%Y}", self)
+            if test_id is None:
+                return
+        if test_id == NEW_TEST:
+            dialog = new_test_dialog(self.data, snapshot, equipment_id, start, end, self)
+        else:
+            dialog = add_to_test_dialog(self.data, snapshot, test_id, equipment_id, start, end, self)
+        dialog.exec()
 
     def _edit_test(self, res_id: str) -> None:
-        """Úprava testu – dialog s tabulkou rezervací přijde v tasku A3."""
-        self.statusBar().showMessage("Úprava testů bude zpět s novým dialogem (task A3).", 4000)
+        """Dialog testu, ke kterému patří rezervace (dvojklik na blok)."""
+        if self.gantt.cfg.editable and self._last_snapshot:
+            if dialog := edit_dialog(self.data, self._last_snapshot, res_id, self):
+                dialog.exec()
 
     def _test_title(self, res: Reservation) -> str:
         """Název testu, ke kterému rezervace patří (pro hlášky)."""

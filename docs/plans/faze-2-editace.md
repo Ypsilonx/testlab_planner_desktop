@@ -109,7 +109,7 @@ mají stejný mechanismus: verze, zámek, audit. Ukládají se obecnou metodou `
 - Text bloku „název · účel“, karta se seznamem rezervací testu, zvýraznění sourozenců po najetí.
 - Ověření: screenshot – test se 4 rezervacemi, zvýraznění a karta.
 
-### A3. Dialog testu s tabulkou rezervací
+### A3. Dialog testu s tabulkou rezervací ✅
 - Test nahoře, tabulka rezervací dole, „+ Přidat zařízení“; nová rezervace z Ganttu → nový test / k existujícímu.
 - Ověření: založení testu se 3 rezervacemi, přidání měření k existujícímu testu, souběžná úprava testu.
 
