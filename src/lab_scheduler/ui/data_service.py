@@ -31,7 +31,8 @@ class _Worker(QObject):
     data_loaded = Signal(object)  # storage.Snapshot
     failed = Signal(str)
     saved = Signal(str, object)  # request_id, uložený objekt
-    save_failed = Signal(str, str, str, object)  # request_id, kind, zpráva, aktuální stav (u konfliktu)
+    # request_id, kind, zpráva (LOCKED: kdo drží zámek, IO: popis chyby), aktuální stav (u konfliktu)
+    save_failed = Signal(str, str, str, object)
 
     def __init__(self, storage: Storage) -> None:
         super().__init__()
@@ -76,7 +77,7 @@ class _Worker(QObject):
             self.poll()
             return
         except LockTimeoutError as exc:
-            self.save_failed.emit(request_id, LOCKED, f"Záznam právě upravuje {exc.owner or 'jiný uživatel'}", None)
+            self.save_failed.emit(request_id, LOCKED, exc.owner or "jiný uživatel", None)  # zpráva = kdo drží zámek
             return
         except NotFoundError:
             self.save_failed.emit(request_id, NOT_FOUND, "Záznam mezitím zmizel (archivován nebo smazán)", None)
@@ -84,7 +85,8 @@ class _Worker(QObject):
             self.poll()
             return
         except Exception as exc:  # noqa: BLE001 – chyba disku/sítě nesmí shodit vlákno
-            self.save_failed.emit(request_id, IO, f"{type(exc).__name__}: {exc}", None)
+            detail = exc.strerror if isinstance(exc, OSError) and exc.strerror else f"{type(exc).__name__}: {exc}"
+            self.save_failed.emit(request_id, IO, detail, None)
             return
         self.saved.emit(request_id, result)
         self._dirty = True

@@ -18,6 +18,7 @@ from lab_scheduler.ui import data_service as ds
 from lab_scheduler.ui.data_service import DataService
 from lab_scheduler.ui.gantt_view import GanttView
 from lab_scheduler.ui.legend import LegendWidget
+from lab_scheduler.ui.save_errors import ask_overwrite, ask_retry, failure_text, who_when
 from lab_scheduler.ui.side_panel import SlideOutHost
 from lab_scheduler.ui.test_dialog import add_to_test_dialog, edit_dialog, new_test_dialog
 from lab_scheduler.ui.test_picker import NEW_TEST, choose_test
@@ -40,6 +41,7 @@ class MainWindow(QMainWindow):
         self.statusBar().addWidget(self.status, 1)
         self._first_load = True
         self._last_snapshot: Snapshot | None = None
+        self._loaded_at: datetime | None = None  # kdy se naposledy podařilo načíst data
 
         self.data = DataService(storage, self)
         self.data.data_loaded.connect(self._on_data)
@@ -127,7 +129,8 @@ class MainWindow(QMainWindow):
         if self._first_load:
             self.gantt.scroll_to_today()
             self._first_load = False
-        parts = [f"Aktualizováno {datetime.now():%H:%M:%S}", f"{len(reservations)} rezervací"]
+        self._loaded_at = datetime.now()
+        parts = [f"Aktualizováno {self._loaded_at:%H:%M:%S}", f"{len(reservations)} rezervací"]
         if self.gantt.orphans:
             parts.append(f"{len(self.gantt.orphans)} na neznámém zařízení")
         if no_test := sum(1 for r in reservations.values() if r.test_id not in snapshot.tests):
@@ -135,6 +138,8 @@ class MainWindow(QMainWindow):
         if errors:
             parts.append(f"poškozené soubory: {len(errors)}")
             self.status.setToolTip("\n".join(errors))
+        else:
+            self.status.setToolTip("")  # po návratu z offline nenechat starou chybu
         self.status.setStyleSheet("")
         self.status.setText(" · ".join(parts))
 
@@ -158,8 +163,7 @@ class MainWindow(QMainWindow):
             return
         test_id = NEW_TEST
         if equipment_id:  # z Ganttu (Ctrl+N zakládá rovnou nový test)
-            name = next((e.name for e in snapshot.equipment.items if e.id == equipment_id), equipment_id)
-            test_id = choose_test(snapshot, f"{name}, {start:%d.%m.} – {end:%d.%m.%Y}", self)
+            test_id = choose_test(snapshot, f"{self._equipment_name(equipment_id)},{start:%d.%m.} – {end:%d.%m.%Y}", self)
             if test_id is None:
                 return
         if test_id == NEW_TEST:
@@ -213,31 +217,43 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(f"Uloženo: {self._test_title(obj)}", 4000)
 
     def _on_quick_failed(self, request_id: str, kind: str, message: str, current: object) -> None:
-        """Rychlá úprava neprošla: cizí změnu jiných polí sloučit, při kolizi se zeptat, jinak vrátit blok."""
+        """Rychlá úprava neprošla: cizí změnu jiných polí sloučit, při kolizi se zeptat,
+        u zámku / výpadku nabídnout opakování, jinak vrátit blok podle disku."""
         entry = self._quick.pop(request_id, None)
         if entry is None:
             return
         loaded, mine = entry
         self.statusBar().clearMessage()
+        what = f"Test „{self._test_title(loaded)}“ ({self._equipment_name(loaded.equipment_id)})"
         if kind == ds.CONFLICT:
             merged, collisions = merge_onto(current, loaded, mine)
             names = ", ".join(RESERVATION_FIELD_LABELS[n] for n in collisions)
-            if not collisions or QMessageBox.question(
-                self, "Test mezitím změnil někdo jiný",
-                f"{current.updated_by or 'Jiný uživatel'} mezitím změnil u testu „{self._test_title(current)}“: {names}."
-                "\n\nPřepsat vaší změnou?",
-            ) == QMessageBox.StandardButton.Yes:
+            if not collisions or ask_overwrite(
+                self, "Rezervaci mezitím změnil někdo jiný",
+                f"{what}\n\n{who_when(current)} mezitím změnil: {names}.\n\n"
+                "Přepsat vaší změnou, nebo ponechat jeho verzi?",
+            ):
                 self._quick_save(current, changed_fields(current, merged, RESERVATION_FIELDS))
                 return
-        else:
-            QMessageBox.warning(self, "Neuloženo", message)
+        elif kind == ds.NOT_FOUND:
+            QMessageBox.warning(self, "Neuloženo", failure_text(kind, message, what))
+        elif ask_retry(self, "Neuloženo", failure_text(kind, message, what)):  # LOCKED, IO
+            self._quick_save(loaded, mine)
+            return
         if self._last_snapshot:
             self.gantt.set_data(self._last_snapshot)  # blok zpět podle dat z disku
 
+    def _equipment_name(self, equipment_id: str) -> str:
+        """Název zařízení pro hlášky."""
+        items = self._last_snapshot.equipment.items if self._last_snapshot else []
+        return next((e.name for e in items if e.id == equipment_id), equipment_id)
+
     def _on_failed(self, message: str) -> None:
-        """Složka nedostupná – ponechat poslední data a zobrazit varování."""
+        """Složka nedostupná – ponechat poslední data a zobrazit varování (zkouší se dál každý sync)."""
         self.status.setStyleSheet(f"color: {config.OVERLOAD_TEXT}; font-weight: bold;")
-        self.status.setText(f"Offline – zobrazen poslední načtený stav ({datetime.now():%H:%M:%S}): {message}")
+        since = f"data z {self._loaded_at:%H:%M:%S}" if self._loaded_at else "žádná data"
+        self.status.setText(f"⚠ Offline – sdílená složka není dostupná, zobrazena {since}; úpravy se teď neuloží.")
+        self.status.setToolTip(f"{datetime.now():%H:%M:%S} {message}")
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 – Qt API
         """Zastaví časovač a synchronizační vlákno před zavřením okna."""

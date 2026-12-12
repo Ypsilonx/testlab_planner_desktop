@@ -113,7 +113,7 @@ mají stejný mechanismus: verze, zámek, audit. Ukládají se obecnou metodou `
 - Test nahoře, tabulka rezervací dole, „+ Přidat zařízení“; nová rezervace z Ganttu → nový test / k existujícímu.
 - Ověření: založení testu se 3 rezervacemi, přidání měření k existujícímu testu, souběžná úprava testu.
 
-### 9. Konflikty a chybové stavy v UI
+### 9. Konflikty a chybové stavy v UI ✅
 - `conflict` → dialog „Test mezitím změnil {kdo} ({kdy})“ s volbami [Zobrazit aktuální] / [Přepsat mou změnou].
 - `locked` → hláška „Test právě ukládá {kdo}“, blok se vrátí. `not_found` → „Test byl mezitím archivován.“
 - Ověření: ručně se dvěma instancemi.

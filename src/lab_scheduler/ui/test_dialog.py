@@ -53,6 +53,7 @@ from lab_scheduler.ui import combos
 from lab_scheduler.ui import data_service as ds
 from lab_scheduler.ui.block_style import STATUS_LABELS
 from lab_scheduler.ui.reservation_table import ReservationRow, ReservationTable, new_reservation
+from lab_scheduler.ui.save_errors import failure_text, who_when
 
 _TEST_TEXTS = ("order_number", "samples", "procedure")  # jednořádková textová pole testu
 _PEOPLE_FIELDS = ("requester", "processor")
@@ -80,6 +81,7 @@ class TestDialog(QDialog):
         self._ops: dict[str, _Op] = {}  # request_id → rozběhnutý zápis
         self._phase = ""  # "test" = čeká se na test, "reservations" = na rezervace
         self._failures: list[str] = []
+        self._resolving = 0  # otevřené otázky na kolizi (vnořená smyčka událostí – mezitím doběhnou jiné zápisy)
         self._comment_request: str | None = None
         self._equipment = {e.id: e for e in snapshot.equipment.items}
 
@@ -322,7 +324,7 @@ class TestDialog(QDialog):
 
     def _check_finished(self) -> None:
         """Všechny zápisy doběhly: bez chyb zavřít, jinak ukázat, co zůstalo neuložené."""
-        if self._ops:
+        if self._ops or self._resolving:
             return
         if not self._failures:
             self.accept()
@@ -360,7 +362,7 @@ class TestDialog(QDialog):
         if request_id == self._comment_request:
             self._comment_request = None
             self.comment_button.setEnabled(True)
-            QMessageBox.warning(self, "Komentář neuložen", message)
+            QMessageBox.warning(self, "Komentář neuložen", failure_text(kind, message, "Komentář"))
             return
         op = self._ops.pop(request_id, None)
         if op is None:
@@ -368,10 +370,8 @@ class TestDialog(QDialog):
         what = "Test" if op.row is None else f"Rezervace {op.row.describe()}"
         if kind == ds.CONFLICT:
             self._resolve_conflict(op, current, what)
-        elif kind == ds.NOT_FOUND:
-            self._failures.append(f"{what}: mezitím zmizel(a) – archivováno nebo smazáno jinde.")
-        else:  # LOCKED, IO – zkusit znovu později
-            self._failures.append(f"{what}: {escape(message)}")
+        else:  # LOCKED, IO – zkusit znovu později; NOT_FOUND – uživatel rozhodne (zrušit / upravit)
+            self._failures.append(escape(failure_text(kind, message, what)))
         if op.row is None and self._phase == "test" and not self._ops and self._failures:
             self._phase = ""  # bez testu nemá smysl posílat rezervace
         elif op.row is None and self._phase == "test" and not self._ops:
@@ -399,12 +399,16 @@ class TestDialog(QDialog):
         box = QMessageBox(self)
         box.setIcon(QMessageBox.Icon.Warning)
         box.setWindowTitle(f"{what} – mezitím změnil někdo jiný")
-        box.setText(f"<b>{escape(what)}</b><br>{escape(current.updated_by or 'Jiný uživatel')} změnil stejná pole:"
+        box.setText(f"<b>{escape(what)}</b><br>{escape(who_when(current))} změnil stejná pole:"
                     f"<ul>{lines}</ul>Ostatní změny se sloučí automaticky.")
         keep = box.addButton("Uložit moje", QMessageBox.ButtonRole.AcceptRole)
         theirs = box.addButton("Převzít jejich", QMessageBox.ButtonRole.DestructiveRole)
         box.addButton("Zpět k úpravám", QMessageBox.ButtonRole.RejectRole)
-        box.exec()
+        self._resolving += 1  # jinak by dokončení ostatních zápisů zavřelo dialog pod otevřenou otázkou
+        try:
+            box.exec()
+        finally:
+            self._resolving -= 1
         if box.clickedButton() is keep:
             self._send(self._data.save(edit.kind, merged), op)
         elif box.clickedButton() is theirs:
