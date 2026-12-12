@@ -118,9 +118,10 @@ mají stejný mechanismus: verze, zámek, audit. Ukládají se obecnou metodou `
 - `locked` → hláška „Test právě ukládá {kdo}“, blok se vrátí. `not_found` → „Test byl mezitím archivován.“
 - Ověření: ručně se dvěma instancemi.
 
-### 10. Undo / Redo
-- `ui/undo.py`: zásobník `UndoEntry(res_id, before, after)` jen se změněnými poli. Undo jde přes `update`.
-  Když test mezitím změnil někdo jiný, zeptá se. Ctrl+Y opakuje.
+### 10. Undo / Redo ✅
+- `undo.py` (logika bez Qt) + `ui/history.py`: `UndoEntry` = akce uživatele ze změn záznamů (jen změněná pole
+  před/po); vrácení zapíše jen tato pole na aktuální stav přes rychlé ukládání (sloučení, opakování).
+  Když stejné pole mezitím změnil někdo jiný, zeptá se. Ctrl+Y opakuje. Založená rezervace se vrací zrušením.
 - Ověření: přesun → Ctrl+Z → na disku původní datum; `tests/test_undo.py` (logika bez Qt).
 
 ### 11. Kontextové menu bloku

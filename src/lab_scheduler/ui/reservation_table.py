@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
 
 from lab_scheduler import config
 from lab_scheduler.editing import RecordEdit
-from lab_scheduler.models import Reservation, new_reservation_id
+from lab_scheduler.models import Reservation, ReservationStatus, new_reservation_id
 from lab_scheduler.storage import Snapshot
 from lab_scheduler.ui import combos
 
@@ -84,7 +84,7 @@ class ReservationRow:
             "start_date": self.start.date().toPython(),
             "end_date": self.end.date().toPython(),
             "slots_used": self.slots.value(),
-            "status": self.status.currentData(),
+            "status": ReservationStatus(self.status.currentData()),  # Qt vrací StrEnum jako holý str
             "state_id": self.state.currentData(),
             "responsible": self.responsible.currentData(),
             "note": self.note.text().strip(),

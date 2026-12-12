@@ -32,7 +32,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from lab_scheduler import config
+from lab_scheduler import config, undo
 from lab_scheduler.capacity import conflict_days
 from lab_scheduler.editing import RecordEdit, merge_onto, validate_reservation, validate_test
 from lab_scheduler.models import (
@@ -79,6 +79,7 @@ class TestDialog(QDialog):
         self._snapshot = snapshot
         self._test = test
         self._ops: dict[str, _Op] = {}  # request_id → rozběhnutý zápis
+        self.history: list[undo.RecordChange] = []  # co se uložilo – hlavní okno z toho udělá položku Zpět
         self._phase = ""  # "test" = čeká se na test, "reservations" = na rezervace
         self._failures: list[str] = []
         self._resolving = 0  # otevřené otázky na kolizi (vnořená smyčka událostí – mezitím doběhnou jiné zápisy)
@@ -347,6 +348,7 @@ class TestDialog(QDialog):
         op = self._ops.pop(request_id, None)
         if op is None:
             return
+        self._record_history(op, obj)
         op.edit.saved(obj)
         if op.row is not None:
             op.row.remove.setVisible(False)  # uložená rezervace se už jen ruší stavem
@@ -356,6 +358,21 @@ class TestDialog(QDialog):
             self._send_reservations()
         else:
             self._check_finished()
+
+    def _record_history(self, op: _Op, obj: Any) -> None:
+        """Uložený záznam do historie: nová rezervace (vrácení ji zruší), u existujícího jen moje pole."""
+        edit = op.edit
+        if edit.is_new:
+            if op.row is not None:
+                self.history.append(undo.created(obj))
+            return  # nový test se nevrací – bez rezervací nepřekáží a časem se archivuje
+        candidate = self._test_candidate() if op.row is None else op.row.candidate(self._test.loaded.id)
+        if mine := edit.changes(candidate):  # cizí sloučené změny sem nepatří, jen to, co změnil uživatel
+            self.history.append(undo.edited(edit.kind, edit.loaded, mine))
+
+    def title_for_history(self) -> str:
+        """Název testu pro popisek v historii Zpět."""
+        return self._test.loaded.title or self.title.text()
 
     def _on_save_failed(self, request_id: str, kind: str, message: str, current: object) -> None:
         """Zápis selhal – podle druhu chyby sloučit, zeptat se nebo zapsat mezi neuložené."""

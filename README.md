@@ -31,6 +31,11 @@ Bez `--data-dir` se cesta ke sdílené složce bere z `%APPDATA%\LabScheduler\se
 | Skok na dnešek | `Home` |
 | TV režim (celá obrazovka, velké písmo) | `F11` |
 | Detail testu | najetí myší na blok |
+| Nový test / rezervace | `Ctrl+N`, dvojklik nebo tažení přes prázdné dny v řádku zařízení |
+| Úprava testu | dvojklik na blok |
+| Přesun / změna délky | tažení bloku / jeho okraje (`Esc` zruší) |
+| Zpět / Znovu (vlastní úpravy této relace) | `Ctrl+Z` / `Ctrl+Y` |
+| Legenda | `F2` (připnout), najetí na pravý okraj (náhled) |
 
 ## Dokumentace
 

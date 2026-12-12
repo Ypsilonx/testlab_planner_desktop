@@ -3,25 +3,46 @@
 from __future__ import annotations
 
 import dataclasses
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from typing import Any
 
 from PySide6.QtCore import QSettings, QTimer
 from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
 from PySide6.QtWidgets import QLabel, QMainWindow, QMessageBox, QScrollArea, QToolBar
 
-from lab_scheduler import config
+from lab_scheduler import config, undo
 from lab_scheduler.capacity import conflict_days
-from lab_scheduler.editing import RESERVATION_FIELDS, changed_fields, merge_onto
-from lab_scheduler.models import RESERVATION_FIELD_LABELS, EquipmentStatus, Reservation, ReservationStatus
+from lab_scheduler.editing import RESERVATION_FIELDS, TEST_FIELDS, changed_fields, merge_onto
+from lab_scheduler.models import (
+    RESERVATION_FIELD_LABELS,
+    TEST_FIELD_LABELS,
+    EquipmentStatus,
+    Reservation,
+    ReservationStatus,
+)
 from lab_scheduler.storage import Snapshot, Storage
 from lab_scheduler.ui import data_service as ds
 from lab_scheduler.ui.data_service import DataService
 from lab_scheduler.ui.gantt_view import GanttView
+from lab_scheduler.ui.history import History
 from lab_scheduler.ui.legend import LegendWidget
 from lab_scheduler.ui.save_errors import ask_overwrite, ask_retry, failure_text, who_when
 from lab_scheduler.ui.side_panel import SlideOutHost
-from lab_scheduler.ui.test_dialog import add_to_test_dialog, edit_dialog, new_test_dialog
+from lab_scheduler.ui.test_dialog import TestDialog, add_to_test_dialog, edit_dialog, new_test_dialog
 from lab_scheduler.ui.test_picker import NEW_TEST, choose_test
+from lab_scheduler.undo import UndoEntry
+
+
+@dataclass
+class _QuickOp:
+    """Rozběhnutý zápis mimo dialog: z jakého stavu vychází, moje pole a komu ohlásit výsledek."""
+
+    kind: str
+    loaded: Any
+    mine: dict[str, Any]
+    done: Callable[[bool], None] | None
 
 
 class MainWindow(QMainWindow):
@@ -40,7 +61,7 @@ class MainWindow(QMainWindow):
         self.gantt.card.folder_failed.connect(lambda msg: self.statusBar().showMessage(msg, 10000))
         self.statusBar().addWidget(self.status, 1)
         self._first_load = True
-        self._last_snapshot: Snapshot | None = None
+        self.last_snapshot: Snapshot | None = None
         self._loaded_at: datetime | None = None  # kdy se naposledy podařilo načíst data
 
         self.data = DataService(storage, self)
@@ -49,10 +70,14 @@ class MainWindow(QMainWindow):
         self.gantt.create_requested.connect(self._new_test)
         self.gantt.edit_requested.connect(self._edit_test)
         self.gantt.reschedule_requested.connect(self._reschedule_test)
-        # rychlé úpravy přímo v Ganttu (přesun, změna délky): request_id → (stav, ze kterého změna vychází, moje pole)
-        self._quick: dict[str, tuple[Reservation, dict]] = {}
+        # zápisy mimo dialog (přetažení, Zpět/Znovu): request_id → _QuickOp
+        self._quick: dict[str, _QuickOp] = {}
         self.data.saved.connect(self._on_quick_saved)
         self.data.save_failed.connect(self._on_quick_failed)
+        self.history = History(self)
+        history_actions = [self.history.undo_action, self.history.redo_action]
+        self.toolbar.insertActions(self.toolbar.actions()[1], history_actions)  # hned za „Nový test“
+        self.addActions(history_actions)
 
         self._timer = QTimer(self)
         self._timer.setInterval(config.SYNC_INTERVAL_MS)
@@ -112,8 +137,8 @@ class MainWindow(QMainWindow):
         self.toolbar.setVisible(not tv_mode)
         cfg = config.TV if tv_mode else config.DESKTOP
         self.legend.set_font_pt(cfg.font_pt)
-        if self._last_snapshot:
-            self._update_legend(self._last_snapshot)
+        if self.last_snapshot:
+            self._update_legend(self.last_snapshot)
         if tv_mode:
             self.showFullScreen()
         else:
@@ -124,7 +149,7 @@ class MainWindow(QMainWindow):
         """Nová data ze synchronizace → překreslit Gantt a aktualizovat stavový řádek."""
         reservations, errors = snapshot.reservations, snapshot.errors
         self.gantt.set_data(snapshot)
-        self._last_snapshot = snapshot
+        self.last_snapshot = snapshot
         self._update_legend(snapshot)
         if self._first_load:
             self.gantt.scroll_to_today()
@@ -158,34 +183,40 @@ class MainWindow(QMainWindow):
 
     def _new_test(self, equipment_id: str, start: date, end: date) -> None:
         """Nová rezervace: z Ganttu se nejdřív zeptá, zda jde o nový test, nebo doplnění existujícího."""
-        snapshot = self._last_snapshot
+        snapshot = self.last_snapshot
         if not self.gantt.cfg.editable or snapshot is None:
             return
         test_id = NEW_TEST
         if equipment_id:  # z Ganttu (Ctrl+N zakládá rovnou nový test)
-            test_id = choose_test(snapshot, f"{self._equipment_name(equipment_id)},{start:%d.%m.} – {end:%d.%m.%Y}", self)
+            test_id = choose_test(snapshot, f"{self._equipment_name(equipment_id)}, {start:%d.%m.} – {end:%d.%m.%Y}", self)
             if test_id is None:
                 return
         if test_id == NEW_TEST:
             dialog = new_test_dialog(self.data, snapshot, equipment_id, start, end, self)
         else:
             dialog = add_to_test_dialog(self.data, snapshot, test_id, equipment_id, start, end, self)
-        dialog.exec()
+        self._run_dialog(dialog)
 
     def _edit_test(self, res_id: str) -> None:
         """Dialog testu, ke kterému patří rezervace (dvojklik na blok)."""
-        if self.gantt.cfg.editable and self._last_snapshot:
-            if dialog := edit_dialog(self.data, self._last_snapshot, res_id, self):
-                dialog.exec()
+        if self.gantt.cfg.editable and self.last_snapshot:
+            if dialog := edit_dialog(self.data, self.last_snapshot, res_id, self):
+                self._run_dialog(dialog)
+
+    def _run_dialog(self, dialog: TestDialog) -> None:
+        """Otevře dialog testu; co se v něm uložilo (i při částečném selhání), jde jako celek vrátit."""
+        dialog.exec()
+        if dialog.history:
+            self.history.record(UndoEntry(f"úprava testu: {dialog.title_for_history()}", tuple(dialog.history)))
 
     def _test_title(self, res: Reservation) -> str:
         """Název testu, ke kterému rezervace patří (pro hlášky)."""
-        test = self._last_snapshot.tests.get(res.test_id) if self._last_snapshot else None
+        test = self.last_snapshot.tests.get(res.test_id) if self.last_snapshot else None
         return test.title if test else "(neznámý test)"
 
     def _reschedule_test(self, res_id: str, equipment_id: str, start: date, end: date) -> None:
         """Přetažený blok / okraj: při přetížení nebo nedostupném zařízení se zeptat, pak uložit."""
-        snapshot = self._last_snapshot
+        snapshot = self.last_snapshot
         res = snapshot.reservations.get(res_id) if snapshot else None
         equipment = next((e for e in snapshot.equipment.items if e.id == equipment_id), None) if snapshot else None
         if res is None or equipment is None:
@@ -203,49 +234,72 @@ class MainWindow(QMainWindow):
         ) != QMessageBox.StandardButton.Yes:
             self.gantt.set_data(snapshot)  # vrátit blok na původní místo
             return
-        self._quick_save(res, changed_fields(res, moved, RESERVATION_FIELDS))
+        mine = changed_fields(res, moved, RESERVATION_FIELDS)
+        label = f"{'přesun' if 'start_date' in mine and 'end_date' in mine else 'změna délky'}: {self._test_title(res)}"
 
-    def _quick_save(self, loaded: Reservation, mine: dict) -> None:
-        """Uloží změnu provedenou přímo v Ganttu (jen změněná pole nad verzí `loaded`)."""
-        request_id = self.data.save("reservation", dataclasses.replace(loaded, **mine))
-        self._quick[request_id] = (loaded, mine)
+        def done(ok: bool) -> None:
+            """Uloženo → do historie Zpět (s hodnotami před přetažením)."""
+            if ok:
+                self.history.record(UndoEntry(label, (undo.edited("reservation", res, mine),)))
+
+        self.quick_save("reservation", res, mine, done)
+
+    def quick_save(self, kind: str, loaded: Any, mine: dict, done: Callable[[bool], None] | None = None) -> None:
+        """Uloží změnu mimo dialog (přetažení, Zpět/Znovu) – jen pole `mine` nad verzí `loaded`.
+
+        `done(ok)` se zavolá po konečném výsledku (po sloučení / opakování; False = vzdáno).
+        """
+        request_id = self.data.save(kind, dataclasses.replace(loaded, **mine))
+        self._quick[request_id] = _QuickOp(kind, loaded, mine, done)
         self.statusBar().showMessage("Ukládám…")
 
     def _on_quick_saved(self, request_id: str, obj: object) -> None:
         """Rychlá úprava uložena (data se obnoví samy)."""
-        if self._quick.pop(request_id, None) is not None:
-            self.statusBar().showMessage(f"Uloženo: {self._test_title(obj)}", 4000)
+        if (op := self._quick.pop(request_id, None)) is None:
+            return
+        self.statusBar().showMessage(f"Uloženo: {self._describe(op.kind, obj)}", 4000)
+        if op.done:
+            op.done(True)
 
     def _on_quick_failed(self, request_id: str, kind: str, message: str, current: object) -> None:
         """Rychlá úprava neprošla: cizí změnu jiných polí sloučit, při kolizi se zeptat,
         u zámku / výpadku nabídnout opakování, jinak vrátit blok podle disku."""
-        entry = self._quick.pop(request_id, None)
-        if entry is None:
+        op = self._quick.pop(request_id, None)
+        if op is None:
             return
-        loaded, mine = entry
         self.statusBar().clearMessage()
-        what = f"Test „{self._test_title(loaded)}“ ({self._equipment_name(loaded.equipment_id)})"
+        what = self._describe(op.kind, op.loaded)
+        fields, labels = (RESERVATION_FIELDS, RESERVATION_FIELD_LABELS) if op.kind == "reservation" \
+            else (TEST_FIELDS, TEST_FIELD_LABELS)
         if kind == ds.CONFLICT:
-            merged, collisions = merge_onto(current, loaded, mine)
-            names = ", ".join(RESERVATION_FIELD_LABELS[n] for n in collisions)
+            merged, collisions = merge_onto(current, op.loaded, op.mine)
+            names = ", ".join(labels[n] for n in collisions)
             if not collisions or ask_overwrite(
-                self, "Rezervaci mezitím změnil někdo jiný",
+                self, "Záznam mezitím změnil někdo jiný",
                 f"{what}\n\n{who_when(current)} mezitím změnil: {names}.\n\n"
                 "Přepsat vaší změnou, nebo ponechat jeho verzi?",
             ):
-                self._quick_save(current, changed_fields(current, merged, RESERVATION_FIELDS))
+                self.quick_save(op.kind, current, changed_fields(current, merged, fields), op.done)
                 return
         elif kind == ds.NOT_FOUND:
             QMessageBox.warning(self, "Neuloženo", failure_text(kind, message, what))
         elif ask_retry(self, "Neuloženo", failure_text(kind, message, what)):  # LOCKED, IO
-            self._quick_save(loaded, mine)
+            self.quick_save(op.kind, op.loaded, op.mine, op.done)
             return
-        if self._last_snapshot:
-            self.gantt.set_data(self._last_snapshot)  # blok zpět podle dat z disku
+        if op.done:
+            op.done(False)
+        if self.last_snapshot:
+            self.gantt.set_data(self.last_snapshot)  # blok zpět podle dat z disku
+
+    def _describe(self, kind: str, record: Any) -> str:
+        """Popis záznamu do hlášek: test „X“, u rezervace i se zařízením."""
+        if kind == "test":
+            return f"Test „{record.title}“"
+        return f"Test „{self._test_title(record)}“ ({self._equipment_name(record.equipment_id)})"
 
     def _equipment_name(self, equipment_id: str) -> str:
         """Název zařízení pro hlášky."""
-        items = self._last_snapshot.equipment.items if self._last_snapshot else []
+        items = self.last_snapshot.equipment.items if self.last_snapshot else []
         return next((e.name for e in items if e.id == equipment_id), equipment_id)
 
     def _on_failed(self, message: str) -> None:

@@ -32,14 +32,15 @@ Fáze 2 – editace (`docs/plans/faze-2-editace.md`, vložené tasky A1–A3 = t
 - Fáze 2 / task A3: nový dialog testu (`ui/test_dialog.py`: test nahoře, tabulka rezervací `ui/reservation_table.py`, „+ Přidat zařízení“); z Ganttu volba nový test / přidat k existujícímu (`ui/test_picker.py`); ukládá test → rezervace, jen změněné záznamy, sloučení/kolize po záznamech, při částečném selhání dialog zůstane a opakované uložení pošle jen zbytek; sirotek dostane test se stejným id. Ověřeno E2E (7 scénářů se 2 klienty).
 - Revize A1–A3: opraveno zavření dialogu pod otevřenou otázkou na kolizi; archivace testu se pod zámkem znovu ujistí, že k němu nepřibyla rezervace (při poškozené rezervaci testy nearchivuje); rezervace musí mít `test_id`.
 - Fáze 2 / task 9: `ui/save_errors.py` – jednotné hlášky (kdo a kdy změnil, kdo drží zámek, zmizelý záznam, chyba disku); přetažení v Ganttu: kolize „Přepsat mou změnou / Ponechat jejich“, zámek / výpadek „Zkusit znovu“; offline ve stavovém řádku s časem posledních dat. Ověřeno skriptem se 2 klienty.
+- Fáze 2 / task 10: Zpět / Znovu (`Ctrl+Z` / `Ctrl+Y`, tlačítka v liště) – `undo.py` (logika, 4 testy) + `ui/history.py`; přetažení i uložený dialog jako jedna akce, vrací jen moje pole (cizí změny jiných polí přežijí), u kolize stejného pole se zeptá, nová rezervace se vrací zrušením. Historie jen v paměti relace (`UNDO_LIMIT` v `config.py`). Ověřeno skriptem se 2 klienty.
 
 ## Rozpracováno
 
-- Fáze 2: tasky 1–9 a A1–A3 hotové, další 10–13. Plán fáze 1 (`docs/plans/faze-1-datova-vrstva.md`) se smaže v tasku 13.
+- Fáze 2: tasky 1–10 a A1–A3 hotové, další 11–13. Plán fáze 1 (`docs/plans/faze-1-datova-vrstva.md`) se smaže v tasku 13.
 
 ## Další krok
 
-1. Fáze 2 / task 10: undo / redo (Ctrl+Z / Ctrl+Y).
+1. Fáze 2 / task 11: kontextové menu bloku (pravé tlačítko).
 2. Zpětná vazba k prototypu (vzhled, čitelnost, TV) průběžně.
 3. Dodat ukázku stávajícího Excelu (pro import ve fázi 4).
 
