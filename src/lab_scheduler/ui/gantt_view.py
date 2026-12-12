@@ -59,6 +59,7 @@ class GanttView(QGraphicsView):
     create_requested = Signal(str, object, object)  # equipment_id, první den, poslední den (včetně)
     edit_requested = Signal(str)  # id rezervace
     reschedule_requested = Signal(str, str, object, object)  # id rezervace, equipment_id, nový začátek, nový konec
+    menu_requested = Signal(str, QPoint)  # id rezervace, kde otevřít kontextové menu (globální souřadnice)
 
     def __init__(self, cfg: ViewConfig, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -316,6 +317,14 @@ class GanttView(QGraphicsView):
         elif cell := self._cell_at(pos):
             row, day = cell
             self.create_requested.emit(row.equipment.id, day, day)
+
+    def contextMenuEvent(self, event) -> None:  # noqa: N802 – Qt API
+        """Pravé tlačítko na bloku = kontextové menu (jen při editaci; ne uprostřed tažení)."""
+        item = self._item_at(event.pos())
+        if not self.cfg.editable or item is None or self._drag is not None or self._anchor is not None:
+            return
+        self.card.hide_now()
+        self.menu_requested.emit(item.res.id, event.globalPos())
 
     def mouseMoveEvent(self, event) -> None:  # noqa: N802 – Qt API
         """Tažení bloku / výběru dnů; jinak najetí na blok → karta s detaily, mimo blok → zavřít."""

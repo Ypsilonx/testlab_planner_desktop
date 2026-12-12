@@ -124,7 +124,7 @@ mají stejný mechanismus: verze, zámek, audit. Ukládají se obecnou metodou `
   Když stejné pole mezitím změnil někdo jiný, zeptá se. Ctrl+Y opakuje. Založená rezervace se vrací zrušením.
 - Ověření: přesun → Ctrl+Z → na disku původní datum; `tests/test_undo.py` (logika bez Qt).
 
-### 11. Kontextové menu bloku
+### 11. Kontextové menu bloku ✅
 - Otevřít složku, změnit stav provozu (podmenu z konfigurace), změnit životní cyklus, upravit…, zrušit test
   (s potvrzením), kopírovat cestu.
 - Ověření: každá položka ručně jednou.

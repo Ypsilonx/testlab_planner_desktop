@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from PySide6.QtCore import QSettings, QTimer
+from PySide6.QtCore import QPoint, QSettings, QTimer
 from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
 from PySide6.QtWidgets import QLabel, QMainWindow, QMessageBox, QScrollArea, QToolBar
 
@@ -24,7 +24,9 @@ from lab_scheduler.models import (
 )
 from lab_scheduler.storage import Snapshot, Storage
 from lab_scheduler.ui import data_service as ds
+from lab_scheduler.ui.block_menu import build_block_menu
 from lab_scheduler.ui.data_service import DataService
+from lab_scheduler.ui.explorer import FolderOpener
 from lab_scheduler.ui.gantt_view import GanttView
 from lab_scheduler.ui.history import History
 from lab_scheduler.ui.legend import LegendWidget
@@ -59,6 +61,8 @@ class MainWindow(QMainWindow):
         self._build_toolbar(tv_mode)
         self.status = QLabel("Načítám…")
         self.gantt.card.folder_failed.connect(lambda msg: self.statusBar().showMessage(msg, 10000))
+        self.folder_opener = FolderOpener(self)
+        self.folder_opener.failed.connect(lambda msg: self.statusBar().showMessage(msg, 10000))
         self.statusBar().addWidget(self.status, 1)
         self._first_load = True
         self.last_snapshot: Snapshot | None = None
@@ -68,7 +72,8 @@ class MainWindow(QMainWindow):
         self.data.data_loaded.connect(self._on_data)
         self.data.failed.connect(self._on_failed)
         self.gantt.create_requested.connect(self._new_test)
-        self.gantt.edit_requested.connect(self._edit_test)
+        self.gantt.edit_requested.connect(self.edit_test)
+        self.gantt.menu_requested.connect(self._show_block_menu)
         self.gantt.reschedule_requested.connect(self._reschedule_test)
         # zápisy mimo dialog (přetažení, Zpět/Znovu): request_id → _QuickOp
         self._quick: dict[str, _QuickOp] = {}
@@ -188,7 +193,7 @@ class MainWindow(QMainWindow):
             return
         test_id = NEW_TEST
         if equipment_id:  # z Ganttu (Ctrl+N zakládá rovnou nový test)
-            test_id = choose_test(snapshot, f"{self._equipment_name(equipment_id)}, {start:%d.%m.} – {end:%d.%m.%Y}", self)
+            test_id = choose_test(snapshot, f"{self.equipment_name(equipment_id)}, {start:%d.%m.} – {end:%d.%m.%Y}", self)
             if test_id is None:
                 return
         if test_id == NEW_TEST:
@@ -197,7 +202,7 @@ class MainWindow(QMainWindow):
             dialog = add_to_test_dialog(self.data, snapshot, test_id, equipment_id, start, end, self)
         self._run_dialog(dialog)
 
-    def _edit_test(self, res_id: str) -> None:
+    def edit_test(self, res_id: str) -> None:
         """Dialog testu, ke kterému patří rezervace (dvojklik na blok)."""
         if self.gantt.cfg.editable and self.last_snapshot:
             if dialog := edit_dialog(self.data, self.last_snapshot, res_id, self):
@@ -208,6 +213,11 @@ class MainWindow(QMainWindow):
         dialog.exec()
         if dialog.history:
             self.history.record(UndoEntry(f"úprava testu: {dialog.title_for_history()}", tuple(dialog.history)))
+
+    def _show_block_menu(self, res_id: str, global_pos: QPoint) -> None:
+        """Pravé tlačítko na bloku → kontextové menu."""
+        if self.last_snapshot and (res := self.last_snapshot.reservations.get(res_id)):
+            build_block_menu(self, res).exec(global_pos)
 
     def _test_title(self, res: Reservation) -> str:
         """Název testu, ke kterému rezervace patří (pro hlášky)."""
@@ -235,14 +245,30 @@ class MainWindow(QMainWindow):
             self.gantt.set_data(snapshot)  # vrátit blok na původní místo
             return
         mine = changed_fields(res, moved, RESERVATION_FIELDS)
-        label = f"{'přesun' if 'start_date' in mine and 'end_date' in mine else 'změna délky'}: {self._test_title(res)}"
+        resized = len(mine) == 1 and mine.keys() <= {"start_date", "end_date"}  # tažení za jeden okraj
+        self.quick_edit([(res, mine)], f"{'změna délky' if resized else 'přesun'}: {self._test_title(res)}")
 
-        def done(ok: bool) -> None:
-            """Uloženo → do historie Zpět (s hodnotami před přetažením)."""
-            if ok:
-                self.history.record(UndoEntry(label, (undo.edited("reservation", res, mine),)))
+    def quick_edit(self, items: list[tuple[Reservation, dict]], label: str) -> None:
+        """Změna jedné či více rezervací mimo dialog (přetažení, kontextové menu) jako jedna akce.
 
-        self.quick_save("reservation", res, mine, done)
+        `items` = (stav, ze kterého změna vychází, moje pole). Do historie Zpět jde, co se uložilo.
+        """
+        items = [(res, mine) for res, mine in items if mine]
+        results: list[bool] = []
+        saved: list[undo.RecordChange] = []
+
+        def done_for(res: Reservation, mine: dict) -> Callable[[bool], None]:
+            """Výsledek jednoho zápisu; po posledním zapsat akci do historie."""
+            def done(ok: bool) -> None:
+                results.append(ok)
+                if ok:
+                    saved.append(undo.edited("reservation", res, mine))
+                if len(results) == len(items) and saved:
+                    self.history.record(UndoEntry(label, tuple(saved)))
+            return done
+
+        for res, mine in items:
+            self.quick_save("reservation", res, mine, done_for(res, mine))
 
     def quick_save(self, kind: str, loaded: Any, mine: dict, done: Callable[[bool], None] | None = None) -> None:
         """Uloží změnu mimo dialog (přetažení, Zpět/Znovu) – jen pole `mine` nad verzí `loaded`.
@@ -295,9 +321,9 @@ class MainWindow(QMainWindow):
         """Popis záznamu do hlášek: test „X“, u rezervace i se zařízením."""
         if kind == "test":
             return f"Test „{record.title}“"
-        return f"Test „{self._test_title(record)}“ ({self._equipment_name(record.equipment_id)})"
+        return f"Test „{self._test_title(record)}“ ({self.equipment_name(record.equipment_id)})"
 
-    def _equipment_name(self, equipment_id: str) -> str:
+    def equipment_name(self, equipment_id: str) -> str:
         """Název zařízení pro hlášky."""
         items = self.last_snapshot.equipment.items if self.last_snapshot else []
         return next((e.name for e in items if e.id == equipment_id), equipment_id)

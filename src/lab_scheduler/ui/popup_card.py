@@ -7,8 +7,6 @@ uživatel přejede myší – kvůli klikacímu odkazu na složku s daty.
 
 from __future__ import annotations
 
-import os
-import threading
 from collections.abc import Callable
 from html import escape
 
@@ -20,6 +18,7 @@ from lab_scheduler import config
 from lab_scheduler.models import TEST_FIELD_LABELS, ReservationStatus
 from lab_scheduler.ui.block_info import BlockInfo
 from lab_scheduler.ui.block_style import STATUS_LABELS
+from lab_scheduler.ui.explorer import FolderOpener
 
 _FOLDER_LINK = "open-folder"  # href odkazu; skutečná cesta je v `_folder` (UNC by se v URL rozbila)
 _CURSOR_GAP = QPoint(16, 20)  # odstup karty od kurzoru
@@ -42,6 +41,8 @@ class PopupCard(QFrame):
         self._label.setTextFormat(Qt.TextFormat.RichText)
         self._label.setWordWrap(True)
         self._label.linkActivated.connect(self._on_link)
+        self._opener = FolderOpener(self)
+        self._opener.failed.connect(self.folder_failed)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(10, 8, 10, 8)
         layout.addWidget(self._label)
@@ -133,16 +134,9 @@ class PopupCard(QFrame):
         self.adjustSize()
 
     def _on_link(self, href: str) -> None:
-        """Klik na odkaz: otevře složku v Průzkumníku ve vlákně (nedostupná UNC cesta blokuje)."""
+        """Klik na odkaz: otevře složku v Průzkumníku (na pozadí, nedostupná UNC cesta blokuje)."""
         if href == _FOLDER_LINK and self._folder:
-            threading.Thread(target=self._open_folder, args=(self._folder,), daemon=True).start()
-
-    def _open_folder(self, path: str) -> None:
-        """Běží mimo GUI vlákno; chybu pošle signálem (Qt ho doručí do GUI vlákna)."""
-        try:
-            os.startfile(path)  # noqa: S606 – otevření složky v Průzkumníku je účel
-        except OSError as exc:
-            self.folder_failed.emit(f"Složku nelze otevřít: {path} ({exc.strerror or exc})")
+            self._opener.open(self._folder)
 
     def enterEvent(self, event) -> None:  # noqa: N802 – Qt API
         """Myš přejela na kartu – nezavírat."""
