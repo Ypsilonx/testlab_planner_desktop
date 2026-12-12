@@ -14,6 +14,13 @@ from lab_scheduler.models import EquipmentStatus
 from lab_scheduler.storage import Snapshot
 from lab_scheduler.ui.block_style import STATUS_LABELS
 
+EQUIPMENT_STATUS_LABELS = {
+    EquipmentStatus.ACTIVE: "V provozu",
+    EquipmentStatus.MAINTENANCE: "Údržba",
+    EquipmentStatus.BROKEN: "Porucha",
+    EquipmentStatus.RETIRED: "Vyřazeno",
+}
+
 EQUIPMENT_MARK = {
     EquipmentStatus.MAINTENANCE: " – údržba",
     EquipmentStatus.BROKEN: " – porucha",
@@ -74,7 +81,8 @@ def fill_purposes(combo: QComboBox, snapshot: Snapshot, current: str) -> None:
     combo.clear()
     combo.addItem("— vyberte —", "")
     for p in snapshot.purposes.items:
-        combo.addItem(p.name, p.id)
+        if p.active or p.id == current:
+            combo.addItem(p.name + ("" if p.active else " (neaktivní)"), p.id)
     _finish(combo, current)
 
 
@@ -83,7 +91,8 @@ def fill_states(combo: QComboBox, snapshot: Snapshot, current: str) -> None:
     combo.clear()
     combo.addItem("— bez stavu —", "")
     for s in snapshot.test_states.items:
-        combo.addItem(f"{s.icon} {s.name}", s.id)
+        if s.active or s.id == current:
+            combo.addItem(f"{s.icon} {s.name}" + ("" if s.active else " (neaktivní)"), s.id)
     _finish(combo, current)
 
 

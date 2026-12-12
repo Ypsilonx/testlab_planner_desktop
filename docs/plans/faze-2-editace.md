@@ -131,7 +131,7 @@ mají stejný mechanismus: verze, zámek, audit. Ukládají se obecnou metodou `
 
 ⏸ **Kontrolní bod 2:** práce s plánem jako v provozu (2 instance, souběžné úpravy).
 
-### 12. Správa zařízení, projektů, stavů provozu, účelů a osob
+### 12. Správa zařízení, projektů, stavů provozu, účelů a osob ✅
 - `ui/admin_dialogs.py`: tabulky s přidáním a úpravou.
   - zařízení: název, kategorie, kapacita, stav (v provozu / údržba / porucha / vyřazeno), pořadí,
   - projekty: název, barva (výběr barvy), aktivní,

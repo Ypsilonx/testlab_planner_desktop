@@ -10,7 +10,7 @@ from typing import Any
 
 from PySide6.QtCore import QPoint, QSettings, QTimer
 from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
-from PySide6.QtWidgets import QLabel, QMainWindow, QMessageBox, QScrollArea, QToolBar
+from PySide6.QtWidgets import QLabel, QMainWindow, QMenu, QMessageBox, QScrollArea, QToolBar
 
 from lab_scheduler import config, undo
 from lab_scheduler.capacity import conflict_days
@@ -18,13 +18,17 @@ from lab_scheduler.editing import RESERVATION_FIELDS, TEST_FIELDS, changed_field
 from lab_scheduler.models import (
     RESERVATION_FIELD_LABELS,
     TEST_FIELD_LABELS,
+    Equipment,
     EquipmentStatus,
     Reservation,
     ReservationStatus,
 )
 from lab_scheduler.storage import Snapshot, Storage
 from lab_scheduler.ui import data_service as ds
+from lab_scheduler.ui.admin_dialog import AdminDialog
 from lab_scheduler.ui.block_menu import build_block_menu
+from lab_scheduler.ui.combos import EQUIPMENT_STATUS_LABELS
+from lab_scheduler.ui.config_lists import ConfigSaver
 from lab_scheduler.ui.data_service import DataService
 from lab_scheduler.ui.explorer import FolderOpener
 from lab_scheduler.ui.gantt_view import GanttView
@@ -74,12 +78,14 @@ class MainWindow(QMainWindow):
         self.gantt.create_requested.connect(self._new_test)
         self.gantt.edit_requested.connect(self.edit_test)
         self.gantt.menu_requested.connect(self._show_block_menu)
+        self.gantt.equipment_menu_requested.connect(self._show_equipment_menu)
         self.gantt.reschedule_requested.connect(self._reschedule_test)
         # zápisy mimo dialog (přetažení, Zpět/Znovu): request_id → _QuickOp
         self._quick: dict[str, _QuickOp] = {}
         self.data.saved.connect(self._on_quick_saved)
         self.data.save_failed.connect(self._on_quick_failed)
         self.history = History(self)
+        self._config_saver = ConfigSaver(self.data, self)
         history_actions = [self.history.undo_action, self.history.redo_action]
         self.toolbar.insertActions(self.toolbar.actions()[1], history_actions)  # hned za „Nový test“
         self.addActions(history_actions)
@@ -114,7 +120,10 @@ class MainWindow(QMainWindow):
         self.legend_action.setToolTip("Připnout / odepnout legendu (F2); bez připnutí se vysune najetím na pravý okraj")
         self.legend_action.setChecked(self.side.is_pinned())
         self.legend_action.toggled.connect(lambda checked: self.side.set_pinned(checked))
-        for action in (new_test, today, zoom_in, zoom_out, self.legend_action, self.tv_action):
+        admin = QAction("Číselníky…", self)
+        admin.setToolTip("Zařízení, projekty, stavy provozu, účely a osoby")
+        admin.triggered.connect(lambda: self.open_admin())
+        for action in (new_test, today, zoom_in, zoom_out, admin, self.legend_action, self.tv_action):
             self.toolbar.addAction(action)
             self.addAction(action)  # zkratky fungují i při skryté liště (TV režim)
 
@@ -218,6 +227,40 @@ class MainWindow(QMainWindow):
         """Pravé tlačítko na bloku → kontextové menu."""
         if self.last_snapshot and (res := self.last_snapshot.reservations.get(res_id)):
             build_block_menu(self, res).exec(global_pos)
+
+    def _show_equipment_menu(self, equipment_id: str, global_pos: QPoint) -> None:
+        """Pravé tlačítko na názvu zařízení → rychlá změna stavu, úprava v Číselnících."""
+        snapshot = self.last_snapshot
+        equipment = next((e for e in snapshot.equipment.items if e.id == equipment_id), None) if snapshot else None
+        if equipment is None:
+            return
+        menu = QMenu(self)
+        menu.addSection(equipment.name)
+        for status, label in EQUIPMENT_STATUS_LABELS.items():
+            action = menu.addAction(label)
+            action.setCheckable(True)
+            action.setChecked(equipment.status is status)
+            if equipment.status is not status:
+                action.triggered.connect(lambda _=False, s=status: self._set_equipment_status(equipment, s))
+        menu.addSeparator()
+        menu.addAction("Upravit zařízení…", lambda: self.open_admin("equipment", equipment_id))
+        menu.exec(global_pos)
+
+    def _set_equipment_status(self, equipment: Equipment, status: EquipmentStatus) -> None:
+        """Uloží nový stav jednoho zařízení (souběžné změny seznamu se sloučí)."""
+        if status is EquipmentStatus.RETIRED and QMessageBox.question(
+                self, "Vyřadit zařízení", f"Vyřadit zařízení {equipment.name}? Zmizí z plánu, "
+                "rezervace zůstanou; vrátit jde v Číselníky… → Zařízení.") != QMessageBox.StandardButton.Yes:
+            return
+        loaded = self.last_snapshot.equipment
+        mine = [dataclasses.replace(e, status=status) if e.id == equipment.id else e for e in loaded.items]
+        self._config_saver.save("equipment", loaded, mine, lambda ok, _cfg: ok and self.statusBar().showMessage(
+            f"{equipment.name}: {EQUIPMENT_STATUS_LABELS[status]}", 4000))
+
+    def open_admin(self, tab: str = "equipment", select_id: str = "") -> None:
+        """Dialog Číselníky (jen při editaci, ne v TV režimu)."""
+        if self.gantt.cfg.editable and self.last_snapshot:
+            AdminDialog(self.data, self.last_snapshot, tab, select_id, self).exec()
 
     def _test_title(self, res: Reservation) -> str:
         """Název testu, ke kterému rezervace patří (pro hlášky)."""

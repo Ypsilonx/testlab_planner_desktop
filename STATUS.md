@@ -34,15 +34,16 @@ Fáze 2 – editace (`docs/plans/faze-2-editace.md`, vložené tasky A1–A3 = t
 - Fáze 2 / task 9: `ui/save_errors.py` – jednotné hlášky (kdo a kdy změnil, kdo drží zámek, zmizelý záznam, chyba disku); přetažení v Ganttu: kolize „Přepsat mou změnou / Ponechat jejich“, zámek / výpadek „Zkusit znovu“; offline ve stavovém řádku s časem posledních dat. Ověřeno skriptem se 2 klienty.
 - Fáze 2 / task 10: Zpět / Znovu (`Ctrl+Z` / `Ctrl+Y`, tlačítka v liště) – `undo.py` (logika, 4 testy) + `ui/history.py`; přetažení i uložený dialog jako jedna akce, vrací jen moje pole (cizí změny jiných polí přežijí), u kolize stejného pole se zeptá, nová rezervace se vrací zrušením. Historie jen v paměti relace (`UNDO_LIMIT` v `config.py`). Ověřeno skriptem se 2 klienty.
 - Fáze 2 / task 11: kontextové menu bloku (`ui/block_menu.py`, pravé tlačítko): upravit, stav provozu, životní cyklus, otevřít / kopírovat cestu ke složce (`ui/explorer.py`), zrušit rezervaci / celý test s potvrzením; vše přes `quick_edit` → sloučení, opakování a Ctrl+Z jako jedna akce. Ověřeno skriptem (každá položka, zrušení testu + Ctrl+Z).
+- Fáze 2 / task 12: dialog Číselníky (`ui/admin_dialog.py`, tlačítko v liště): zařízení, projekty (výběr barvy), stavy provozu, účely, osoby – přidání, úprava, řazení, vyřazení místo mazání (`active` doplněno i stavům a účelům). Souběžné úpravy seznamu se slučují po položkách a polích (`config_edit.py`, 4 testy; `ui/config_lists.py` `ConfigSaver`). Pravé tlačítko na názvu zařízení: rychlá změna stavu, „Upravit zařízení…“. Ověřeno skriptem se 2 klienty.
 
 ## Rozpracováno
 
-- Fáze 2: tasky 1–11 a A1–A3 hotové, další 12–13. Plán fáze 1 (`docs/plans/faze-1-datova-vrstva.md`) se smaže v tasku 13.
+- Fáze 2: tasky 1–12 a A1–A3 hotové, zbývá 13. Plán fáze 1 (`docs/plans/faze-1-datova-vrstva.md`) se smaže v tasku 13.
 
 ## Další krok
 
 1. ⏸ Kontrolní bod 2 (plán): vyzkoušet práci s plánem jako v provozu – 2 instance, souběžné úpravy.
-2. Fáze 2 / task 12: správa zařízení, projektů, stavů, účelů a osob v aplikaci.
+2. Fáze 2 / task 13: TV režim jen pro čtení, úklid dokumentace.
 3. Zpětná vazba k prototypu (vzhled, čitelnost, TV) průběžně.
 4. Dodat ukázku stávajícího Excelu (pro import ve fázi 4).
 

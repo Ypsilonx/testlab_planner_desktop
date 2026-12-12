@@ -60,6 +60,7 @@ class GanttView(QGraphicsView):
     edit_requested = Signal(str)  # id rezervace
     reschedule_requested = Signal(str, str, object, object)  # id rezervace, equipment_id, nový začátek, nový konec
     menu_requested = Signal(str, QPoint)  # id rezervace, kde otevřít kontextové menu (globální souřadnice)
+    equipment_menu_requested = Signal(str, QPoint)  # id zařízení (pravé tlačítko v levém sloupci)
 
     def __init__(self, cfg: ViewConfig, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -319,12 +320,21 @@ class GanttView(QGraphicsView):
             self.create_requested.emit(row.equipment.id, day, day)
 
     def contextMenuEvent(self, event) -> None:  # noqa: N802 – Qt API
-        """Pravé tlačítko na bloku = kontextové menu (jen při editaci; ne uprostřed tažení)."""
-        item = self._item_at(event.pos())
-        if not self.cfg.editable or item is None or self._drag is not None or self._anchor is not None:
+        """Pravé tlačítko na bloku / názvu zařízení = kontextové menu (jen při editaci; ne uprostřed tažení)."""
+        if not self.cfg.editable or self._drag is not None or self._anchor is not None:
             return
         self.card.hide_now()
-        self.menu_requested.emit(item.res.id, event.globalPos())
+        if item := self._item_at(event.pos()):
+            self.menu_requested.emit(item.res.id, event.globalPos())
+        elif row := self._label_row_at(event.pos()):
+            self.equipment_menu_requested.emit(row.equipment.id, event.globalPos())
+
+    def _label_row_at(self, pos: QPoint) -> RowLayout | None:
+        """Řádek zařízení pod bodem v připnutém levém sloupci s názvy."""
+        if pos.x() > self.cfg.label_width or pos.y() <= self.cfg.header_height:
+            return None
+        y = self.mapToScene(pos).y() - self.cfg.header_height
+        return next((r for r in self.rows if r.top <= y < r.top + r.height), None)
 
     def mouseMoveEvent(self, event) -> None:  # noqa: N802 – Qt API
         """Tažení bloku / výběru dnů; jinak najetí na blok → karta s detaily, mimo blok → zavřít."""

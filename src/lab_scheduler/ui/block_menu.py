@@ -33,7 +33,8 @@ def build_block_menu(window: MainWindow, res: Reservation) -> QMenu:
     menu.addSeparator()
 
     states = menu.addMenu("Stav provozu")
-    for state_id, label in [("", "(žádný)")] + [(s.id, f"{s.icon} {s.name}".strip()) for s in snapshot.test_states.items]:
+    for state_id, label in [("", "(žádný)")] + [(s.id, f"{s.icon} {s.name}".strip()) for s in snapshot.test_states.items
+                                              if s.active or s.id == res.state_id]:
         _choice(states, label, res.state_id == state_id,
                 lambda _=False, v=state_id, n=label: window.quick_edit(
                     [(res, {"state_id": v})], f"stav provozu „{n}“: {title}"))

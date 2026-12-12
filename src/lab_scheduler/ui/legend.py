@@ -67,7 +67,7 @@ class LegendWidget(QWidget):
                 (_block(_SAMPLE_COLOR, status), STATUS_LABELS[status]) for status in _LIFECYCLE
             ], swatch),
             self._section("Stav provozu", [
-                (_icon(s.icon), s.name) for s in states
+                (_icon(s.icon), s.name) for s in states if s.active
             ], swatch),
             self._section("Značky", [
                 (_block(_SAMPLE_COLOR, ReservationStatus.PLANNED, badge=True), "Chybí doporučené údaje"),

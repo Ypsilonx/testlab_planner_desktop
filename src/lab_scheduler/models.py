@@ -88,6 +88,7 @@ class TestState:
     id: str
     name: str
     icon: str = ""  # emoji zobrazené před názvem testu v Ganttu
+    active: bool = True  # neaktivní se nenabízí, staré záznamy ho dál ukazují
 
 
 @dataclass
@@ -118,6 +119,7 @@ class Purpose:
 
     id: str
     name: str
+    active: bool = True  # neaktivní se nenabízí, staré záznamy ho dál ukazují
 
 
 @dataclass

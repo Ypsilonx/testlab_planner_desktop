@@ -63,6 +63,7 @@ RESIZE_EDGE_PX = 6  # jak blízko okraje bloku se tažením mění délka (u úz
 CARD_SHOW_DELAY_MS = 800  # zpoždění karty po najetí na blok
 CARD_HIDE_DELAY_MS = 00  # jak dlouho karta vydrží po odjetí myší (stihne se na ni přejet)
 UNDO_LIMIT = 50  # kolik posledních vlastních akcí jde vrátit (Ctrl+Z); jen v paměti relace
+ADMIN_TEXT_COLUMN_MIN = 130  # px, minimální šířka textových sloupců v Číselnících (kategorie, ikona)
 SYNC_INTERVAL_MS = 5000  # jak často se kontroluje sdílená složka
 TIMELINE_WEEKS_BACK = 12  # rozsah časové osy kolem dneška (scroll)
 TIMELINE_WEEKS_AHEAD = 52

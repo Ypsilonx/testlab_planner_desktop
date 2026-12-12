@@ -13,7 +13,7 @@ from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QMessageBox
 
 from lab_scheduler import config
-from lab_scheduler.models import RESERVATION_FIELD_LABELS, TEST_FIELD_LABELS, Test
+from lab_scheduler.models import RESERVATION_FIELD_LABELS, TEST_FIELD_LABELS, Reservation, Test
 from lab_scheduler.undo import UndoEntry, UndoStack
 from lab_scheduler.ui.save_errors import who_when
 
@@ -45,8 +45,8 @@ class History(QObject):
 
     def _remember(self, request_id: str, obj: object) -> None:
         """Každý úspěšný zápis: zapamatovat si novou verzi pro případné hned následující Ctrl+Z."""
-        kind = "test" if isinstance(obj, Test) else "reservation"
-        self._recent[(kind, obj.id)] = obj
+        if isinstance(obj, Test | Reservation):  # konfigurační seznamy historie nesleduje
+            self._recent[("test" if isinstance(obj, Test) else "reservation", obj.id)] = obj
 
     def _current(self, kind: str, record_id: str) -> Any:
         """Nejnovější známý stav záznamu (ze synchronizace nebo z vlastního zápisu); None = zmizel."""

@@ -138,7 +138,7 @@ class DataService(QObject):
         return self._submit(lambda s: s.update(kind, record_id, mutate))
 
     def save_config(self, name: str, cfg: Any) -> str:
-        """Uloží konfigurační seznam (`equipment` / `projects` / `test_states`)."""
+        """Uloží konfigurační seznam (klíč `storage.CONFIGS`: equipment, projects, test_states, purposes, people)."""
         return self._submit(lambda s: s.save_config(name, cfg))
 
     def stop(self) -> None:
