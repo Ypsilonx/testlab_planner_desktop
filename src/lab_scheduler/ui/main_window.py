@@ -84,6 +84,7 @@ class MainWindow(QMainWindow):
         self.gantt.equipment_menu_requested.connect(self._show_equipment_menu)
         self.gantt.equipment_edit_requested.connect(lambda eq_id: self.open_admin("equipment", eq_id))
         self.gantt.downtime_menu_requested.connect(self._show_downtime_menu)
+        self.gantt.downtime_requested.connect(lambda ids, start, end: self.open_downtime(None, ids, start, end))
         self.gantt.reschedule_requested.connect(self._reschedule_test)
         # zápisy mimo dialog (přetažení, Zpět/Znovu): request_id → _QuickOp
         self._quick: dict[str, _QuickOp] = {}

@@ -49,6 +49,36 @@ class _Drag:
     conflicts: set[date] = field(default_factory=set)  # dny, kde by se překročila kapacita
 
 
+@dataclass
+class _Selection:
+    """Výběr buněk tažením (jako v Excelu): obdélník od stisku k myši.
+
+    Řádky jsou určené id zařízení (ne pořadím) – synchronizace během tažení výběr nerozbije.
+    `shift` = nedostupnost i v jednom řádku (jinak jeden řádek = nový test, víc řádků = nedostupnost).
+    """
+
+    anchor_id: str
+    anchor_day: date
+    current_id: str
+    current_day: date
+    shift: bool = False
+
+    @property
+    def start(self) -> date:
+        """První vybraný den."""
+        return min(self.anchor_day, self.current_day)
+
+    @property
+    def end(self) -> date:
+        """Poslední vybraný den (včetně)."""
+        return max(self.anchor_day, self.current_day)
+
+    @property
+    def for_downtime(self) -> bool:
+        """Výběr povede na nedostupnost (Shift nebo víc řádků), ne na nový test."""
+        return self.shift or self.anchor_id != self.current_id
+
+
 class GanttView(QGraphicsView):
     """Zobrazení plánu; data se předávají přes `set_data`, režim přes `set_config`.
 
@@ -63,6 +93,7 @@ class GanttView(QGraphicsView):
     equipment_menu_requested = Signal(str, QPoint)  # id zařízení (pravé tlačítko v levém sloupci)
     equipment_edit_requested = Signal(str)  # id zařízení (dvojklik v levém sloupci)
     downtime_menu_requested = Signal(str, QPoint)  # id nedostupnosti (pravé tlačítko na jejím volném dni)
+    downtime_requested = Signal(list, object, object)  # id zařízení, první den, poslední den (výběr tažením)
 
     def __init__(self, cfg: ViewConfig, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -87,8 +118,7 @@ class GanttView(QGraphicsView):
         self.rows: list[RowLayout] = []
         self.orphans: list[Reservation] = []
         self._items: dict[str, ReservationItem] = {}
-        self._selection: tuple[str, date, date] | None = None  # tažení: (equipment_id, od, do)
-        self._anchor: tuple[str, date] | None = None  # kde tažení začalo
+        self._selection: _Selection | None = None  # rozběhnutý výběr buněk tažením
         self._drag: _Drag | None = None  # přetahování bloku
         self._deferred: Snapshot | None = None  # data ze syncu, která přišla během přetahování
         self.card = PopupCard()
@@ -128,9 +158,9 @@ class GanttView(QGraphicsView):
         Rozběhnuté tažení nebo výběr dnů se zruší – jinak by F11 uprostřed tažení
         a puštění myši v TV režimu (jen pro čtení) změnu přesto uložilo.
         """
-        interrupted = self._drag is not None or self._anchor is not None
+        interrupted = self._drag is not None or self._selection is not None
         self._drag = None
-        self._anchor = self._selection = None
+        self._selection = None
         self.base_cfg = cfg
         self.cfg = cfg
         self._fonts()
@@ -275,29 +305,29 @@ class GanttView(QGraphicsView):
     # --- události ---------------------------------------------------------
 
     def mousePressEvent(self, event) -> None:  # noqa: N802 – Qt API
-        """Stisk na bloku připraví přetažení, na prázdném místě řádku začne výběr dnů pro nový test."""
+        """Stisk na bloku připraví přetažení, na prázdném místě (se Shiftem kdekoli) začne výběr buněk."""
         pos = event.position().toPoint()
         cell = self._cell_at(pos)
         item = self._item_at(pos)
-        if self.cfg.editable and event.button() == Qt.MouseButton.LeftButton and item and cell:
+        shift = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+        if self.cfg.editable and event.button() == Qt.MouseButton.LeftButton and item and cell and not shift:
             res = item.res
             mode = self._edge_at(item, pos) or "move"
             self._drag = _Drag(item, mode, pos, (cell[1] - res.start_date).days, res.start_date, res.end_date,
                                res.equipment_id)
             self.card.hide_now()
             return
-        if (self.cfg.editable and event.button() == Qt.MouseButton.LeftButton
-                and cell and self._item_at(pos) is None):
+        # výběr začíná na volném místě, se Shiftem kdekoli (i na bloku – nedostupnost přes obsazené dny)
+        if self.cfg.editable and event.button() == Qt.MouseButton.LeftButton and cell and (shift or item is None):
             row, day = cell
-            self._anchor = (row.equipment.id, day)
-            self._selection = (row.equipment.id, day, day)
+            self._selection = _Selection(row.equipment.id, day, row.equipment.id, day, shift)
             self.card.hide_now()
             self.viewport().update()
             return
         super().mousePressEvent(event)
 
     def mouseReleaseEvent(self, event) -> None:  # noqa: N802 – Qt API
-        """Konec tažení: blok → požadavek na přesun; výběr přes víc dnů → nový test (jeden den řeší dvojklik)."""
+        """Konec tažení: blok → přesun; výběr v 1 řádku přes víc dnů → nový test; víc řádků / Shift → nedostupnost."""
         if self._drag is not None:
             drag = self._drag
             self._drag = None
@@ -313,12 +343,16 @@ class GanttView(QGraphicsView):
             elif drag.active or self._deferred is not None:  # obyčejný klik nic nepřekresluje
                 self._end_drag_view()
             return
-        if self._anchor is not None:
-            selection = self._selection
-            self._anchor = self._selection = None
+        if self._selection is not None:
+            sel = self._selection
+            self._selection = None
             self.viewport().update()
-            if selection and selection[1] != selection[2]:
-                self.create_requested.emit(*selection)
+            if sel.for_downtime:
+                ids = [r.equipment.id for r in self._selected_rows(sel)]
+                if ids and (len(ids) > 1 or sel.start != sel.end):  # pouhé kliknutí se Shiftem nic neotevře
+                    QTimer.singleShot(0, lambda: self.downtime_requested.emit(ids, sel.start, sel.end))
+            elif sel.start != sel.end:
+                self.create_requested.emit(sel.anchor_id, sel.start, sel.end)
             return
         super().mouseReleaseEvent(event)
 
@@ -327,7 +361,7 @@ class GanttView(QGraphicsView):
         pos = event.position().toPoint()
         if not self.cfg.editable or event.button() != Qt.MouseButton.LeftButton:
             return
-        self._anchor = self._selection = None
+        self._selection = None
         if self._drag is not None:
             self._drag = None
             self._end_drag_view()
@@ -342,7 +376,7 @@ class GanttView(QGraphicsView):
 
     def contextMenuEvent(self, event) -> None:  # noqa: N802 – Qt API
         """Pravé tlačítko na bloku / názvu zařízení / nedostupném dni = kontextové menu (jen při editaci)."""
-        if not self.cfg.editable or self._drag is not None or self._anchor is not None:
+        if not self.cfg.editable or self._drag is not None or self._selection is not None:
             return
         self.card.hide_now()
         if item := self._item_at(event.pos()):
@@ -364,10 +398,11 @@ class GanttView(QGraphicsView):
         if self._drag is not None:
             self._drag_to(event.position().toPoint())
             return
-        if self._anchor is not None:
-            equipment_id, start = self._anchor
-            day = self._day_at_scene_x(self.mapToScene(event.position().toPoint()).x())
-            self._selection = (equipment_id, min(start, day), max(start, day))
+        if self._selection is not None:
+            scene = self.mapToScene(event.position().toPoint())
+            self._selection.current_day = self._day_at_scene_x(scene.x())
+            if row := self._nearest_row(scene.y() - self.cfg.header_height):
+                self._selection.current_id = row.equipment.id
             self.viewport().update()
             return
         super().mouseMoveEvent(event)
@@ -384,8 +419,8 @@ class GanttView(QGraphicsView):
 
     def keyPressEvent(self, event) -> None:  # noqa: N802 – Qt API
         """Esc zruší přetahování i výběr dnů."""
-        if event.key() == Qt.Key.Key_Escape and (self._drag is not None or self._anchor is not None):
-            self._anchor = self._selection = None
+        if event.key() == Qt.Key.Key_Escape and (self._drag is not None or self._selection is not None):
+            self._selection = None
             self._drag = None
             self._end_drag_view()
             return
@@ -606,21 +641,42 @@ class GanttView(QGraphicsView):
         self._draw_header(painter, -offset.x())
         painter.restore()
 
+    def _nearest_row(self, y: float) -> RowLayout | None:
+        """Řádek pod y (relativně k obsahu); nad / pod plánem nejbližší krajní řádek."""
+        if not self.rows:
+            return None
+        if y < 0:
+            return self.rows[0]
+        return next((r for r in self.rows if y < r.top + r.height), self.rows[-1])
+
+    def _selected_rows(self, sel: _Selection) -> list[RowLayout]:
+        """Souvislé řádky mezi řádkem stisku a řádkem pod myší (prázdné, když zařízení mezitím zmizelo)."""
+        ids = [r.equipment.id for r in self.rows]
+        if sel.anchor_id not in ids or sel.current_id not in ids:
+            return []
+        a, b = sorted((ids.index(sel.anchor_id), ids.index(sel.current_id)))
+        return self.rows[a:b + 1]
+
     def _draw_selection(self, painter: QPainter) -> None:
-        """Vybrané dny pro nový test (tažení myší) s počtem dní."""
-        equipment_id, start, end = self._selection
-        row = next((r for r in self.rows if r.equipment.id == equipment_id), None)
-        if row is None:
+        """Vybrané buňky: nový test (modře, počet dní), nebo nedostupnost (jinou barvou, i počet zařízení)."""
+        sel = self._selection
+        rows = self._selected_rows(sel)
+        if not rows:
             return
-        rect = QRectF(self._x(start), self.cfg.header_height + row.top,
-                      self._x(end) - self._x(start) + self.cfg.day_width, row.height)
-        fill = QColor(config.SELECTION_FILL)
+        top = self.cfg.header_height + rows[0].top
+        rect = QRectF(self._x(sel.start), top, self._x(sel.end) - self._x(sel.start) + self.cfg.day_width,
+                      rows[-1].top + rows[-1].height - rows[0].top)
+        color = QColor(config.SELECTION_DOWNTIME_FILL if sel.for_downtime else config.SELECTION_FILL)
+        fill = QColor(color)
         fill.setAlpha(60)
         painter.fillRect(rect, fill)
-        painter.setPen(QPen(QColor(config.SELECTION_FILL), 2, Qt.PenStyle.DashLine))
+        painter.setPen(QPen(color, 2, Qt.PenStyle.DashLine))
         painter.drawRect(rect)
+        days = f"{(sel.end - sel.start).days + 1} d"
+        text = f"Nedostupnost · {days} · {len(rows)} zař." if sel.for_downtime else days
         painter.setFont(self.font_block)
-        painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, f"{(end - start).days + 1} d")
+        painter.setPen(QColor(config.LABEL_TEXT) if sel.for_downtime else color)
+        painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, text)
 
     def _draw_drag(self, painter: QPainter) -> None:
         """Během přetahování: dny s překročenou kapacitou červeně a nový termín nad blokem."""

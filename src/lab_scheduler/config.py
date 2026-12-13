@@ -135,3 +135,4 @@ CARD_MUTED = "#64748b"  # popisky a vedlejší údaje
 CARD_WARN = "#b45309"  # chybějící doporučené údaje
 RECOMMENDED_EMPTY_BG = "#fef3c7"  # dialog testu: prázdné doporučené pole
 SELECTION_FILL = "#3b82f6"  # tažení přes prázdné dny (nový test), kreslí se poloprůhledně
+SELECTION_DOWNTIME_FILL = "#9333ea"  # tažení přes víc řádků / se Shiftem (nová nedostupnost)
