@@ -249,6 +249,28 @@ class DowntimeKindConfig:
     items: list[DowntimeKind] = field(default_factory=list)
 
 
+@dataclass
+class LabSettings:
+    """Nastavení laboratoře (jedna položka): země pro svátky a pracovní dny, u DE i spolková země."""
+
+    id: str = "lab"
+    country: str = "CZ"  # "" = bez svátků
+    subdivision: str = ""
+
+
+@dataclass
+class LabConfig:
+    """Obsah `config/lab.json` – seznam s jedinou položkou, aby fungovaly verze a slučování jako u ostatních."""
+
+    version: int = 0
+    items: list[LabSettings] = field(default_factory=list)
+
+    @property
+    def settings(self) -> LabSettings:
+        """Jediná položka (chybí-li, výchozí ČR)."""
+        return self.items[0] if self.items else LabSettings()
+
+
 # Výchozí druhy nedostupnosti, dokud admin neuloží vlastní seznam
 DEFAULT_DOWNTIME_KINDS = [
     DowntimeKind("dk_dovolena", "Dovolená", "#0ea5e9"),

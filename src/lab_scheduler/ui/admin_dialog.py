@@ -38,8 +38,9 @@ from lab_scheduler.storage import Snapshot
 from lab_scheduler.ui import data_service as ds
 from lab_scheduler.ui.block_style import text_color
 from lab_scheduler.ui.combos import EQUIPMENT_STATUS_LABELS
-from lab_scheduler.ui.config_lists import LISTS, ConfigSaver, ListSpec
+from lab_scheduler.ui.config_lists import LAB_SPEC, LISTS, ConfigSaver, ListSpec
 from lab_scheduler.ui.downtime_list import DowntimeList
+from lab_scheduler.ui.lab_settings import LabSettingsEditor
 
 _ITEM_CLASSES = {"equipment": Equipment, "projects": Project, "test_states": TestState, "purposes": Purpose,
                  "people": Person, "downtime_kinds": DowntimeKind}
@@ -222,15 +223,17 @@ class AdminDialog(QDialog):
         self._failures: list[str] = []
 
         self.tabs = QTabWidget()
-        self.editors: dict[str, ListEditor] = {}
+        self.editors: dict[str, ListEditor | LabSettingsEditor] = {}
         for spec in LISTS:
             editor = ListEditor(spec, getattr(snapshot, spec.name), self._refresh)
             self.editors[spec.name] = editor
             self.tabs.addTab(editor, spec.title)
         self.downtimes = DowntimeList(data, snapshot)
         self.tabs.addTab(self.downtimes, "Nedostupnost")
+        self.editors["lab"] = LabSettingsEditor(snapshot.lab, self._refresh)
+        self.tabs.addTab(self.editors["lab"], LAB_SPEC.title)
         self.tabs.setCurrentWidget(self.editors.get(tab, self.downtimes))
-        if select_id and tab in self.editors:
+        if select_id and isinstance(self.editors.get(tab), ListEditor):
             self.editors[tab].select(select_id)
 
         self.errors_label = QLabel()

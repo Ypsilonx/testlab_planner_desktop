@@ -17,7 +17,7 @@ from PySide6.QtWidgets import QApplication, QGraphicsScene, QGraphicsView, QTool
 from lab_scheduler import config
 from lab_scheduler.config import ViewConfig
 from lab_scheduler.capacity import conflict_days
-from lab_scheduler.holidays import holiday_name
+from lab_scheduler.lab_calendar import HolidayCalendar
 from lab_scheduler.models import Downtime, DowntimeKind, Equipment, Reservation
 from lab_scheduler.storage import Snapshot
 from lab_scheduler.ui.block_info import InfoIndex
@@ -105,6 +105,7 @@ class GanttView(QGraphicsView):
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
 
         self.today = date.today()
+        self.calendar = HolidayCalendar()  # svátky země laboratoře (ze snapshotu)
         self.origin = self.today - timedelta(weeks=config.TIMELINE_WEEKS_BACK)
         self.day_count = (config.TIMELINE_WEEKS_BACK + config.TIMELINE_WEEKS_AHEAD) * 7
         self.base_cfg = cfg
@@ -150,6 +151,8 @@ class GanttView(QGraphicsView):
         self._reservations = list(snapshot.reservations.values())
         self._downtimes = list(snapshot.downtimes.values())
         self._downtime_kinds = {k.id: k for k in snapshot.downtime_kinds.items}
+        lab = snapshot.lab.settings
+        self.calendar = HolidayCalendar(lab.country, lab.subdivision)
         self._index = InfoIndex(snapshot)
         self._rebuild()
 
@@ -526,7 +529,7 @@ class GanttView(QGraphicsView):
             scene_x = self.horizontalScrollBar().value() + event.pos().x()
             day = self.origin + timedelta(days=int((scene_x - self.cfg.label_width) // self.cfg.day_width))
             text = f"{WEEKDAYS[day.weekday()]} {day:%d.%m.%Y} · KW {day.isocalendar().week}"
-            if name := holiday_name(day):
+            if name := self.calendar.name(day):
                 text += f"\n{name}"
             QToolTip.showText(event.globalPos(), text, self.viewport())
             return True
@@ -576,7 +579,7 @@ class GanttView(QGraphicsView):
         holiday.setAlpha(200)
         for i in days:
             day = self.origin + timedelta(days=i)
-            if holiday_name(day):
+            if self.calendar.name(day):
                 painter.fillRect(QRectF(self._x(day), top, cfg.day_width, bottom - top), holiday)
             elif day.weekday() >= 5:
                 painter.fillRect(QRectF(self._x(day), top, cfg.day_width, bottom - top), weekend)
@@ -826,7 +829,7 @@ class GanttView(QGraphicsView):
             day = self.origin + timedelta(days=i)
             x = self._x(day) - scroll_x
             cell = QRectF(x, half, cfg.day_width, half)
-            is_holiday = holiday_name(day) is not None
+            is_holiday = self.calendar.name(day) is not None
             if is_holiday:
                 painter.fillRect(cell, QColor(config.HOLIDAY_BG))
             elif day.weekday() >= 5:

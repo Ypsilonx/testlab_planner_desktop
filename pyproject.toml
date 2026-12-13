@@ -7,6 +7,7 @@ authors = [
 ]
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "holidays>=0.110",
     "openpyxl>=3.1.5",
     "pyside6-essentials>=6.12.1",
 ]

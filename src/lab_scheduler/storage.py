@@ -24,6 +24,8 @@ from lab_scheduler.models import (
     Downtime,
     DowntimeKindConfig,
     EquipmentConfig,
+    LabConfig,
+    LabSettings,
     PeopleConfig,
     ProjectConfig,
     PurposeConfig,
@@ -47,6 +49,7 @@ CONFIGS: dict[str, tuple[type, list[Any]]] = {
     "purposes": (PurposeConfig, DEFAULT_PURPOSES),
     "people": (PeopleConfig, []),
     "downtime_kinds": (DowntimeKindConfig, DEFAULT_DOWNTIME_KINDS),
+    "lab": (LabConfig, [LabSettings()]),  # země laboratoře (svátky); výchozí ČR
 }
 
 # Záznamy „1 záznam = 1 soubor“: druh → (třída, podsložka, předpona souboru)
@@ -67,6 +70,7 @@ class Snapshot:
     purposes: PurposeConfig
     people: PeopleConfig
     downtime_kinds: DowntimeKindConfig
+    lab: LabConfig
     tests: dict[str, Test]
     reservations: dict[str, Reservation]
     downtimes: dict[str, Downtime]
@@ -147,6 +151,7 @@ class Storage:
             purposes=self.load_config("purposes"),
             people=self.load_config("people"),
             downtime_kinds=self.load_config("downtime_kinds"),
+            lab=self.load_config("lab"),
             tests=tests,
             reservations=reservations,
             downtimes=downtimes,

@@ -6,6 +6,7 @@ from datetime import date, datetime
 
 from factories import make_downtime, make_equipment, make_reservation, make_test
 
+from lab_scheduler.lab_calendar import HolidayCalendar
 from lab_scheduler.models import DowntimeKind, EquipmentStatus, Person, Project, ReservationStatus
 from lab_scheduler.stats import (
     DayKind,
@@ -40,7 +41,7 @@ def test_day_kinds_priority_and_utilization():
                                     DayKind.RUN, DayKind.IDLE, DayKind.PLANNED]
     # Jelo 30.11., 1.12., 4.12. / hodnocené dny bez Nedostupné a Plánováno: 30.11., 1., 2., 4., 5.12.
     assert utilization(kinds, date(2026, 12, 6)) == 3 / 5
-    assert utilization(kinds, date(2026, 12, 6), working_only=True) == 3 / 4  # bez soboty 5.12.
+    assert utilization(kinds, date(2026, 12, 6), HolidayCalendar()) == 3 / 4  # bez soboty 5.12.
 
 
 def test_running_reservation_counts_as_run_only_until_today():
@@ -62,7 +63,7 @@ def test_utilization_skips_holidays_on_working_days():
     kinds = day_kinds([_res("r1", date(2026, 12, 24), date(2026, 12, 26), S.RUNNING)], set(),
                       date(2026, 12, 21), date(2026, 12, 27), today=date(2026, 12, 27))
     assert utilization(kinds, date(2026, 12, 27)) == 3 / 7
-    assert utilization(kinds, date(2026, 12, 27), working_only=True) == 0.0  # Po–St bez běhu
+    assert utilization(kinds, date(2026, 12, 27), HolidayCalendar()) == 0.0  # Po–St bez běhu
 
 
 def test_archive_years_include_following_year_but_not_future():

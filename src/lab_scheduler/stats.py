@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 from lab_scheduler.downtime import downtime_days
 from lab_scheduler.fsio import safe_tag
-from lab_scheduler.holidays import czech_holidays
+from lab_scheduler.lab_calendar import HolidayCalendar
 from lab_scheduler.models import (
     RESERVATION_STATUS_LABELS,
     TEST_FIELD_LABELS,
@@ -78,6 +78,7 @@ class StatsData:
     tests: dict[str, Test]
     reservations: dict[str, Reservation]
     downtimes: dict[str, Downtime]
+    calendar: HolidayCalendar = field(default_factory=HolidayCalendar)  # svátky země laboratoře
 
 
 class Percent(float):
@@ -126,6 +127,7 @@ def load_data(storage: Storage, flt: StatsFilter, today: date) -> tuple[StatsDat
         tests=merge(snapshot.tests, archived["test"]),
         reservations=merge(snapshot.reservations, archived["reservation"]),
         downtimes=merge(snapshot.downtimes, archived["downtime"]),
+        calendar=HolidayCalendar(snapshot.lab.settings.country, snapshot.lab.settings.subdivision),
     )
     return data, errors
 
@@ -154,11 +156,6 @@ def archive_years(flt: StatsFilter, today: date) -> range:
 def _days(start: date, end: date) -> list[date]:
     """Všechny dny intervalu včetně konců."""
     return [start + timedelta(days=i) for i in range((end - start).days + 1)]
-
-
-def is_working_day(day: date) -> bool:
-    """Pracovní den = ne víkend a ne státní svátek ČR."""
-    return day.weekday() < 5 and day not in czech_holidays(day.year)
 
 
 def day_kinds(reservations: Iterable[Reservation], down: set[date], start: date, end: date,
@@ -191,14 +188,15 @@ def day_kinds(reservations: Iterable[Reservation], down: set[date], start: date,
     return result
 
 
-def utilization(kinds: dict[date, DayKind], today: date, working_only: bool = False) -> Percent | None:
+def utilization(kinds: dict[date, DayKind], today: date, working: HolidayCalendar | None = None) -> Percent | None:
     """Vytížení z dostupného času = Jelo / (Jelo + Nejelo + Volno) za dny do dneška včetně.
 
     Nedostupné a budoucí dny se nepočítají; nic k hodnocení → None („–“).
+    `working` = kalendář laboratoře → počítat jen pracovní dny (bez víkendů a svátků její země).
     """
     counted = [k for d, k in kinds.items()
                if d <= today and k in (DayKind.RUN, DayKind.IDLE, DayKind.FREE)
-               and (not working_only or is_working_day(d))]
+               and (working is None or working.is_working_day(d))]
     if not counted:
         return None
     return Percent(sum(k is DayKind.RUN for k in counted) / len(counted))
@@ -222,7 +220,7 @@ def compute(data: StatsData, flt: StatsFilter, today: date, user: str,
         kinds_by_eq[eq.id] = day_kinds([r for r in in_period if r.equipment_id == eq.id], down,
                                        flt.start, flt.end, today)
 
-    equipment_table = _equipment_table(equipment, kinds_by_eq, today)
+    equipment_table = _equipment_table(equipment, kinds_by_eq, today, data.calendar)
     tests_table = _tests_table(in_period, data, names, flt)
     projects_table = _projects_table(in_period, names, flt, today)
     down_totals, down_list = _downtime_tables(equipment, downtimes, names, flt)
@@ -247,7 +245,8 @@ class _Names:
         return test.project_id if test else ""
 
 
-def _equipment_table(equipment: list[Equipment], kinds_by_eq: dict[str, dict[date, DayKind]], today: date) -> Table:
+def _equipment_table(equipment: list[Equipment], kinds_by_eq: dict[str, dict[date, DayKind]], today: date,
+                     calendar: HolidayCalendar) -> Table:
     """List Zařízení: dny podle kategorií a vytížení."""
     table = Table("Zařízení", ["Zařízení", "Kategorie", *(k.value for k in DayKind),
                                "Vytížení (všechny dny)", "Vytížení (pracovní dny)"])
@@ -255,7 +254,7 @@ def _equipment_table(equipment: list[Equipment], kinds_by_eq: dict[str, dict[dat
         kinds = kinds_by_eq[eq.id]
         counts = [sum(v is k for v in kinds.values()) for k in DayKind]
         table.rows.append([eq.name, eq.category, *counts,
-                           utilization(kinds, today), utilization(kinds, today, working_only=True)])
+                           utilization(kinds, today), utilization(kinds, today, calendar)])
     return table
 
 

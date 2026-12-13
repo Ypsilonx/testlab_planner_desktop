@@ -58,7 +58,9 @@ LISTS = (
         Column("name", "Název"), Column("color", "Barva", "color"), Column("active", "Aktivní", "bool"),
     ), "Druh se nemaže – zrušte „Aktivní“ (nenabízí se pro nové nedostupnosti, staré ho dál ukazují)."),
 )
-SPECS = {spec.name: spec for spec in LISTS}
+# nastavení laboratoře: vlastní záložka (`ui/lab_settings.py`), ukládá se ale stejně jako seznamy
+LAB_SPEC = ListSpec("lab", "Laboratoř", (Column("country", "Země"), Column("subdivision", "Spolková země")), "")
+SPECS = {spec.name: spec for spec in (*LISTS, LAB_SPEC)}
 
 
 def field_label(list_name: str, field: str) -> str:

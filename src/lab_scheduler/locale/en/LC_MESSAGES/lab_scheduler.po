@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Lab Scheduler VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-13 14:52+0100\n"
+"POT-Creation-Date: 2026-12-13 14:55+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -21,6 +21,10 @@ msgstr ""
 #: lab_scheduler/ui/main_window.py:401
 msgid " a "
 msgstr " and "
+
+#: lab_scheduler/ui/lab_settings.py:88
+msgid "(jen celostátní svátky)"
+msgstr "(nationwide holidays only)"
 
 #: lab_scheduler/ui/main_window.py:378
 msgid "(neznámý test)"
@@ -77,6 +81,11 @@ msgctxt "den"
 msgid "Ne"
 msgstr "Sun"
 
+#: lab_scheduler/ui/lab_settings.py:115
+#, python-brace-format
+msgid "Nejbližší svátky: {list}"
+msgstr "Upcoming public holidays: {list}"
+
 #: lab_scheduler/main.py:49
 #, python-brace-format
 msgid ""
@@ -103,6 +112,10 @@ msgstr "New test (Ctrl+N); also double-click or drag across empty days in an equ
 #: lab_scheduler/ui/main_window.py:147
 msgid "Nápověda"
 msgstr "Help"
+
+#: lab_scheduler/lab_calendar.py:31
+msgid "Německo"
+msgstr "Germany"
 
 #: lab_scheduler/ui/main_window.py:137
 msgid "Obnovit"
@@ -151,6 +164,10 @@ msgstr "Add unavailability…"
 msgid "Připnout / odepnout legendu (F2); bez připnutí se vysune najetím na pravý okraj"
 msgstr "Pin / unpin the legend (F2); when unpinned it slides out when you hover over the right edge"
 
+#: lab_scheduler/lab_calendar.py:31
+msgid "Slovensko"
+msgstr "Slovakia"
+
 #: lab_scheduler/ui/main_window.py:330
 msgid "Smazat nedostupnost"
 msgstr "Delete unavailability"
@@ -165,6 +182,10 @@ msgctxt "den"
 msgid "So"
 msgstr "Sat"
 
+#: lab_scheduler/ui/lab_settings.py:45
+msgid "Spolková země"
+msgstr "Federal state"
+
 #: lab_scheduler/i18n.py:75
 msgctxt "den"
 msgid "St"
@@ -173,6 +194,14 @@ msgstr "Wed"
 #: lab_scheduler/ui/main_window.py:143
 msgid "Statistiky…"
 msgstr "Statistics…"
+
+#: lab_scheduler/ui/lab_settings.py:39
+msgid ""
+"Svátky se zvýrazní v plánu a nepočítají se mezi pracovní dny ve statistikách. Platí pro všechny uživatele této datové"
+" složky; jazyk rozhraní si volí každý sám."
+msgstr ""
+"Public holidays are highlighted in the plan and are not counted as working days in the statistics. This applies to "
+"all users of this data folder; everyone chooses their interface language themselves."
 
 #: lab_scheduler/ui/main_window.py:130
 msgid "TV režim"
@@ -231,6 +260,10 @@ msgstr ""
 msgid "Zařízení, projekty, stavy provozu, účely, osoby a nedostupnost (dovolená, kalibrace …)"
 msgstr "Equipment, projects, operating states, purposes, people and unavailability (holiday, calibration …)"
 
+#: lab_scheduler/ui/lab_settings.py:44
+msgid "Země laboratoře"
+msgstr "Country of the lab"
+
 #: lab_scheduler/ui/main_window.py:399
 msgid "Změnit termín testu?"
 msgstr "Change the test date?"
@@ -238,6 +271,10 @@ msgstr "Change the test date?"
 #: lab_scheduler/ui/main_window.py:462
 msgid "Záznam mezitím změnil někdo jiný"
 msgstr "Someone else changed the record in the meantime"
+
+#: lab_scheduler/lab_calendar.py:31
+msgid "bez svátků"
+msgstr "no public holidays"
 
 #: lab_scheduler/ui/main_window.py:234
 #, python-brace-format
@@ -394,6 +431,10 @@ msgstr "February"
 #, python-brace-format
 msgid "úprava testu: {title}"
 msgstr "test edit: {title}"
+
+#: lab_scheduler/lab_calendar.py:31
+msgid "Česko"
+msgstr "Czechia"
 
 #: lab_scheduler/i18n.py:75
 msgctxt "den"
