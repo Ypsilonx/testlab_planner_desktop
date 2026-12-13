@@ -73,12 +73,16 @@ def read_json(path: Path) -> Any:
 
 
 def atomic_write_json(path: Path, data: Any, tag: str) -> None:
-    """Atomicky zapíše `data` jako JSON do `path`: dočasný soubor → fsync → `os.replace`.
+    """Atomicky zapíše `data` jako JSON do `path` (viz `atomic_write_bytes`)."""
+    atomic_write_bytes(path, (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8"), tag)
+
+
+def atomic_write_bytes(path: Path, payload: bytes, tag: str) -> None:
+    """Atomicky zapíše `payload` do `path`: dočasný soubor → fsync → `os.replace`.
 
     `tag` (identita klienta) dělá název dočasného souboru unikátním mezi klienty.
     Čtenář tak vždy vidí buď starou, nebo novou úplnou verzi, nikdy rozepsaný soubor.
     """
-    payload = (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     tmp = path.with_name(f"{path.name}.{tag}-{os.getpid()}.tmp")
     try:
         with open(tmp, "wb") as fh:

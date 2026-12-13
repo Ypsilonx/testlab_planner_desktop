@@ -162,6 +162,13 @@ def test_downtime_roundtrip_and_archive(clients):
     assert novak.archive_finished(today=date(2027, 2, 1)) == [saved.id]
     assert (novak.archive_dir / "2027" / f"{saved.id}.json").exists()
 
+    # statistiky čtou archiv po letech; chybějící rok nevadí, aktivní záznamy se nepletou
+    (novak.archive_dir / "2027" / "dt_broken.json").write_text("{", encoding="utf-8")
+    archived, errors = dvorak.load_archived("downtime", [2026, 2027])
+    assert list(archived) == [saved.id] and archived[saved.id].cancelled
+    assert len(errors) == 1 and errors[0].startswith("archive/2027/dt_broken.json")
+    assert dvorak.load_archived("reservation", [2027]) == ({}, [])
+
 
 def test_config_versioning(clients):
     novak, dvorak = clients

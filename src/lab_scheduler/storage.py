@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import dataclasses
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -177,18 +177,21 @@ class Storage:
         Vrací `(záznamy podle id, chyby)`; poškozený soubor se přeskočí a nahlásí,
         nezablokuje načtení ostatních.
         """
-        cls, _, prefix = _RECORDS[kind]
+        return _read_records(kind, self._dir(kind))
+
+    def load_archived(self, kind: str, years: Iterable[int]) -> tuple[dict[str, Any], list[str]]:
+        """Načte archivované záznamy druhu `kind` ze složek `archive/<rok>/` (pro statistiky).
+
+        Chybějící rok nevadí (prázdný výsledek); chyby jako u `load_all`.
+        """
         result: dict[str, Any] = {}
         errors: list[str] = []
-        for path in self._dir(kind).glob(f"{prefix}*.json"):
-            try:
-                record = from_dict(cls, read_json(path))
-            except FileNotFoundError:
-                continue  # mezitím archivováno
-            except (ValueError, ModelError) as exc:
-                errors.append(f"{path.name}: {exc}")
-                continue
-            result[record.id] = record
+        for year in years:
+            directory = self.archive_dir / str(year)
+            if directory.is_dir():
+                records, errs = _read_records(kind, directory)
+                result.update(records)
+                errors += [f"archive/{year}/{e}" for e in errs]
         return result, errors
 
     def create(self, kind: str, record: Any) -> Any:
@@ -343,6 +346,23 @@ class Storage:
                 changes=changes,
             )
         )
+
+
+def _read_records(kind: str, directory: Path) -> tuple[dict[str, Any], list[str]]:
+    """Načte záznamy druhu `kind` ze složky; poškozený soubor přeskočí a nahlásí v chybách."""
+    cls, _, prefix = _RECORDS[kind]
+    result: dict[str, Any] = {}
+    errors: list[str] = []
+    for path in directory.glob(f"{prefix}*.json"):
+        try:
+            record = from_dict(cls, read_json(path))
+        except FileNotFoundError:
+            continue  # mezitím archivováno
+        except (ValueError, ModelError) as exc:
+            errors.append(f"{path.name}: {exc}")
+            continue
+        result[record.id] = record
+    return result, errors
 
 
 def _diff(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
