@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 )
 
 from lab_scheduler import config
+from lab_scheduler.i18n import _, fmt_range, pgettext, qt_date_format
 from lab_scheduler.models import Downtime, EquipmentStatus, new_downtime_id
 from lab_scheduler.storage import Snapshot
 from lab_scheduler.ui import data_service as ds
@@ -34,11 +35,11 @@ from lab_scheduler.ui.save_errors import ask_overwrite, ask_retry, failure_text,
 
 def describe(snapshot: Snapshot, downtime: Downtime) -> str:
     """Popis do hlášek, např. „Dovolená 23.12.–01.01.2027 (8 zařízení)“."""
-    kind = next((k.name for k in snapshot.downtime_kinds.items if k.id == downtime.kind_id), "Nedostupnost")
+    kind = next((k.name for k in snapshot.downtime_kinds.items if k.id == downtime.kind_id), _("Nedostupnost"))
     count = len(downtime.equipment_ids)
     what = next((e.name for e in snapshot.equipment.items if e.id == downtime.equipment_ids[0]), "?") \
-        if count == 1 else f"{count} zařízení"
-    return f"{kind} {downtime.start_date:%d.%m.}–{downtime.end_date:%d.%m.%Y} ({what})"
+        if count == 1 else _("{n} zařízení").format(n=count)
+    return f"{kind} {fmt_range(downtime.start_date, downtime.end_date)} ({what})"
 
 
 @dataclass
@@ -78,14 +79,14 @@ class DowntimeSaver(QObject):
         if op is None:
             return
         if kind == ds.CONFLICT:
-            if ask_overwrite(self._parent, "Nedostupnost mezitím změnil někdo jiný",
-                             f"{op.what}\n\n{who_when(current)} ji mezitím upravil.\n\n"
-                             "Přepsat vaší verzí, nebo ponechat jeho?"):
+            if ask_overwrite(self._parent, _("Nedostupnost mezitím změnil někdo jiný"), _(
+                    "{what}\n\n{who} ji mezitím upravil.\n\nPřepsat vaší verzí, nebo ponechat jeho?").format(
+                    what=op.what, who=who_when(current))):
                 self.save(current, dataclasses.replace(op.record, version=current.version), op.what, op.done)
                 return
         elif kind == ds.NOT_FOUND:
-            QMessageBox.warning(self._parent, "Neuloženo", failure_text(kind, message, op.what))
-        elif ask_retry(self._parent, "Neuloženo", failure_text(kind, message, op.what)):  # LOCKED, IO
+            QMessageBox.warning(self._parent, _("Neuloženo"), failure_text(kind, message, op.what))
+        elif ask_retry(self._parent, _("Neuloženo"), failure_text(kind, message, op.what)):  # LOCKED, IO
             self.save(op.loaded, op.record, op.what, op.done)
             return
         op.done(False)
@@ -93,7 +94,8 @@ class DowntimeSaver(QObject):
 
 def confirm_delete(parent: QWidget, what: str) -> bool:
     """Potvrzení smazání nedostupnosti (nejde vrátit Ctrl+Z)."""
-    return QMessageBox.question(parent, "Smazat nedostupnost", f"Smazat {what}?") == QMessageBox.StandardButton.Yes
+    return QMessageBox.question(parent, _("Smazat nedostupnost"), _("Smazat {what}?").format(what=what)) \
+        == QMessageBox.StandardButton.Yes
 
 
 class DowntimeDialog(QDialog):
@@ -105,7 +107,7 @@ class DowntimeDialog(QDialog):
         self._snapshot = snapshot
         self._loaded = downtime
         self._saver = DowntimeSaver(data, self)
-        self.setWindowTitle("Upravit nedostupnost" if downtime else "Nová nedostupnost")
+        self.setWindowTitle(_("Upravit nedostupnost") if downtime else _("Nová nedostupnost"))
         self.resize(420, 520)
         if downtime:
             equipment_ids, start, end = downtime.equipment_ids, downtime.start_date, downtime.end_date
@@ -117,12 +119,12 @@ class DowntimeDialog(QDialog):
                 self.kind.addItem(k.name, k.id)
         if current_kind:
             if self.kind.findData(current_kind) < 0:  # druh zmizel ze seznamu – zachovat, ne tiše změnit
-                self.kind.addItem("? (neznámý druh)", current_kind)
+                self.kind.addItem(_("? (neznámý druh)"), current_kind)
             self.kind.setCurrentIndex(self.kind.findData(current_kind))
         self.start = _date_edit(start)
         self.end = _date_edit(end)
         self.note = QLineEdit(downtime.note if downtime else "")
-        self.note.setPlaceholderText("např. Celozávodní dovolená, kalibrace čidel …")
+        self.note.setPlaceholderText(_("např. Celozávodní dovolená, kalibrace čidel …"))
 
         self.equipment = QListWidget()
         chosen = set(equipment_ids)
@@ -134,15 +136,15 @@ class DowntimeDialog(QDialog):
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(Qt.CheckState.Checked if eq.id in chosen else Qt.CheckState.Unchecked)
             self.equipment.addItem(item)
-        all_btn, none_btn = QPushButton("Vybrat vše"), QPushButton("Zrušit výběr")
+        all_btn, none_btn = QPushButton(_("Vybrat vše")), QPushButton(_("Zrušit výběr"))
         all_btn.clicked.connect(lambda: self._check_all(True))
         none_btn.clicked.connect(lambda: self._check_all(False))
 
         form = QFormLayout()
-        form.addRow("Druh", self.kind)
-        form.addRow("Od", self.start)
-        form.addRow("Do (včetně)", self.end)
-        form.addRow("Poznámka", self.note)
+        form.addRow(_("Druh"), self.kind)
+        form.addRow(_("Od"), self.start)
+        form.addRow(_("Do (včetně)"), self.end)
+        form.addRow(_("Poznámka"), self.note)
         picks = QHBoxLayout()
         picks.addWidget(all_btn)
         picks.addWidget(none_btn)
@@ -151,17 +153,17 @@ class DowntimeDialog(QDialog):
         self.errors_label = QLabel()
         self.errors_label.setStyleSheet(f"color: {config.OVERLOAD_TEXT};")
         self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
-        self.buttons.button(QDialogButtonBox.StandardButton.Save).setText("Uložit")
-        self.buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Zrušit")
+        self.buttons.button(QDialogButtonBox.StandardButton.Save).setText(_("Uložit"))
+        self.buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(pgettext("tlačítko", "Zrušit"))
         self.buttons.accepted.connect(self._save)
         self.buttons.rejected.connect(self.reject)
         if downtime:
-            delete = self.buttons.addButton("Smazat", QDialogButtonBox.ButtonRole.DestructiveRole)
+            delete = self.buttons.addButton(_("Smazat"), QDialogButtonBox.ButtonRole.DestructiveRole)
             delete.clicked.connect(self._delete)
 
         layout = QVBoxLayout(self)
         layout.addLayout(form)
-        layout.addWidget(QLabel("Zařízení"))
+        layout.addWidget(QLabel(_("Zařízení")))
         layout.addWidget(self.equipment, 1)
         layout.addLayout(picks)
         layout.addWidget(self.errors_label)
@@ -186,11 +188,11 @@ class DowntimeDialog(QDialog):
         """Chyby vyplnění (hranice systému – uživatelský vstup)."""
         errors = []
         if self.kind.currentData() is None:
-            errors.append("Nejdřív založte druh nedostupnosti v Nastavení.")
+            errors.append(_("Nejdřív založte druh nedostupnosti v Nastavení."))
         if self.end.date() < self.start.date():
-            errors.append("Konec je před začátkem.")
+            errors.append(_("Konec je před začátkem."))
         if not self._checked_ids():
-            errors.append("Vyberte aspoň jedno zařízení.")
+            errors.append(_("Vyberte aspoň jedno zařízení."))
         return errors
 
     def _refresh(self) -> None:
@@ -231,8 +233,8 @@ class DowntimeDialog(QDialog):
 
 
 def _date_edit(value: date) -> QDateEdit:
-    """Pole data s rozbalovacím kalendářem ve formátu dd.MM.yyyy."""
+    """Pole data s rozbalovacím kalendářem ve formátu podle jazyka."""
     edit = QDateEdit(QDate(value.year, value.month, value.day))
     edit.setCalendarPopup(True)
-    edit.setDisplayFormat("dd.MM.yyyy")
+    edit.setDisplayFormat(qt_date_format())
     return edit

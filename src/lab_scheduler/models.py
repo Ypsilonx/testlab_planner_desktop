@@ -104,13 +104,13 @@ class TestStateConfig:
 
 # Výchozí stavy provozu, dokud admin neuloží vlastní seznam
 DEFAULT_TEST_STATES = [
-    TestState("st_priprava", "Příprava", "🔧"),
-    TestState("st_mereni", "Měření", "📈"),
-    TestState("st_vzorky", "Čeká na vzorky", "📦"),
-    TestState("st_klima", "Čeká na klimu", "❄️"),
-    TestState("st_porucha", "Porucha", "⚠️"),
-    TestState("st_zastaveno", "Zastaveno", "⛔"),
-    TestState("st_vyhodnoceni", "Vyhodnocení", "📊"),
+    TestState("st_priprava", _("Příprava"), "🔧"),
+    TestState("st_mereni", _("Měření"), "📈"),
+    TestState("st_vzorky", _("Čeká na vzorky"), "📦"),
+    TestState("st_klima", _("Čeká na klimu"), "❄️"),
+    TestState("st_porucha", _("Porucha"), "⚠️"),
+    TestState("st_zastaveno", _("Zastaveno"), "⛔"),
+    TestState("st_vyhodnoceni", _("Vyhodnocení"), "📊"),
 ]
 
 
@@ -133,13 +133,13 @@ class PurposeConfig:
 
 # Výchozí účely, dokud admin neuloží vlastní seznam
 DEFAULT_PURPOSES = [
-    Purpose("pu_hlavni", "Hlavní test"),
-    Purpose("pu_pred", "Měření před"),
-    Purpose("pu_behem", "Měření během"),
-    Purpose("pu_po", "Měření po"),
-    Purpose("pu_klima", "Klima"),
-    Purpose("pu_kond", "Kondicionování"),
-    Purpose("pu_vizual", "Vizuální kontrola"),
+    Purpose("pu_hlavni", _("Hlavní test")),
+    Purpose("pu_pred", _("Měření před")),
+    Purpose("pu_behem", _("Měření během")),
+    Purpose("pu_po", _("Měření po")),
+    Purpose("pu_klima", _("Klima")),
+    Purpose("pu_kond", _("Kondicionování")),
+    Purpose("pu_vizual", _("Vizuální kontrola")),
 ]
 
 
@@ -274,9 +274,9 @@ class LabConfig:
 
 # Výchozí druhy nedostupnosti, dokud admin neuloží vlastní seznam
 DEFAULT_DOWNTIME_KINDS = [
-    DowntimeKind("dk_dovolena", "Dovolená", "#0ea5e9"),
-    DowntimeKind("dk_kalibrace", "Kalibrace", "#a855f7"),
-    DowntimeKind("dk_servis", "Servis", "#f59e0b"),
+    DowntimeKind("dk_dovolena", _("Dovolená"), "#0ea5e9"),
+    DowntimeKind("dk_kalibrace", _("Kalibrace"), "#a855f7"),
+    DowntimeKind("dk_servis", _("Servis"), "#f59e0b"),
 ]
 
 
@@ -325,26 +325,26 @@ class AuditEntry:
 # Pravidla vyplnění polí – kontroluje je dialog (hranice systému), ne načítání ze souboru.
 # Pořadí určuje i pořadí v dialogu a popup kartě.
 TEST_FIELD_LABELS = {
-    "title": "Název",
-    "project_id": "Projekt",
-    "requester": "Žadatel",
-    "processor": "Zpracovatel",
-    "order_number": "Číslo zakázky",
-    "samples": "Vzorky",
-    "procedure": "Norma / postup",
-    "data_folder": "Složka s daty",
-    "note": "Poznámka",
+    "title": _("Název"),
+    "project_id": _("Projekt"),
+    "requester": _("Žadatel"),
+    "processor": _("Zpracovatel"),
+    "order_number": _("Číslo zakázky"),
+    "samples": _("Vzorky"),
+    "procedure": _("Norma / postup"),
+    "data_folder": _("Složka s daty"),
+    "note": _("Poznámka"),
 }
 RESERVATION_FIELD_LABELS = {
-    "equipment_id": "Zařízení",
-    "purpose_id": "Účel",
-    "start_date": "Od",
-    "end_date": "Do",
-    "slots_used": "Sloty",
-    "status": "Stav",
-    "state_id": "Stav provozu",
-    "responsible": "Odpovědná osoba",
-    "note": "Poznámka",
+    "equipment_id": _("Zařízení"),
+    "purpose_id": _("Účel"),
+    "start_date": _("Od"),
+    "end_date": _("Do"),
+    "slots_used": _("Sloty"),
+    "status": _("Stav"),
+    "state_id": _("Stav provozu"),
+    "responsible": _("Odpovědná osoba"),
+    "note": _("Poznámka"),
 }
 RESERVATION_STATUS_LABELS = {
     ReservationStatus.TENTATIVE: _("Předběžně"),

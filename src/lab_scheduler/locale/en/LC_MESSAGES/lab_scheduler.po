@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Lab Scheduler VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-13 15:00+0100\n"
+"POT-Creation-Date: 2026-12-13 15:09+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -17,6 +17,10 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
+
+#: lab_scheduler/ui/combos.py:63 lab_scheduler/ui/combos.py:83 lab_scheduler/ui/combos.py:93 lab_scheduler/ui/combos.py:103
+msgid " (neaktivní)"
+msgstr " (inactive)"
 
 #: lab_scheduler/ui/main_window.py:401
 msgid " a "
@@ -38,10 +42,39 @@ msgstr "(unknown test)"
 msgid "(žádný)"
 msgstr "(none)"
 
+#: lab_scheduler/ui/admin_dialog.py:71
+msgid "+ Přidat"
+msgstr "+ Add"
+
+#: lab_scheduler/ui/test_dialog.py:143
+msgid "+ Přidat zařízení"
+msgstr "+ Add equipment"
+
+#: lab_scheduler/ui/downtime_list.py:66
+msgid "+ Přidat…"
+msgstr "+ Add…"
+
+#: lab_scheduler/ui/downtime_dialog.py:122
+msgid "? (neznámý druh)"
+msgstr "? (unknown type)"
+
+#: lab_scheduler/ui/config_lists.py:47 lab_scheduler/ui/config_lists.py:50 lab_scheduler/ui/config_lists.py:53
+#: lab_scheduler/ui/config_lists.py:56 lab_scheduler/ui/config_lists.py:59
+msgid "Aktivní"
+msgstr "Active"
+
 #: lab_scheduler/ui/main_window.py:246
 #, python-brace-format
 msgid "Aktuální k {time}"
 msgstr "Up to date as of {time}"
+
+#: lab_scheduler/ui/admin_dialog.py:171 lab_scheduler/ui/config_lists.py:47 lab_scheduler/ui/config_lists.py:59
+msgid "Barva"
+msgstr "Colour"
+
+#: lab_scheduler/ui/reservation_table.py:158
+msgid "Blok, ze kterého byl dialog otevřen"
+msgstr "Block from which the dialog was opened"
 
 #: lab_scheduler/models.py:352
 msgid "Běží"
@@ -60,9 +93,53 @@ msgstr "Missing: {list}"
 msgid "Dnes"
 msgstr "Today"
 
+#: lab_scheduler/models.py:342 lab_scheduler/ui/downtime_list.py:34 lab_scheduler/ui/reservation_table.py:33
+msgid "Do"
+msgstr "To"
+
+#: lab_scheduler/ui/downtime_dialog.py:146
+msgid "Do (včetně)"
+msgstr "To (inclusive)"
+
+#: lab_scheduler/ui/combos.py:45
+msgid "Doporučené pole – vyplňte, pokud to jde"
+msgstr "Recommended field – please fill in if possible"
+
+#: lab_scheduler/models.py:277
+msgid "Dovolená"
+msgstr "Holiday"
+
+#: lab_scheduler/ui/downtime_dialog.py:144 lab_scheduler/ui/downtime_list.py:34
+msgid "Druh"
+msgstr "Type"
+
+#: lab_scheduler/ui/config_lists.py:60
+msgid "Druh se nemaže – zrušte „Aktivní“ (nenabízí se pro nové nedostupnosti, staré ho dál ukazují)."
+msgstr "Types are not deleted – clear “Active” (no longer offered for new unavailabilities, existing ones keep showing it)."
+
+#: lab_scheduler/ui/config_lists.py:58
+msgid "Druhy nedostupnosti"
+msgstr "Unavailability types"
+
+#: lab_scheduler/ui/test_dialog.py:474
+msgid "Formulář obsahuje neuložené změny. Zahodit je?"
+msgstr "The form contains unsaved changes. Discard them?"
+
+#: lab_scheduler/models.py:136
+msgid "Hlavní test"
+msgstr "Main test"
+
+#: lab_scheduler/ui/test_picker.py:44
+msgid "Hledat název, projekt, zakázku…"
+msgstr "Search title, project, order…"
+
 #: lab_scheduler/models.py:354
 msgid "Hotovo"
 msgstr "Done"
+
+#: lab_scheduler/ui/config_lists.py:50
+msgid "Ikona (emoji)"
+msgstr "Icon (emoji)"
 
 #: lab_scheduler/ui/main_window.py:157 lab_scheduler/ui/main_window.py:176
 msgid "Jazyk"
@@ -76,18 +153,78 @@ msgstr "Interface language (takes effect after restart)"
 msgid "Jazyk se změní po restartu aplikace."
 msgstr "The language will change after the application is restarted."
 
+#: lab_scheduler/ui/downtime_list.py:51
+msgid "Jen aktuální a budoucí"
+msgstr "Current and upcoming only"
+
+#: lab_scheduler/ui/config_lists.py:56
+msgid "Jméno"
+msgstr "Name"
+
 #: lab_scheduler/i18n.py:97
 #, python-brace-format
 msgid "KW {n}"
 msgstr "W {n}"
 
+#: lab_scheduler/models.py:278
+msgid "Kalibrace"
+msgstr "Calibration"
+
+#: lab_scheduler/ui/config_lists.py:43
+msgid "Kategorie"
+msgstr "Category"
+
+#: lab_scheduler/models.py:140
+msgid "Klima"
+msgstr "Climate"
+
+#: lab_scheduler/ui/test_dialog.py:389
+msgid "Komentář"
+msgstr "Comment"
+
+#: lab_scheduler/ui/test_dialog.py:389
+msgid "Komentář neuložen"
+msgstr "Comment not saved"
+
+#: lab_scheduler/ui/test_dialog.py:187
+msgid "Komentáře"
+msgstr "Comments"
+
+#: lab_scheduler/models.py:141
+msgid "Kondicionování"
+msgstr "Conditioning"
+
+#: lab_scheduler/ui/downtime_dialog.py:193
+msgid "Konec je před začátkem."
+msgstr "The end is before the start."
+
 #: lab_scheduler/ui/block_menu.py:54
 msgid "Kopírovat cestu ke složce"
 msgstr "Copy folder path"
 
+#: lab_scheduler/ui/config_lists.py:63
+msgid "Laboratoř"
+msgstr "Lab"
+
 #: lab_scheduler/ui/main_window.py:133 lab_scheduler/ui/main_window.py:195
 msgid "Legenda"
 msgstr "Legend"
+
+#: lab_scheduler/models.py:108
+msgid "Měření"
+msgstr "Measurement"
+
+#: lab_scheduler/models.py:138
+msgid "Měření během"
+msgstr "Measurement during"
+
+#: lab_scheduler/models.py:139
+msgid "Měření po"
+msgstr "Measurement after"
+
+#: lab_scheduler/models.py:137
+msgid "Měření před"
+msgstr "Measurement before"
 
 #: lab_scheduler/ui/side_panel.py:33
 msgid "Najeďte myší pro náhled, kliknutím připnete (F2)"
@@ -96,6 +233,14 @@ msgstr "Hover to preview, click to pin (F2)"
 #: lab_scheduler/models.py:351
 msgid "Naplánováno"
 msgstr "Planned"
+
+#: lab_scheduler/ui/admin_dialog.py:220
+msgid "Nastavení"
+msgstr "Settings"
+
+#: lab_scheduler/ui/admin_dialog.py:294
+msgid "Nastavení obsahuje neuložené změny. Zahodit je?"
+msgstr "The settings contain unsaved changes. Discard them?"
 
 #: lab_scheduler/ui/main_window.py:140
 msgid "Nastavení…"
@@ -118,9 +263,14 @@ msgctxt "den"
 msgid "Ne"
 msgstr "Sun"
 
+#: lab_scheduler/downtime.py:41 lab_scheduler/ui/admin_dialog.py:233 lab_scheduler/ui/downtime_dialog.py:38
 #: lab_scheduler/ui/gantt_view.py:632 lab_scheduler/ui/legend.py:74
 msgid "Nedostupnost"
 msgstr "Unavailability"
+
+#: lab_scheduler/ui/downtime_dialog.py:82
+msgid "Nedostupnost mezitím změnil někdo jiný"
+msgstr "Someone else has changed the unavailability"
 
 #: lab_scheduler/ui/gantt_view.py:705
 #, python-brace-format
@@ -131,6 +281,10 @@ msgstr "Unavailability · {days} · {n} equip."
 #, python-brace-format
 msgid "Nejbližší svátky: {list}"
 msgstr "Upcoming public holidays: {list}"
+
+#: lab_scheduler/ui/downtime_dialog.py:191
+msgid "Nejdřív založte druh nedostupnosti v Nastavení."
+msgstr "First create an unavailability type in Settings."
 
 #: lab_scheduler/main.py:49
 #, python-brace-format
@@ -143,11 +297,43 @@ msgstr ""
 "Use --data-dir or set \"data_dir\" in the file\n"
 "{path}"
 
+#: lab_scheduler/ui/config_lists.py:122 lab_scheduler/ui/downtime_dialog.py:88 lab_scheduler/ui/downtime_dialog.py:89
 #: lab_scheduler/ui/main_window.py:469 lab_scheduler/ui/main_window.py:470
 msgid "Neuloženo"
 msgstr "Not saved"
 
-#: lab_scheduler/ui/main_window.py:121
+#: lab_scheduler/ui/admin_dialog.py:281 lab_scheduler/ui/test_dialog.py:343
+msgid "Neuloženo vše"
+msgstr "Not everything was saved"
+
+#: lab_scheduler/ui/admin_dialog.py:282
+#, python-brace-format
+msgid ""
+"Neuložené seznamy: {list}\n"
+"\n"
+"Změny zůstaly v dialogu, zkuste uložit znovu."
+msgstr ""
+"Unsaved lists: {list}\n"
+"\n"
+"The changes remain in the dialog, try saving again."
+
+#: lab_scheduler/models.py:334
+msgid "Norma / postup"
+msgstr "Standard / procedure"
+
+#: lab_scheduler/ui/downtime_dialog.py:110
+msgid "Nová nedostupnost"
+msgstr "New unavailability"
+
+#: lab_scheduler/ui/test_picker.py:32
+msgid "Nová rezervace"
+msgstr "New reservation"
+
+#: lab_scheduler/ui/test_dialog.py:192
+msgid "Nový komentář…"
+msgstr "New comment…"
+
+#: lab_scheduler/ui/main_window.py:121 lab_scheduler/ui/test_dialog.py:91 lab_scheduler/ui/test_picker.py:54
 msgid "Nový test"
 msgstr "New test"
 
@@ -159,6 +345,11 @@ msgstr "New test (Ctrl+N); also double-click or drag across empty days in an equ
 msgid "Nápověda"
 msgstr "Help"
 
+#: lab_scheduler/models.py:328 lab_scheduler/ui/config_lists.py:43 lab_scheduler/ui/config_lists.py:47
+#: lab_scheduler/ui/config_lists.py:50 lab_scheduler/ui/config_lists.py:53 lab_scheduler/ui/config_lists.py:59
+msgid "Název"
+msgstr "Name"
+
 #: lab_scheduler/lab_calendar.py:31
 msgid "Německo"
 msgstr "Germany"
@@ -167,17 +358,42 @@ msgstr "Germany"
 msgid "Obnovit"
 msgstr "Refresh"
 
+#: lab_scheduler/models.py:341 lab_scheduler/ui/downtime_dialog.py:145 lab_scheduler/ui/downtime_list.py:34
+#: lab_scheduler/ui/reservation_table.py:33
+msgid "Od"
+msgstr "From"
+
 #: lab_scheduler/ui/main_window.py:128
 msgid "Oddálit"
 msgstr "Zoom out"
+
+#: lab_scheduler/ui/reservation_table.py:54
+msgid "Odebrat (jen dosud neuložený řádek)"
+msgstr "Remove (unsaved rows only)"
 
 #: lab_scheduler/ui/side_panel.py:165
 msgid "Odepnout"
 msgstr "Unpin"
 
-#: lab_scheduler/ui/popup_card.py:170
+#: lab_scheduler/models.py:346 lab_scheduler/ui/popup_card.py:170 lab_scheduler/ui/reservation_table.py:34
 msgid "Odpovědná osoba"
 msgstr "Responsible person"
+
+#: lab_scheduler/ui/config_lists.py:57
+msgid "Osoba se nemaže – zrušte „Aktivní“."
+msgstr "People are not deleted – clear “Active”."
+
+#: lab_scheduler/ui/config_lists.py:55
+msgid "Osoby"
+msgstr "People"
+
+#: lab_scheduler/ui/test_dialog.py:344
+msgid "Ostatní se uložilo. Změny zůstaly ve formuláři, zkuste uložit znovu."
+msgstr "Everything else was saved. The changes remain in the form, try saving again."
+
+#: lab_scheduler/ui/test_dialog.py:428
+msgid "Ostatní změny se sloučí automaticky."
+msgstr "Other changes will be merged automatically."
 
 #: lab_scheduler/ui/block_menu.py:53
 msgid "Otevřít složku s daty"
@@ -209,6 +425,10 @@ msgstr "Mon"
 msgid "Ponechat jejich"
 msgstr "Keep theirs"
 
+#: lab_scheduler/models.py:111 lab_scheduler/ui/combos.py:21
+msgid "Porucha"
+msgstr "Breakdown"
+
 #: lab_scheduler/ui/gantt_view.py:214
 msgid "Posunout plán na dnešek"
 msgstr "Scroll the plan to today"
@@ -217,15 +437,24 @@ msgstr "Scroll the plan to today"
 msgid "Pozastaveno"
 msgstr "Paused"
 
+#: lab_scheduler/models.py:336 lab_scheduler/models.py:347 lab_scheduler/ui/downtime_dialog.py:147
+#: lab_scheduler/ui/downtime_list.py:34 lab_scheduler/ui/reservation_table.py:34
+msgid "Poznámka"
+msgstr "Note"
+
 #: lab_scheduler/ui/popup_card.py:172
 msgid "Poznámka k rezervaci"
 msgstr "Reservation note"
 
-#: lab_scheduler/ui/popup_card.py:163
+#: lab_scheduler/models.py:329 lab_scheduler/ui/popup_card.py:163
 msgid "Projekt"
 msgstr "Project"
 
-#: lab_scheduler/ui/legend.py:67
+#: lab_scheduler/ui/config_lists.py:48
+msgid "Projekt se nemaže – zrušte „Aktivní“ (nenabízí se pro nové testy, staré ho dál ukazují)."
+msgstr "Projects are not deleted – clear “Active” (no longer offered for new tests, existing ones keep showing it)."
+
+#: lab_scheduler/ui/config_lists.py:46 lab_scheduler/ui/legend.py:67
 msgid "Projekty"
 msgstr "Projects"
 
@@ -250,13 +479,29 @@ msgstr "Overwrite with my change"
 msgid "Přetížená kapacita"
 msgstr "Capacity exceeded"
 
+#: lab_scheduler/ui/test_dialog.py:430
+msgid "Převzít jejich"
+msgstr "Take theirs"
+
 #: lab_scheduler/ui/main_window.py:126
 msgid "Přiblížit"
 msgstr "Zoom in"
 
+#: lab_scheduler/ui/test_dialog.py:193
+msgid "Přidat"
+msgstr "Add"
+
+#: lab_scheduler/ui/test_picker.py:55
+msgid "Přidat k vybranému testu"
+msgstr "Add to selected test"
+
 #: lab_scheduler/ui/main_window.py:315
 msgid "Přidat nedostupnost…"
 msgstr "Add unavailability…"
+
+#: lab_scheduler/ui/test_dialog.py:252
+msgid "Přidejte aspoň jedno zařízení"
+msgstr "Add at least one piece of equipment"
 
 #: lab_scheduler/ui/side_panel.py:165
 msgid "Připnout"
@@ -265,6 +510,10 @@ msgstr "Pin"
 #: lab_scheduler/ui/main_window.py:134
 msgid "Připnout / odepnout legendu (F2); bez připnutí se vysune najetím na pravý okraj"
 msgstr "Pin / unpin the legend (F2); when unpinned it slides out when you hover over the right edge"
+
+#: lab_scheduler/models.py:107
+msgid "Příprava"
+msgstr "Preparation"
 
 #: lab_scheduler/ui/block_menu.py:90
 msgid "Rezervace se skryjí z plánu; vrátit jde přes Ctrl+Z."
@@ -275,18 +524,66 @@ msgstr "The reservations will be hidden from the plan; undo with Ctrl+Z."
 msgid "Rezervace testu ({n})"
 msgstr "Test reservations ({n})"
 
+#: lab_scheduler/ui/test_dialog.py:146
+msgid "Rezervace zařízení"
+msgstr "Equipment reservations"
+
+#: lab_scheduler/ui/test_dialog.py:394
+#, python-brace-format
+msgid "Rezervace {name}"
+msgstr "Reservation {name}"
+
+#: lab_scheduler/models.py:279
+msgid "Servis"
+msgstr "Service"
+
+#: lab_scheduler/ui/config_lists.py:117
+msgid "Seznam mezitím změnil někdo jiný"
+msgstr "Someone else has changed the list"
+
+#: lab_scheduler/ui/config_lists.py:111
+#, python-brace-format
+msgid "Seznam „{name}“"
+msgstr "List “{name}”"
+
+#: lab_scheduler/models.py:343 lab_scheduler/ui/config_lists.py:44 lab_scheduler/ui/reservation_table.py:33
+msgid "Sloty"
+msgstr "Slots"
+
 #: lab_scheduler/lab_calendar.py:31
 msgid "Slovensko"
 msgstr "Slovakia"
+
+#: lab_scheduler/models.py:335
+msgid "Složka s daty"
+msgstr "Data folder"
+
+#: lab_scheduler/ui/test_dialog.py:295
+msgid "Složka s daty testu"
+msgstr "Test data folder"
 
 #: lab_scheduler/ui/explorer.py:27
 #, python-brace-format
 msgid "Složku nelze otevřít: {path} ({error})"
 msgstr "Cannot open folder: {path} ({error})"
 
-#: lab_scheduler/ui/main_window.py:330
+#: lab_scheduler/ui/test_dialog.py:414
+#, python-brace-format
+msgid "Slučuji se změnou od {who}…"
+msgstr "Merging with the change by {who}…"
+
+#: lab_scheduler/ui/downtime_dialog.py:161 lab_scheduler/ui/downtime_list.py:66
+msgid "Smazat"
+msgstr "Delete"
+
+#: lab_scheduler/ui/downtime_dialog.py:97 lab_scheduler/ui/main_window.py:330
 msgid "Smazat nedostupnost"
 msgstr "Delete unavailability"
+
+#: lab_scheduler/ui/downtime_dialog.py:97
+#, python-brace-format
+msgid "Smazat {what}?"
+msgstr "Delete {what}?"
 
 #: lab_scheduler/ui/main_window.py:337
 #, python-brace-format
@@ -298,7 +595,7 @@ msgctxt "den"
 msgid "So"
 msgstr "Sat"
 
-#: lab_scheduler/ui/lab_settings.py:45
+#: lab_scheduler/ui/config_lists.py:63 lab_scheduler/ui/lab_settings.py:45
 msgid "Spolková země"
 msgstr "Federal state"
 
@@ -311,13 +608,23 @@ msgstr "Wed"
 msgid "Statistiky…"
 msgstr "Statistics…"
 
-#: lab_scheduler/ui/popup_card.py:167
+#: lab_scheduler/models.py:344 lab_scheduler/ui/config_lists.py:44 lab_scheduler/ui/popup_card.py:167
+#: lab_scheduler/ui/reservation_table.py:33
 msgid "Stav"
 msgstr "Status"
 
-#: lab_scheduler/ui/block_menu.py:36 lab_scheduler/ui/legend.py:71
+#: lab_scheduler/models.py:345 lab_scheduler/ui/block_menu.py:36 lab_scheduler/ui/legend.py:71
+#: lab_scheduler/ui/reservation_table.py:34
 msgid "Stav provozu"
 msgstr "Operating state"
+
+#: lab_scheduler/ui/config_lists.py:51
+msgid "Stav se nemaže – zrušte „Aktivní“."
+msgstr "States are not deleted – clear “Active”."
+
+#: lab_scheduler/ui/config_lists.py:49
+msgid "Stavy provozu"
+msgstr "Operating states"
 
 #: lab_scheduler/ui/history.py:87
 #, python-brace-format
@@ -365,6 +672,15 @@ msgstr "TV mode"
 msgid "Termín"
 msgstr "Dates"
 
+#: lab_scheduler/ui/test_dialog.py:394
+msgid "Test"
+msgstr "Test"
+
+#: lab_scheduler/ui/test_dialog.py:91 lab_scheduler/ui/test_dialog.py:363
+#, python-brace-format
+msgid "Test – {title}"
+msgstr "Test – {title}"
+
 #: lab_scheduler/ui/main_window.py:481
 #, python-brace-format
 msgid "Test „{title}“"
@@ -391,7 +707,7 @@ msgstr ""
 msgid "Týká se {n} zařízení"
 msgstr "Affects {n} equipment"
 
-#: lab_scheduler/ui/main_window.py:438
+#: lab_scheduler/ui/main_window.py:438 lab_scheduler/ui/test_dialog.py:330
 msgid "Ukládám…"
 msgstr "Saving…"
 
@@ -399,6 +715,18 @@ msgstr "Saving…"
 #, python-brace-format
 msgid "Uloženo: {what}"
 msgstr "Saved: {what}"
+
+#: lab_scheduler/ui/admin_dialog.py:243 lab_scheduler/ui/downtime_dialog.py:156 lab_scheduler/ui/test_dialog.py:157
+msgid "Uložit"
+msgstr "Save"
+
+#: lab_scheduler/ui/test_dialog.py:429
+msgid "Uložit moje"
+msgstr "Save mine"
+
+#: lab_scheduler/ui/downtime_dialog.py:110
+msgid "Upravit nedostupnost"
+msgstr "Edit unavailability"
 
 #: lab_scheduler/ui/main_window.py:329
 msgid "Upravit nedostupnost…"
@@ -411,6 +739,18 @@ msgstr "Edit test…"
 #: lab_scheduler/ui/main_window.py:317
 msgid "Upravit zařízení…"
 msgstr "Edit equipment…"
+
+#: lab_scheduler/ui/downtime_list.py:66
+msgid "Upravit…"
+msgstr "Edit…"
+
+#: lab_scheduler/ui/combos.py:19
+msgid "V provozu"
+msgstr "In operation"
+
+#: lab_scheduler/models.py:142
+msgid "Vizuální kontrola"
+msgstr "Visual inspection"
 
 #: lab_scheduler/ui/history.py:110
 #, python-brace-format
@@ -426,6 +766,27 @@ msgstr "Cannot undo"
 msgid "Vrátit: {label}"
 msgstr "Undo: {label}"
 
+#: lab_scheduler/ui/downtime_dialog.py:195
+msgid "Vyberte aspoň jedno zařízení."
+msgstr "Select at least one piece of equipment."
+
+#: lab_scheduler/ui/test_dialog.py:122
+msgid "Vybrat složku"
+msgstr "Choose folder"
+
+#: lab_scheduler/ui/downtime_dialog.py:139
+msgid "Vybrat vše"
+msgstr "Select all"
+
+#: lab_scheduler/models.py:113
+msgid "Vyhodnocení"
+msgstr "Evaluation"
+
+#: lab_scheduler/editing.py:32 lab_scheduler/editing.py:37
+#, python-brace-format
+msgid "Vyplňte: {field}"
+msgstr "Fill in: {field}"
+
 #: lab_scheduler/ui/main_window.py:352
 msgid "Vyřadit zařízení"
 msgstr "Retire equipment"
@@ -437,14 +798,70 @@ msgstr ""
 "Retire equipment {name}? It disappears from the plan, its reservations stay; it can be restored in Settings… → "
 "Equipment."
 
+#: lab_scheduler/ui/combos.py:22
+msgid "Vyřazeno"
+msgstr "Retired"
+
+#: lab_scheduler/models.py:333
+msgid "Vzorky"
+msgstr "Samples"
+
+#: lab_scheduler/ui/downtime_list.py:106
+msgid "Všechna zařízení"
+msgstr "All equipment"
+
+#: lab_scheduler/ui/downtime_list.py:34
+msgid "Zadal"
+msgstr "Entered by"
+
 #: lab_scheduler/ui/gantt_view.py:637
 #, python-brace-format
 msgid "Zadal: {who}"
 msgstr "Entered by: {who}"
 
-#: lab_scheduler/ui/popup_card.py:165
+#: lab_scheduler/ui/admin_dialog.py:294 lab_scheduler/ui/test_dialog.py:474
+msgid "Zahodit změny?"
+msgstr "Discard changes?"
+
+#: lab_scheduler/ui/test_picker.py:65
+msgid "Založit nový test, nebo rezervaci přidat k existujícímu testu?"
+msgstr "Create a new test, or add the reservation to an existing test?"
+
+#: lab_scheduler/models.py:112
+msgid "Zastaveno"
+msgstr "Stopped"
+
+#: lab_scheduler/ui/test_dialog.py:223
+msgid "Zatím bez komentářů."
+msgstr "No comments yet."
+
+#: lab_scheduler/ui/admin_dialog.py:244 lab_scheduler/ui/test_dialog.py:158
+msgid "Zavřít"
+msgstr "Close"
+
+#: lab_scheduler/models.py:339 lab_scheduler/ui/config_lists.py:42 lab_scheduler/ui/downtime_dialog.py:166
+#: lab_scheduler/ui/downtime_list.py:34 lab_scheduler/ui/popup_card.py:165 lab_scheduler/ui/reservation_table.py:33
 msgid "Zařízení"
 msgstr "Equipment"
+
+#: lab_scheduler/editing.py:39
+#, python-brace-format
+msgid "Zařízení má jen {n} slot, rezervace chce {wanted}"
+msgstr "The equipment has only {n} slot, the reservation needs {wanted}"
+
+#: lab_scheduler/editing.py:40
+#, python-brace-format
+msgid "Zařízení má jen {n} sloty, rezervace chce {wanted}"
+msgstr "The equipment has only {n} slots, the reservation needs {wanted}"
+
+#: lab_scheduler/editing.py:41
+#, python-brace-format
+msgid "Zařízení má jen {n} slotů, rezervace chce {wanted}"
+msgstr "The equipment has only {n} slots, the reservation needs {wanted}"
+
+#: lab_scheduler/ui/config_lists.py:45
+msgid "Zařízení se nemaže – nastavte stav „Vyřazeno“ (zmizí z plánu, staré rezervace zůstanou)."
+msgstr "Equipment is not deleted – set the status to “Retired” (it disappears from the plan, existing reservations remain)."
 
 #: lab_scheduler/ui/gantt_view.py:875
 #, python-brace-format
@@ -454,6 +871,10 @@ msgstr "Equipment · today {date}"
 #: lab_scheduler/ui/main_window.py:141
 msgid "Zařízení, projekty, stavy provozu, účely, osoby a nedostupnost (dovolená, kalibrace …)"
 msgstr "Equipment, projects, operating states, purposes, people and unavailability (holiday, calibration …)"
+
+#: lab_scheduler/ui/config_lists.py:63
+msgid "Země"
+msgstr "Country"
 
 #: lab_scheduler/ui/lab_settings.py:44
 msgid "Země laboratoře"
@@ -471,6 +892,14 @@ msgstr "Changed by: {who} {when}"
 #: lab_scheduler/ui/main_window.py:399
 msgid "Změnit termín testu?"
 msgstr "Change the test date?"
+
+#: lab_scheduler/ui/downtime_list.py:48
+msgid ""
+"Změny nedostupností se ukládají hned – tlačítko Uložit se jich netýká. Rychleji: tažení přes víc řádků plánu nebo "
+"Shift+tažení."
+msgstr ""
+"Changes to unavailabilities are saved immediately – the Save button does not apply to them. Faster: drag across "
+"several rows of the plan or Shift+drag."
 
 #: lab_scheduler/ui/legend.py:77
 msgid "Značky"
@@ -494,9 +923,17 @@ msgstr "Redo: {label}"
 msgid "Zopakováno: {label}"
 msgstr "Redone: {label}"
 
+#: lab_scheduler/models.py:331
+msgid "Zpracovatel"
+msgstr "Processed by"
+
 #: lab_scheduler/ui/history.py:34 lab_scheduler/ui/history.py:116
 msgid "Zpět"
 msgstr "Undo"
+
+#: lab_scheduler/ui/test_dialog.py:431
+msgid "Zpět k úpravám"
+msgstr "Back to editing"
 
 #: lab_scheduler/models.py:355
 msgid "Zrušeno"
@@ -506,7 +943,7 @@ msgstr "Cancelled"
 msgid "Zrušit"
 msgstr "Cancel"
 
-#: lab_scheduler/ui/save_errors.py:35
+#: lab_scheduler/ui/downtime_dialog.py:157 lab_scheduler/ui/save_errors.py:35 lab_scheduler/ui/test_picker.py:56
 msgctxt "tlačítko"
 msgid "Zrušit"
 msgstr "Cancel"
@@ -530,6 +967,10 @@ msgstr "Cancel reservation ({equipment})…"
 #, python-brace-format
 msgid "Zrušit rezervaci zařízení {equipment} testu „{title}“?"
 msgstr "Cancel the reservation of {equipment} for test “{title}”?"
+
+#: lab_scheduler/ui/downtime_dialog.py:139
+msgid "Zrušit výběr"
+msgstr "Clear selection"
 
 #: lab_scheduler/ui/data_service.py:116
 msgid "Záznam mezitím zmizel (archivován nebo smazán)"
@@ -607,6 +1048,14 @@ msgstr "November"
 msgid "na neznámém zařízení: {n}"
 msgstr "on unknown equipment: {n}"
 
+#: lab_scheduler/ui/downtime_dialog.py:127
+msgid "např. Celozávodní dovolená, kalibrace čidel …"
+msgstr "e.g. company-wide holiday, sensor calibration …"
+
+#: lab_scheduler/ui/reservation_table.py:101
+msgid "nový řádek"
+msgstr "new row"
+
 #: lab_scheduler/ui/main_window.py:236
 #, python-brace-format
 msgid "poškozené soubory: {n}"
@@ -655,6 +1104,10 @@ msgstr "August"
 msgid "stav provozu „{state}“: {title}"
 msgstr "operating state “{state}”: {title}"
 
+#: lab_scheduler/ui/test_dialog.py:420
+msgid "vaše"
+msgstr "yours"
+
 #: lab_scheduler/ui/main_window.py:397
 #, python-brace-format
 msgid "zasáhne do nedostupnosti zařízení {name} ({what})"
@@ -689,10 +1142,26 @@ msgstr "Sep"
 msgid "září"
 msgstr "September"
 
+#: lab_scheduler/ui/combos.py:51
+#, python-brace-format
+msgid "{id} (neznámé)"
+msgstr "{id} (unknown)"
+
+#: lab_scheduler/ui/admin_dialog.py:96
+#, python-brace-format
+msgid "{list}, řádek {n}: vyplňte název"
+msgstr "{list}, row {n}: fill in the name"
+
 #: lab_scheduler/ui/gantt_view.py:704 lab_scheduler/ui/gantt_view.py:721 lab_scheduler/ui/popup_card.py:166
+#: lab_scheduler/ui/reservation_table.py:106
 #, python-brace-format
 msgid "{n} d"
 msgstr "{n} d"
+
+#: lab_scheduler/ui/test_picker.py:48
+#, python-brace-format
+msgid "{n} rez."
+msgstr "{n} res."
 
 #: lab_scheduler/ui/block_menu.py:76
 #, python-brace-format
@@ -719,6 +1188,43 @@ msgstr "{n} slots"
 msgid "{n} slotů"
 msgstr "{n} slots"
 
+#: lab_scheduler/ui/downtime_dialog.py:41
+#, python-brace-format
+msgid "{n} zařízení"
+msgstr "{n} equipment"
+
+#: lab_scheduler/ui/config_lists.py:118
+#, python-brace-format
+msgid ""
+"{what}\n"
+"\n"
+"Stejná pole mezitím změnil někdo jiný:\n"
+"{list}\n"
+"\n"
+"Přepsat vaší změnou, nebo ponechat jeho verzi?"
+msgstr ""
+"{what}\n"
+"\n"
+"Someone else has changed the same fields in the meantime:\n"
+"{list}\n"
+"\n"
+"Overwrite with your change, or keep their version?"
+
+#: lab_scheduler/ui/downtime_dialog.py:83
+#, python-brace-format
+msgid ""
+"{what}\n"
+"\n"
+"{who} ji mezitím upravil.\n"
+"\n"
+"Přepsat vaší verzí, nebo ponechat jeho?"
+msgstr ""
+"{what}\n"
+"\n"
+"{who} has edited it in the meantime.\n"
+"\n"
+"Overwrite with your version, or keep theirs?"
+
 #: lab_scheduler/ui/main_window.py:463
 #, python-brace-format
 msgid ""
@@ -734,6 +1240,11 @@ msgstr ""
 "\n"
 "Overwrite with your change, or keep their version?"
 
+#: lab_scheduler/ui/test_dialog.py:425
+#, python-brace-format
+msgid "{what} – mezitím změnil někdo jiný"
+msgstr "{what} – changed by someone else in the meantime"
+
 #: lab_scheduler/ui/save_errors.py:27
 #, python-brace-format
 msgid "{what}: mezitím archivováno nebo smazáno jinde."
@@ -744,19 +1255,41 @@ msgstr "{what}: archived or deleted elsewhere in the meantime."
 msgid "{what}: právě ukládá {who} – zkuste to za chvíli znovu."
 msgstr "{what}: {who} is saving right now – try again in a moment."
 
+#: lab_scheduler/ui/test_dialog.py:446
+#, python-brace-format
+msgid "{what}: vráceno k úpravám."
+msgstr "{what}: returned for editing."
+
 #: lab_scheduler/ui/save_errors.py:28
 #, python-brace-format
 msgid "{what}: zápis na sdílený disk selhal ({error})."
 msgstr "{what}: writing to the shared drive failed ({error})."
+
+#: lab_scheduler/ui/test_dialog.py:427
+#, python-brace-format
+msgid "{who} změnil stejná pole:"
+msgstr "{who} changed the same fields:"
+
+#: lab_scheduler/ui/combos.py:20
+msgid "Údržba"
+msgstr "Maintenance"
 
 #: lab_scheduler/i18n.py:81
 msgctxt "den"
 msgid "Út"
 msgstr "Tue"
 
-#: lab_scheduler/ui/popup_card.py:164
+#: lab_scheduler/models.py:340 lab_scheduler/ui/popup_card.py:164 lab_scheduler/ui/reservation_table.py:33
 msgid "Účel"
 msgstr "Purpose"
+
+#: lab_scheduler/ui/config_lists.py:54
+msgid "Účel se nemaže – zrušte „Aktivní“. První aktivní účel je výchozí pro nový test."
+msgstr "Purposes are not deleted – clear “Active”. The first active purpose is the default for a new test."
+
+#: lab_scheduler/ui/config_lists.py:52
+msgid "Účely"
+msgstr "Purposes"
 
 #: lab_scheduler/i18n.py:75
 msgctxt "měsíc"
@@ -772,6 +1305,14 @@ msgstr "February"
 msgid "úprava testu: {title}"
 msgstr "test edit: {title}"
 
+#: lab_scheduler/models.py:110
+msgid "Čeká na klimu"
+msgstr "Waiting for climate chamber"
+
+#: lab_scheduler/models.py:109
+msgid "Čeká na vzorky"
+msgstr "Waiting for samples"
+
 #: lab_scheduler/lab_calendar.py:31
 msgid "Česko"
 msgstr "Czechia"
@@ -780,6 +1321,10 @@ msgstr "Czechia"
 msgctxt "den"
 msgid "Čt"
 msgstr "Thu"
+
+#: lab_scheduler/models.py:332
+msgid "Číslo zakázky"
+msgstr "Order number"
 
 #: lab_scheduler/i18n.py:70
 msgid "červen"
@@ -799,6 +1344,26 @@ msgctxt "měsíc"
 msgid "čvn"
 msgstr "Jun"
 
+#: lab_scheduler/ui/test_dialog.py:289
+#, python-brace-format
+msgid "Řádek {n}: nedostupnost zařízení {equipment} – {list}"
+msgstr "Row {n}: {equipment} is unavailable – {list}"
+
+#: lab_scheduler/ui/test_dialog.py:282
+#, python-brace-format
+msgid "Řádek {n}: překročí kapacitu {equipment} ({capacity}) ve dnech {days}"
+msgstr "Row {n}: exceeds the capacity of {equipment} ({capacity}) on {days}"
+
+#: lab_scheduler/ui/test_dialog.py:285
+#, python-brace-format
+msgid "Řádek {n}: {equipment} je v režimu {status}"
+msgstr "Row {n}: {equipment} is in status {status}"
+
+#: lab_scheduler/ui/test_dialog.py:256
+#, python-brace-format
+msgid "Řádek {n}: {error}"
+msgstr "Row {n}: {error}"
+
 #: lab_scheduler/i18n.py:77
 msgctxt "měsíc"
 msgid "říj"
@@ -808,6 +1373,10 @@ msgstr "Oct"
 msgid "říjen"
 msgstr "October"
 
+#: lab_scheduler/models.py:330
+msgid "Žadatel"
+msgstr "Requested by"
+
 #: lab_scheduler/ui/block_menu.py:43
 msgid "Životní cyklus"
 msgstr "Lifecycle"
@@ -815,6 +1384,14 @@ msgstr "Lifecycle"
 #: lab_scheduler/ui/main_window.py:493
 msgid "žádná data"
 msgstr "no data"
+
+#: lab_scheduler/ui/combos.py:90
+msgid "— bez stavu —"
+msgstr "— no state —"
+
+#: lab_scheduler/ui/combos.py:58 lab_scheduler/ui/combos.py:70 lab_scheduler/ui/combos.py:80
+msgid "— vyberte —"
+msgstr "— select —"
 
 #: lab_scheduler/ui/history.py:75
 #, python-brace-format
@@ -825,6 +1402,14 @@ msgstr "“{label}” can no longer be undone – the record has been archived o
 #, python-brace-format
 msgid "„{label}“ už nejde zopakovat – záznam byl mezitím archivován nebo smazán."
 msgstr "“{label}” can no longer be redone – the record has been archived or deleted."
+
+#: lab_scheduler/ui/admin_dialog.py:73
+msgid "↑ Nahoru"
+msgstr "↑ Up"
+
+#: lab_scheduler/ui/admin_dialog.py:75
+msgid "↓ Dolů"
+msgstr "↓ Down"
 
 #: lab_scheduler/ui/main_window.py:494
 #, python-brace-format

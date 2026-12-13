@@ -14,6 +14,7 @@ from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QWidget
 
 from lab_scheduler.config_edit import merge_items, take_theirs
+from lab_scheduler.i18n import _
 from lab_scheduler.ui import data_service as ds
 from lab_scheduler.ui.save_errors import ask_overwrite, ask_retry, failure_text
 
@@ -38,28 +39,28 @@ class ListSpec:
 
 
 LISTS = (
-    ListSpec("equipment", "Zařízení", (
-        Column("name", "Název"), Column("category", "Kategorie"),
-        Column("capacity", "Sloty", "int"), Column("status", "Stav", "equipment_status"),
-    ), "Zařízení se nemaže – nastavte stav „Vyřazeno“ (zmizí z plánu, staré rezervace zůstanou)."),
-    ListSpec("projects", "Projekty", (
-        Column("name", "Název"), Column("color", "Barva", "color"), Column("active", "Aktivní", "bool"),
-    ), "Projekt se nemaže – zrušte „Aktivní“ (nenabízí se pro nové testy, staré ho dál ukazují)."),
-    ListSpec("test_states", "Stavy provozu", (
-        Column("icon", "Ikona (emoji)"), Column("name", "Název"), Column("active", "Aktivní", "bool"),
-    ), "Stav se nemaže – zrušte „Aktivní“."),
-    ListSpec("purposes", "Účely", (
-        Column("name", "Název"), Column("active", "Aktivní", "bool"),
-    ), "Účel se nemaže – zrušte „Aktivní“. První aktivní účel je výchozí pro nový test."),
-    ListSpec("people", "Osoby", (
-        Column("name", "Jméno"), Column("active", "Aktivní", "bool"),
-    ), "Osoba se nemaže – zrušte „Aktivní“."),
-    ListSpec("downtime_kinds", "Druhy nedostupnosti", (
-        Column("name", "Název"), Column("color", "Barva", "color"), Column("active", "Aktivní", "bool"),
-    ), "Druh se nemaže – zrušte „Aktivní“ (nenabízí se pro nové nedostupnosti, staré ho dál ukazují)."),
+    ListSpec("equipment", _("Zařízení"), (
+        Column("name", _("Název")), Column("category", _("Kategorie")),
+        Column("capacity", _("Sloty"), "int"), Column("status", _("Stav"), "equipment_status"),
+    ), _("Zařízení se nemaže – nastavte stav „Vyřazeno“ (zmizí z plánu, staré rezervace zůstanou).")),
+    ListSpec("projects", _("Projekty"), (
+        Column("name", _("Název")), Column("color", _("Barva"), "color"), Column("active", _("Aktivní"), "bool"),
+    ), _("Projekt se nemaže – zrušte „Aktivní“ (nenabízí se pro nové testy, staré ho dál ukazují).")),
+    ListSpec("test_states", _("Stavy provozu"), (
+        Column("icon", _("Ikona (emoji)")), Column("name", _("Název")), Column("active", _("Aktivní"), "bool"),
+    ), _("Stav se nemaže – zrušte „Aktivní“.")),
+    ListSpec("purposes", _("Účely"), (
+        Column("name", _("Název")), Column("active", _("Aktivní"), "bool"),
+    ), _("Účel se nemaže – zrušte „Aktivní“. První aktivní účel je výchozí pro nový test.")),
+    ListSpec("people", _("Osoby"), (
+        Column("name", _("Jméno")), Column("active", _("Aktivní"), "bool"),
+    ), _("Osoba se nemaže – zrušte „Aktivní“.")),
+    ListSpec("downtime_kinds", _("Druhy nedostupnosti"), (
+        Column("name", _("Název")), Column("color", _("Barva"), "color"), Column("active", _("Aktivní"), "bool"),
+    ), _("Druh se nemaže – zrušte „Aktivní“ (nenabízí se pro nové nedostupnosti, staré ho dál ukazují).")),
 )
 # nastavení laboratoře: vlastní záložka (`ui/lab_settings.py`), ukládá se ale stejně jako seznamy
-LAB_SPEC = ListSpec("lab", "Laboratoř", (Column("country", "Země"), Column("subdivision", "Spolková země")), "")
+LAB_SPEC = ListSpec("lab", _("Laboratoř"), (Column("country", _("Země")), Column("subdivision", _("Spolková země"))), "")
 SPECS = {spec.name: spec for spec in (*LISTS, LAB_SPEC)}
 
 
@@ -107,18 +108,18 @@ class ConfigSaver(QObject):
         """Konflikt → sloučit (kolize se zeptá), zámek / výpadek → nabídnout opakování."""
         if (op := self._ops.pop(request_id, None)) is None:
             return
-        what = f"Seznam „{SPECS[op.name].title}“"
+        what = _("Seznam „{name}“").format(name=SPECS[op.name].title)
         if kind == ds.CONFLICT:
             merged, collisions = merge_items(current.items, op.loaded.items, op.mine)
             if collisions:
                 names = {i.id: getattr(i, "name", i.id) for i in merged}
                 lines = "\n".join(f"• {names[i]}: {field_label(op.name, f)}" for i, f in collisions)
-                if not ask_overwrite(self._parent, "Seznam mezitím změnil někdo jiný",
-                                     f"{what}\n\nStejná pole mezitím změnil někdo jiný:\n{lines}\n\n"
-                                     "Přepsat vaší změnou, nebo ponechat jeho verzi?"):
+                if not ask_overwrite(self._parent, _("Seznam mezitím změnil někdo jiný"), _(
+                        "{what}\n\nStejná pole mezitím změnil někdo jiný:\n{list}\n\n"
+                        "Přepsat vaší změnou, nebo ponechat jeho verzi?").format(what=what, list=lines)):
                     merged = take_theirs(merged, current.items, collisions)
             self.save(op.name, current, merged, op.done)
-        elif ask_retry(self._parent, "Neuloženo", failure_text(kind, message, what)):
+        elif ask_retry(self._parent, _("Neuloženo"), failure_text(kind, message, what)):
             self.save(op.name, op.loaded, op.mine, op.done)
         else:
             op.done(False, None)

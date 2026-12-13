@@ -55,15 +55,15 @@ def pgettext(context: str, text: str) -> str:
     return _translation.pgettext(context, text)
 
 
-def plural(n: int, one: str, few: str, many: str) -> str:
+def plural(n: int, one: str, few: str, many: str, **values: object) -> str:
     """Text s počtem podle českých tvarů (1 / 2–4 / ostatní), už přeložené volajícím `_()`.
 
     Např. `plural(n, _("{n} slot"), _("{n} sloty"), _("{n} slotů"))`. Angličtině a němčině stačí,
     že „one“ padne jen na 1 (few i many přeloží stejně). Místo `ngettext`, protože čeština je
-    výchozí jazyk bez katalogu a `NullTranslations` zná jen dva tvary.
+    výchozí jazyk bez katalogu a `NullTranslations` zná jen dva tvary. `values` = další zástupné hodnoty.
     """
     text = one if n == 1 else few if 2 <= n <= 4 else many
-    return text.format(n=n)
+    return text.format(n=n, **values)
 
 
 def _months() -> list[str]:
@@ -106,6 +106,11 @@ def fmt_date(day: date, style: str = "long") -> str:
         text = f"{day.day} {_months_short()[day.month - 1]}"
         return text if style == "short" else f"{text} {day.year}"
     return f"{day:%d.%m.}" if style == "short" else f"{day:%d.%m.%Y}"
+
+
+def qt_date_format() -> str:
+    """Formát pro `QDateEdit.setDisplayFormat` podle jazyka (měsíc slovem jen v angličtině)."""
+    return "d MMM yyyy" if _language == "en" else "dd.MM.yyyy"
 
 
 def fmt_range(start: date, end: date) -> str:

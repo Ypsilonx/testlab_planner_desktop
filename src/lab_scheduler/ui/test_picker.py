@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from lab_scheduler.i18n import _, pgettext
 from lab_scheduler.storage import Snapshot
 
 NEW_TEST = ""  # návratová hodnota `choose_test` pro „Nový test“
@@ -28,7 +29,7 @@ class TestPicker(QDialog):
 
     def __init__(self, snapshot: Snapshot, what: str, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Nová rezervace")
+        self.setWindowTitle(_("Nová rezervace"))
         self.setMinimumSize(520, 420)
         self.chosen: str | None = None
 
@@ -40,19 +41,19 @@ class TestPicker(QDialog):
         projects = {p.id: p.name for p in snapshot.projects.items}
         tests = sorted(snapshot.tests.values(), key=lambda t: last_end.get(t.id, date.min), reverse=True)
 
-        self.search = QLineEdit(placeholderText="Hledat název, projekt, zakázku…", clearButtonEnabled=True)
+        self.search = QLineEdit(placeholderText=_("Hledat název, projekt, zakázku…"), clearButtonEnabled=True)
         self.list = QListWidget()
         for test in tests:
             parts = [test.title, projects.get(test.project_id, ""), test.order_number,
-                     f"{count.get(test.id, 0)} rez."]
+                     _("{n} rez.").format(n=count.get(test.id, 0))]
             item = QListWidgetItem(" · ".join(p for p in parts if p))
             item.setData(Qt.ItemDataRole.UserRole, test.id)
             self.list.addItem(item)
 
         buttons = QDialogButtonBox()
-        self.new_button = buttons.addButton("Nový test", QDialogButtonBox.ButtonRole.AcceptRole)
-        self.add_button = buttons.addButton("Přidat k vybranému testu", QDialogButtonBox.ButtonRole.ActionRole)
-        buttons.addButton("Zrušit", QDialogButtonBox.ButtonRole.RejectRole)
+        self.new_button = buttons.addButton(_("Nový test"), QDialogButtonBox.ButtonRole.AcceptRole)
+        self.add_button = buttons.addButton(_("Přidat k vybranému testu"), QDialogButtonBox.ButtonRole.ActionRole)
+        buttons.addButton(pgettext("tlačítko", "Zrušit"), QDialogButtonBox.ButtonRole.RejectRole)
         self.new_button.setDefault(True)
         self.add_button.setEnabled(False)
         self.new_button.clicked.connect(self._new)
@@ -60,13 +61,14 @@ class TestPicker(QDialog):
         buttons.rejected.connect(self.reject)
 
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel(f"<b>{what}</b><br>Založit nový test, nebo rezervaci přidat k existujícímu testu?"))
+        layout.addWidget(QLabel(f"<b>{what}</b><br>"
+                                + _("Založit nový test, nebo rezervaci přidat k existujícímu testu?")))
         layout.addWidget(self.search)
         layout.addWidget(self.list, 1)
         layout.addWidget(buttons)
 
         self.search.textChanged.connect(self._filter)
-        self.list.currentItemChanged.connect(lambda item, _: self.add_button.setEnabled(item is not None))
+        self.list.currentItemChanged.connect(lambda item, _previous: self.add_button.setEnabled(item is not None))
         self.list.itemDoubleClicked.connect(lambda _checked: self._add())
 
     def _filter(self, text: str) -> None:

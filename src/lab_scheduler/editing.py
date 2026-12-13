@@ -10,6 +10,7 @@ from __future__ import annotations
 import dataclasses
 from typing import Any
 
+from lab_scheduler.i18n import _, plural
 from lab_scheduler.models import (
     RESERVATION_FIELD_LABELS,
     RESERVATION_REQUIRED,
@@ -28,14 +29,16 @@ RESERVATION_FIELDS = tuple(RESERVATION_FIELD_LABELS)
 
 def validate_test(test: Test) -> list[str]:
     """Chyby testu bránící uložení (prázdná povinná pole); prázdný seznam = OK. Texty má dialog oříznuté."""
-    return [f"Vyplňte: {TEST_FIELD_LABELS[name]}" for name in missing_fields(test, TEST_REQUIRED)]
+    return [_("Vyplňte: {field}").format(field=TEST_FIELD_LABELS[name]) for name in missing_fields(test, TEST_REQUIRED)]
 
 
 def validate_reservation(res: Reservation, capacity: int | None) -> list[str]:
     """Chyby rezervace bránící uložení (povinná pole, víc slotů než má zařízení); pořadí dat hlídá model."""
-    errors = [f"Vyplňte: {RESERVATION_FIELD_LABELS[name]}" for name in missing_fields(res, RESERVATION_REQUIRED)]
+    errors = [_("Vyplňte: {field}").format(field=RESERVATION_FIELD_LABELS[name]) for name in missing_fields(res, RESERVATION_REQUIRED)]
     if capacity is not None and res.slots_used > capacity:
-        errors.append(f"Zařízení má jen {capacity} slot(y), rezervace chce {res.slots_used}")
+        errors.append(plural(capacity, _("Zařízení má jen {n} slot, rezervace chce {wanted}"),
+                             _("Zařízení má jen {n} sloty, rezervace chce {wanted}"),
+                             _("Zařízení má jen {n} slotů, rezervace chce {wanted}"), wanted=res.slots_used))
     return errors
 
 

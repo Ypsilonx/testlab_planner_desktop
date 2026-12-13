@@ -36,6 +36,7 @@ from lab_scheduler import config, undo
 from lab_scheduler.capacity import conflict_days
 from lab_scheduler.downtime import overlap_text, overlapping
 from lab_scheduler.editing import RecordEdit, merge_onto, validate_reservation, validate_test
+from lab_scheduler.i18n import _, fmt_date
 from lab_scheduler.models import (
     RESERVATION_FIELD_LABELS,
     TEST_FIELD_LABELS,
@@ -87,7 +88,7 @@ class TestDialog(QDialog):
         self._comment_request: str | None = None
         self._equipment = {e.id: e for e in snapshot.equipment.items}
 
-        self.setWindowTitle("Nový test" if test.is_new else f"Test – {test.loaded.title}")
+        self.setWindowTitle(_("Nový test") if test.is_new else _("Test – {title}").format(title=test.loaded.title))
         self.setMinimumWidth(1150)
         self.setStyleSheet(combos.RECOMMENDED_STYLE)
         self._build()
@@ -118,7 +119,7 @@ class TestDialog(QDialog):
 
         folder_row = QHBoxLayout()
         folder_row.addWidget(self.folder, 1)
-        browse = QPushButton("…", toolTip="Vybrat složku")
+        browse = QPushButton("…", toolTip=_("Vybrat složku"))
         browse.setFixedWidth(30)
         browse.clicked.connect(self._browse_folder)
         folder_row.addWidget(browse)
@@ -139,10 +140,10 @@ class TestDialog(QDialog):
         note_form.addRow(label("note"), self.note)
 
         self.table = ReservationTable(self._snapshot)
-        add = QPushButton("+ Přidat zařízení")
+        add = QPushButton(_("+ Přidat zařízení"))
         add.clicked.connect(self._add_row)
         table_head = QHBoxLayout()
-        table_head.addWidget(QLabel("<b>Rezervace zařízení</b>"))
+        table_head.addWidget(QLabel("<b>" + _("Rezervace zařízení") + "</b>"))
         table_head.addStretch(1)
         table_head.addWidget(add)
 
@@ -153,8 +154,8 @@ class TestDialog(QDialog):
         self.progress_label = QLabel(wordWrap=True)
 
         self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
-        self.buttons.button(QDialogButtonBox.StandardButton.Save).setText("Uložit")
-        self.buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Zavřít")
+        self.buttons.button(QDialogButtonBox.StandardButton.Save).setText(_("Uložit"))
+        self.buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(_("Zavřít"))
         self.buttons.accepted.connect(self._save)
         self.buttons.rejected.connect(self.reject)
 
@@ -183,13 +184,13 @@ class TestDialog(QDialog):
         box = QWidget()
         layout = QVBoxLayout(box)
         layout.setContentsMargins(0, 4, 0, 0)
-        layout.addWidget(QLabel("<b>Komentáře</b>"))
+        layout.addWidget(QLabel("<b>" + _("Komentáře") + "</b>"))
         self.comments_view = QTextBrowser()
         self.comments_view.setFixedHeight(80)
         layout.addWidget(self.comments_view)
         row = QHBoxLayout()
-        self.comment_edit = QLineEdit(placeholderText="Nový komentář…")
-        self.comment_button = QPushButton("Přidat")
+        self.comment_edit = QLineEdit(placeholderText=_("Nový komentář…"))
+        self.comment_button = QPushButton(_("Přidat"))
         self.comment_button.clicked.connect(self._add_comment)
         self.comment_edit.returnPressed.connect(self._add_comment)
         row.addWidget(self.comment_edit, 1)
@@ -216,10 +217,10 @@ class TestDialog(QDialog):
     def _show_comments(self, test: Test) -> None:
         """Vypíše komentáře od nejnovějšího."""
         self.comments_view.setHtml("<br>".join(
-            f"<span style='color:{config.CARD_MUTED}'>{c.time:%d.%m.%Y %H:%M} · {escape(c.author)}</span>"
+            f"<span style='color:{config.CARD_MUTED}'>{fmt_date(c.time)} {c.time:%H:%M} · {escape(c.author)}</span>"
             f"<br>{escape(c.text)}"
             for c in reversed(test.comments)
-        ) or f"<span style='color:{config.CARD_MUTED}'>Zatím bez komentářů.</span>")
+        ) or f"<span style='color:{config.CARD_MUTED}'>{_('Zatím bez komentářů.')}</span>")
 
     def _test_candidate(self) -> Test:
         """Test tak, jak by vypadal po uložení formuláře (nad posledním známým stavem)."""
@@ -248,11 +249,11 @@ class TestDialog(QDialog):
         errors = validate_test(test)
         rows = self.table.rows
         if not rows:
-            errors.append("Přidejte aspoň jedno zařízení")
+            errors.append(_("Přidejte aspoň jedno zařízení"))
         candidates = [row.candidate(test.id) for row in rows]
         for i, (row, res) in enumerate(zip(rows, candidates, strict=True), 1):
             equipment = self._equipment.get(res.equipment_id)
-            errors += [f"Řádek {i}: {e}" for e in validate_reservation(res, equipment.capacity if equipment else None)]
+            errors += [_("Řádek {n}: {error}").format(n=i, error=e) for e in validate_reservation(res, equipment.capacity if equipment else None)]
         self.errors_label.setText("<br>".join(errors))
         self.errors_label.setVisible(bool(errors))
         self.buttons.button(QDialogButtonBox.StandardButton.Save).setEnabled(not errors and not self._ops)
@@ -277,19 +278,21 @@ class TestDialog(QDialog):
                 continue
             same = [r for r in others if r.equipment_id == equipment.id]
             if over := sorted(conflict_days(res, same, equipment.capacity)):
-                shown = ", ".join(f"{d:%d.%m.}" for d in over[:8]) + (" …" if len(over) > 8 else "")
-                warnings.append(f"⚠ Řádek {i}: překročí kapacitu {equipment.name} ({equipment.capacity}) "
-                                f"ve dnech {shown}")
+                shown = ", ".join(fmt_date(d, "short") for d in over[:8]) + (" …" if len(over) > 8 else "")
+                warnings.append("⚠ " + _("Řádek {n}: překročí kapacitu {equipment} ({capacity}) ve dnech {days}").format(
+                    n=i, equipment=equipment.name, capacity=equipment.capacity, days=shown))
             if equipment.status in (EquipmentStatus.BROKEN, EquipmentStatus.MAINTENANCE):
-                warnings.append(f"⚠ Řádek {i}: {equipment.name} je v režimu{combos.EQUIPMENT_MARK[equipment.status][2:]}")
+                warnings.append("⚠ " + _("Řádek {n}: {equipment} je v režimu {status}").format(
+                    n=i, equipment=equipment.name, status=combos.EQUIPMENT_STATUS_LABELS[equipment.status].lower()))
             if hits := overlapping(self._snapshot.downtimes.values(), equipment.id, res.start_date, res.end_date):
                 kinds = {k.id: k.name for k in self._snapshot.downtime_kinds.items}
-                warnings.append(f"⚠ Řádek {i}: nedostupnost zařízení {equipment.name} – {overlap_text(hits, kinds)}")
+                warnings.append("⚠ " + _("Řádek {n}: nedostupnost zařízení {equipment} – {list}").format(
+                    n=i, equipment=equipment.name, list=overlap_text(hits, kinds)))
         return warnings
 
     def _browse_folder(self) -> None:
         """Výběr složky s daty v Průzkumníku."""
-        path = QFileDialog.getExistingDirectory(self, "Složka s daty testu", self.folder.text())
+        path = QFileDialog.getExistingDirectory(self, _("Složka s daty testu"), self.folder.text())
         if path:
             self.folder.setText(path.replace("/", "\\"))
 
@@ -324,7 +327,7 @@ class TestDialog(QDialog):
     def _send(self, request_id: str, op: _Op) -> None:
         """Zapamatuje rozběhnutý zápis a zablokuje tlačítka."""
         self._ops[request_id] = op
-        self.progress_label.setText("Ukládám…")
+        self.progress_label.setText(_("Ukládám…"))
         self.buttons.setEnabled(False)
 
     def _check_finished(self) -> None:
@@ -337,8 +340,8 @@ class TestDialog(QDialog):
         self.progress_label.setText("")
         self.buttons.setEnabled(True)
         self._refresh_checks()
-        QMessageBox.warning(self, "Neuloženo vše", "<br>".join(self._failures)
-                            + "<br><br>Ostatní se uložilo. Změny zůstaly ve formuláři, zkuste uložit znovu.")
+        QMessageBox.warning(self, _("Neuloženo vše"), "<br>".join(self._failures) + "<br><br>"
+                            + _("Ostatní se uložilo. Změny zůstaly ve formuláři, zkuste uložit znovu."))
 
     def _on_saved(self, request_id: str, obj: object) -> None:
         """Zápis (nebo komentář) prošel."""
@@ -357,7 +360,7 @@ class TestDialog(QDialog):
         if op.row is not None:
             op.row.remove.setVisible(False)  # uložená rezervace se už jen ruší stavem
         if op.row is None and self._phase == "test":
-            self.setWindowTitle(f"Test – {obj.title}")
+            self.setWindowTitle(_("Test – {title}").format(title=obj.title))
             self._comments_box.setVisible(True)
             self._send_reservations()
         else:
@@ -383,12 +386,12 @@ class TestDialog(QDialog):
         if request_id == self._comment_request:
             self._comment_request = None
             self.comment_button.setEnabled(True)
-            QMessageBox.warning(self, "Komentář neuložen", failure_text(kind, message, "Komentář"))
+            QMessageBox.warning(self, _("Komentář neuložen"), failure_text(kind, message, _("Komentář")))
             return
         op = self._ops.pop(request_id, None)
         if op is None:
             return
-        what = "Test" if op.row is None else f"Rezervace {op.row.describe()}"
+        what = _("Test") if op.row is None else _("Rezervace {name}").format(name=op.row.describe())
         if kind == ds.CONFLICT:
             self._resolve_conflict(op, current, what)
         else:  # LOCKED, IO – zkusit znovu později; NOT_FOUND – uživatel rozhodne (zrušit / upravit)
@@ -408,23 +411,24 @@ class TestDialog(QDialog):
         merged, collisions = merge_onto(current, edit.loaded, mine)
         edit.base = current
         if not collisions:
-            self.progress_label.setText(f"Slučuji se změnou od {current.updated_by}…")
+            self.progress_label.setText(_("Slučuji se změnou od {who}…").format(who=current.updated_by))
             self._send(self._data.save(edit.kind, merged), op)
             return
         labels = TEST_FIELD_LABELS if op.row is None else RESERVATION_FIELD_LABELS
         lines = "".join(
             f"<li><b>{labels[n]}</b>: {escape(_display(n, getattr(current, n), self._snapshot))}"
-            f" → vaše: {escape(_display(n, mine.get(n, getattr(merged, n)), self._snapshot))}</li>"
+            f" → {_('vaše')}: {escape(_display(n, mine.get(n, getattr(merged, n)), self._snapshot))}</li>"
             for n in collisions
         )
         box = QMessageBox(self)
         box.setIcon(QMessageBox.Icon.Warning)
-        box.setWindowTitle(f"{what} – mezitím změnil někdo jiný")
-        box.setText(f"<b>{escape(what)}</b><br>{escape(who_when(current))} změnil stejná pole:"
-                    f"<ul>{lines}</ul>Ostatní změny se sloučí automaticky.")
-        keep = box.addButton("Uložit moje", QMessageBox.ButtonRole.AcceptRole)
-        theirs = box.addButton("Převzít jejich", QMessageBox.ButtonRole.DestructiveRole)
-        box.addButton("Zpět k úpravám", QMessageBox.ButtonRole.RejectRole)
+        box.setWindowTitle(_("{what} – mezitím změnil někdo jiný").format(what=what))
+        box.setText(f"<b>{escape(what)}</b><br>"
+                    + escape(_("{who} změnil stejná pole:").format(who=who_when(current)))
+                    + f"<ul>{lines}</ul>" + _("Ostatní změny se sloučí automaticky."))
+        keep = box.addButton(_("Uložit moje"), QMessageBox.ButtonRole.AcceptRole)
+        theirs = box.addButton(_("Převzít jejich"), QMessageBox.ButtonRole.DestructiveRole)
+        box.addButton(_("Zpět k úpravám"), QMessageBox.ButtonRole.RejectRole)
         self._resolving += 1  # jinak by dokončení ostatních zápisů zavřelo dialog pod otevřenou otázkou
         try:
             box.exec()
@@ -439,7 +443,7 @@ class TestDialog(QDialog):
             else:
                 op.row.fill(current)
         else:
-            self._failures.append(f"{escape(what)}: vráceno k úpravám.")
+            self._failures.append(escape(_("{what}: vráceno k úpravám.").format(what=what)))
 
     def _add_comment(self) -> None:
         """Přidá komentář slučitelně (`update`) – nekoliduje s cizími změnami ani s rozepsaným formulářem."""
@@ -467,7 +471,7 @@ class TestDialog(QDialog):
         if self._ops:
             return  # ukládá se – počkat na výsledek
         if self._dirty() and QMessageBox.question(
-                self, "Zahodit změny?", "Formulář obsahuje neuložené změny. Zahodit je?") \
+                self, _("Zahodit změny?"), _("Formulář obsahuje neuložené změny. Zahodit je?")) \
                 != QMessageBox.StandardButton.Yes:
             return
         super().reject()
@@ -476,7 +480,7 @@ class TestDialog(QDialog):
 def _display(name: str, value: Any, snapshot: Snapshot) -> str:
     """Hodnota pole pro člověka (jména místo id, datum, popisek stavu)."""
     if isinstance(value, date):
-        return f"{value:%d.%m.%Y}"
+        return fmt_date(value)
     if isinstance(value, ReservationStatus):
         return STATUS_LABELS[value]
     lookup = {

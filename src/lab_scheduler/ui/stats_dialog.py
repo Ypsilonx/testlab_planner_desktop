@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 
 from lab_scheduler import config
 from lab_scheduler import stats
+from lab_scheduler.i18n import qt_date_format
 from lab_scheduler.models import EquipmentStatus
 from lab_scheduler.storage import Snapshot
 from lab_scheduler.stats_excel import xlsx_bytes
@@ -228,10 +229,10 @@ class StatsDialog(QDialog):
 
 
 def _date_edit(value: date) -> QDateEdit:
-    """Pole data s rozbalovacím kalendářem ve formátu dd.MM.yyyy."""
+    """Pole data s rozbalovacím kalendářem ve formátu podle jazyka."""
     edit = QDateEdit(QDate(value.year, value.month, value.day))
     edit.setCalendarPopup(True)
-    edit.setDisplayFormat("dd.MM.yyyy")
+    edit.setDisplayFormat(qt_date_format())
     return edit
 
 

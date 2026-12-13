@@ -10,7 +10,7 @@ import dataclasses
 from datetime import date
 from typing import Any
 
-from PySide6.QtCore import QDate, Qt, Signal
+from PySide6.QtCore import QDate, Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QDateEdit,
@@ -24,13 +24,14 @@ from PySide6.QtWidgets import (
 
 from lab_scheduler import config
 from lab_scheduler.editing import RecordEdit
+from lab_scheduler.i18n import _, qt_date_format
 from lab_scheduler.models import Reservation, ReservationStatus, new_reservation_id
 from lab_scheduler.storage import Snapshot
 from lab_scheduler.ui import combos
 
 # Záhlaví sloupců (první = značka řádku otevřeného z Ganttu, poslední = odebrání nového řádku)
-_HEADERS = ("", "Zařízení *", "Účel *", "Od *", "Do *", "", "Sloty", "Stav", "Stav provozu", "Odpovědná osoba",
-            "Poznámka", "")
+_HEADERS = ("", _("Zařízení") + " *", _("Účel") + " *", _("Od") + " *", _("Do") + " *", "", _("Sloty"), _("Stav"),
+            _("Stav provozu"), _("Odpovědná osoba"), _("Poznámka"), "")
 
 
 class ReservationRow:
@@ -42,15 +43,15 @@ class ReservationRow:
         self.marker = QLabel()
         self.equipment = QComboBox()
         self.purpose = QComboBox()
-        self.start = QDateEdit(calendarPopup=True, displayFormat="dd.MM.yyyy")
-        self.end = QDateEdit(calendarPopup=True, displayFormat="dd.MM.yyyy")
+        self.start = QDateEdit(calendarPopup=True, displayFormat=qt_date_format())
+        self.end = QDateEdit(calendarPopup=True, displayFormat=qt_date_format())
         self.days = QLabel()
         self.slots = QSpinBox(minimum=1, maximum=99)
         self.status = QComboBox()
         self.state = QComboBox()
         self.responsible = QComboBox()
         self.note = QLineEdit()
-        self.remove = QToolButton(text="✕", toolTip="Odebrat (jen dosud neuložený řádek)")
+        self.remove = QToolButton(text="✕", toolTip=_("Odebrat (jen dosud neuložený řádek)"))
         self.remove.setVisible(edit.is_new)
         self.equipment.setMinimumWidth(190)
         self.note.setMinimumWidth(140)
@@ -97,12 +98,12 @@ class ReservationRow:
     def describe(self) -> str:
         """Krátký popis řádku do hlášek: „Klima · Klimakomora #1“."""
         return " · ".join(t for t in (self.purpose.currentText(), self.equipment.currentText()) if "—" not in t) \
-            or "nový řádek"
+            or _("nový řádek")
 
     def refresh_marks(self) -> None:
         """Počet dní a žluté podbarvení prázdné odpovědné osoby."""
         days = (self.end.date().toPython() - self.start.date().toPython()).days + 1
-        self.days.setText(f"{days} d")
+        self.days.setText(_("{n} d").format(n=days))
         combos.mark_recommended(self.responsible, not self.responsible.currentData())
 
 
@@ -154,7 +155,7 @@ class ReservationTable(QWidget):
         for row in self.rows:
             mine = row.edit.loaded.id == res_id
             row.marker.setText(f"<b style='color:{config.TODAY_LINE}'>▸</b>" if mine else "")
-            row.marker.setToolTip("Blok, ze kterého byl dialog otevřen" if mine else "")
+            row.marker.setToolTip(_("Blok, ze kterého byl dialog otevřen") if mine else "")
 
     def _on_start(self, row: ReservationRow, value: QDate) -> None:
         """Konec nesmí být před začátkem – posune se s ním."""

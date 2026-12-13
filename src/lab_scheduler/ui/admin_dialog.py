@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
 
 from lab_scheduler import config
 from lab_scheduler.config_edit import new_item_id
+from lab_scheduler.i18n import _
 from lab_scheduler.models import DowntimeKind, Equipment, EquipmentStatus, Person, Project, Purpose, TestState
 from lab_scheduler.storage import Snapshot
 from lab_scheduler.ui import data_service as ds
@@ -67,11 +68,11 @@ class ListEditor(QWidget):
             [c.field for c in spec.columns].index("name"), QHeaderView.ResizeMode.Stretch)
         self.table.itemChanged.connect(self._text_changed)
 
-        add = QPushButton("+ Přidat")
+        add = QPushButton(_("+ Přidat"))
         add.clicked.connect(self._add)
-        up = QPushButton("↑ Nahoru")
+        up = QPushButton(_("↑ Nahoru"))
         up.clicked.connect(lambda: self._move(-1))
-        down = QPushButton("↓ Dolů")
+        down = QPushButton(_("↓ Dolů"))
         down.clicked.connect(lambda: self._move(1))
         buttons = QHBoxLayout()
         for button in (add, up, down):
@@ -92,7 +93,7 @@ class ListEditor(QWidget):
 
     def errors(self) -> list[str]:
         """Chyby bránící uložení (prázdný název)."""
-        return [f"{self.spec.title}, řádek {n}: vyplňte název" for n, item in enumerate(self.items, 1)
+        return [_("{list}, řádek {n}: vyplňte název").format(list=self.spec.title, n=n) for n, item in enumerate(self.items, 1)
                 if not item.name.strip()]
 
     def set_saved(self, cfg: Any) -> None:
@@ -167,7 +168,7 @@ class ListEditor(QWidget):
 
     def _pick_color(self, row: int, field: str, button: QPushButton) -> None:
         """Výběr barvy projektu (zrušení dialogu nic nemění)."""
-        color = QColorDialog.getColor(QColor(getattr(self.items[row], field)), self, "Barva projektu")
+        color = QColorDialog.getColor(QColor(getattr(self.items[row], field)), self, _("Barva"))
         if color.isValid():
             value = color.name()
             button.setText(value)
@@ -216,7 +217,7 @@ class AdminDialog(QDialog):
     def __init__(self, data: ds.DataService, snapshot: Snapshot, tab: str = "equipment", select_id: str = "",
                  parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Nastavení")
+        self.setWindowTitle(_("Nastavení"))
         self.resize(760, 520)
         self._saver = ConfigSaver(data, self)
         self._pending = 0
@@ -229,7 +230,7 @@ class AdminDialog(QDialog):
             self.editors[spec.name] = editor
             self.tabs.addTab(editor, spec.title)
         self.downtimes = DowntimeList(data, snapshot)
-        self.tabs.addTab(self.downtimes, "Nedostupnost")
+        self.tabs.addTab(self.downtimes, _("Nedostupnost"))
         self.editors["lab"] = LabSettingsEditor(snapshot.lab, self._refresh)
         self.tabs.addTab(self.editors["lab"], LAB_SPEC.title)
         self.tabs.setCurrentWidget(self.editors.get(tab, self.downtimes))
@@ -239,8 +240,8 @@ class AdminDialog(QDialog):
         self.errors_label = QLabel()
         self.errors_label.setStyleSheet(f"color: {config.CARD_WARN};")
         self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Close)
-        self.buttons.button(QDialogButtonBox.StandardButton.Save).setText("Uložit")
-        self.buttons.button(QDialogButtonBox.StandardButton.Close).setText("Zavřít")
+        self.buttons.button(QDialogButtonBox.StandardButton.Save).setText(_("Uložit"))
+        self.buttons.button(QDialogButtonBox.StandardButton.Close).setText(_("Zavřít"))
         self.buttons.accepted.connect(self._save)
         self.buttons.rejected.connect(self.reject)
 
@@ -277,8 +278,9 @@ class AdminDialog(QDialog):
                 self._failures.append(editor.spec.title)
             if self._pending == 0:
                 if self._failures:
-                    QMessageBox.warning(self, "Neuloženo vše", "Neuložené seznamy: " + ", ".join(self._failures)
-                                        + "\n\nZměny zůstaly v dialogu, zkuste uložit znovu.")
+                    QMessageBox.warning(self, _("Neuloženo vše"), _(
+                        "Neuložené seznamy: {list}\n\nZměny zůstaly v dialogu, zkuste uložit znovu.").format(
+                        list=", ".join(self._failures)))
                 elif not any(e.changed() for e in self.editors.values()):
                     self.accept()
             self._refresh()
@@ -289,7 +291,7 @@ class AdminDialog(QDialog):
         if self._pending:
             return
         if any(e.changed() for e in self.editors.values()) and QMessageBox.question(
-                self, "Zahodit změny?", "Nastavení obsahuje neuložené změny. Zahodit je?") \
+                self, _("Zahodit změny?"), _("Nastavení obsahuje neuložené změny. Zahodit je?")) \
                 != QMessageBox.StandardButton.Yes:
             return
         super().reject()

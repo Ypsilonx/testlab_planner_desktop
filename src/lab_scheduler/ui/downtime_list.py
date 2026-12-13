@@ -9,7 +9,6 @@ from __future__ import annotations
 import dataclasses
 from datetime import date
 
-from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -25,13 +24,15 @@ from PySide6.QtWidgets import (
 )
 
 from lab_scheduler import config
+from lab_scheduler.i18n import _, fmt_date
 from lab_scheduler.models import Downtime, EquipmentStatus
 from lab_scheduler.storage import Snapshot
 from lab_scheduler.ui import data_service as ds
 from lab_scheduler.ui.block_style import text_color
 from lab_scheduler.ui.downtime_dialog import DowntimeDialog, DowntimeSaver, confirm_delete, describe
 
-_COLUMNS = ("Druh", "Od", "Do", "Zařízení", "Poznámka", "Zadal")
+_COLUMNS = (_("Druh"), _("Od"), _("Do"), _("Zařízení"), _("Poznámka"), _("Zadal"))
+_EQUIPMENT_COLUMN = 3  # roztažený sloupec se seznamem zařízení
 
 
 class DowntimeList(QWidget):
@@ -44,10 +45,10 @@ class DowntimeList(QWidget):
         self._rows: list[Downtime] = []
         self._saver = DowntimeSaver(data, self)
 
-        hint = QLabel("Změny nedostupností se ukládají hned – tlačítko Uložit se jich netýká. "
-                      "Rychleji: tažení přes víc řádků plánu nebo Shift+tažení.")
+        hint = QLabel(_("Změny nedostupností se ukládají hned – tlačítko Uložit se jich netýká. "
+                        "Rychleji: tažení přes víc řádků plánu nebo Shift+tažení."))
         hint.setWordWrap(True)
-        self.only_current = QCheckBox("Jen aktuální a budoucí")
+        self.only_current = QCheckBox(_("Jen aktuální a budoucí"))
         self.only_current.setChecked(True)
         self.only_current.toggled.connect(self._fill)
 
@@ -58,11 +59,11 @@ class DowntimeList(QWidget):
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.verticalHeader().setVisible(False)
         # ResizeToContents ve stylu Windows 11 nepočítá s okraji buňky a text usekne → šířky v `_fit_columns`
-        self.table.horizontalHeader().setSectionResizeMode(_COLUMNS.index("Zařízení"), QHeaderView.ResizeMode.Stretch)
+        self.table.horizontalHeader().setSectionResizeMode(_EQUIPMENT_COLUMN, QHeaderView.ResizeMode.Stretch)
         self.table.cellDoubleClicked.connect(lambda row, _col: self._edit())
         self.table.itemSelectionChanged.connect(self._update_buttons)
 
-        add, self.edit_btn, self.delete_btn = QPushButton("+ Přidat…"), QPushButton("Upravit…"), QPushButton("Smazat")
+        add, self.edit_btn, self.delete_btn = QPushButton(_("+ Přidat…")), QPushButton(_("Upravit…")), QPushButton(_("Smazat"))
         add.clicked.connect(self._add)
         self.edit_btn.clicked.connect(self._edit)
         self.delete_btn.clicked.connect(self._delete)
@@ -101,8 +102,8 @@ class DowntimeList(QWidget):
         for row, dt in enumerate(self._rows):
             kind = kinds.get(dt.kind_id)
             color = kind.color if kind else config.DOWNTIME_UNKNOWN
-            cells = (kind.name if kind else "?", f"{dt.start_date:%d.%m.%Y}", f"{dt.end_date:%d.%m.%Y}",
-                     "Všechna zařízení" if in_use <= set(dt.equipment_ids)
+            cells = (kind.name if kind else "?", fmt_date(dt.start_date), fmt_date(dt.end_date),
+                     _("Všechna zařízení") if in_use <= set(dt.equipment_ids)
                      else ", ".join(names.get(i, i) for i in dt.equipment_ids),
                      dt.note, dt.updated_by or dt.owner)
             for col, text in enumerate(cells):
@@ -110,7 +111,7 @@ class DowntimeList(QWidget):
                 if col == 0:
                     item.setBackground(QColor(color))
                     item.setForeground(text_color(QColor(color)))
-                if col == 3:
+                if col == _EQUIPMENT_COLUMN:
                     item.setToolTip("\n".join(names.get(i, i) for i in dt.equipment_ids))
                 self.table.setItem(row, col, item)
             if selected and dt.id == selected.id:
@@ -122,7 +123,7 @@ class DowntimeList(QWidget):
         """Šířky sloupců (kromě roztaženého „Zařízení“) podle nejdelšího textu + rezerva na okraje stylu."""
         metrics = self.table.fontMetrics()
         for col, title in enumerate(_COLUMNS):
-            if title == "Zařízení":
+            if col == _EQUIPMENT_COLUMN:
                 continue
             texts = [title] + [self.table.item(r, col).text() for r in range(self.table.rowCount())]
             width = max(metrics.horizontalAdvance(t) for t in texts) + config.ADMIN_CELL_PADDING
