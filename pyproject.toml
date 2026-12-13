@@ -5,6 +5,9 @@ description = "Plánovač zkušebny – Gantt rezervací zkušebních zařízen�
 authors = [
     { name = "Ypsilonx", email = "cibulect@seznam.cz" }
 ]
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "holidays>=0.110",

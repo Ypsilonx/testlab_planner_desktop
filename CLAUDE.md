@@ -12,6 +12,8 @@ Doména: python-uv (desktop-gui) + shared-folder-storage – obecná pravidla js
 - GUI po změně: screenshot skriptem v `.tmp/` (postup v desktop-gui referenci) nad `.devdata`, desktop i TV režim (`$env:PYTHONUTF8=1` kvůli výpisu diakritiky).
   Skript, který něco ukládá (dialog, přetažení), pouštět nad kopií (`.tmp/<x>data`) – jinak změní ukázková data.
 
+- Vydání verze (jen na pokyn): `version` v `pyproject.toml` = tag `vX.Y.Z`, sekce v `CHANGELOG.md` (z „Nevydáno“), `gh release create vX.Y.Z --prerelease --notes-file <sekce>`; před 1.0 vždy `--prerelease`. Screenshoty README v `docs/img/` (skript nad `.devdata`, po větší změně UI obnovit).
+
 ## Mapa projektu
 
 - `docs/specs/lab-scheduler.md` – specifikace (požadavky, datový model, struktura modulů kap. 6, otevřené otázky)
