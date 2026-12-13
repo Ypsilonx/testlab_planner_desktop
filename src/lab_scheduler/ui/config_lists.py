@@ -1,6 +1,6 @@
 """Konfigurační seznamy v UI: popis sloupců pro editor a ukládání se sloučením souběžné změny.
 
-`ConfigSaver` používá dialog Číselníky i rychlá změna stavu zařízení z levého sloupce Ganttu.
+`ConfigSaver` používá dialog Nastavení i rychlá změna stavu zařízení z levého sloupce Ganttu.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ class Column:
 
 @dataclass(frozen=True)
 class ListSpec:
-    """Jeden konfigurační seznam (záložka dialogu Číselníky)."""
+    """Jeden konfigurační seznam (záložka dialogu Nastavení)."""
 
     name: str  # klíč pro `Storage.load_config` / `Snapshot`
     title: str

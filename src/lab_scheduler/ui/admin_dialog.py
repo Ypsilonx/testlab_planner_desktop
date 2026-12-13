@@ -1,4 +1,4 @@
-"""Dialog Číselníky: správa zařízení, projektů, stavů provozu, účelů a osob (záložky s tabulkami).
+"""Dialog Nastavení: správa zařízení, projektů, stavů provozu, účelů a osob (záložky s tabulkami).
 
 Každá záložka edituje kopii seznamu; „Uložit“ pošle jen změněné seznamy přes `ConfigSaver`
 (souběžná cizí změna se sloučí po položkách). Položky se nemažou, jen vyřazují.
@@ -205,12 +205,12 @@ class ListEditor(QWidget):
 
 
 class AdminDialog(QDialog):
-    """Číselníky: záložka na každý seznam, uložení změněných seznamů najednou."""
+    """Nastavení: záložka na každý seznam, uložení změněných seznamů najednou."""
 
     def __init__(self, data: ds.DataService, snapshot: Snapshot, tab: str = "equipment", select_id: str = "",
                  parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Číselníky")
+        self.setWindowTitle("Nastavení")
         self.resize(760, 520)
         self._saver = ConfigSaver(data, self)
         self._pending = 0
@@ -279,7 +279,7 @@ class AdminDialog(QDialog):
         if self._pending:
             return
         if any(e.changed() for e in self.editors.values()) and QMessageBox.question(
-                self, "Zahodit změny?", "Číselníky obsahují neuložené změny. Zahodit je?") \
+                self, "Zahodit změny?", "Nastavení obsahuje neuložené změny. Zahodit je?") \
                 != QMessageBox.StandardButton.Yes:
             return
         super().reject()

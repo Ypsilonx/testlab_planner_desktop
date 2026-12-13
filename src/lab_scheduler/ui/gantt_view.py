@@ -164,6 +164,9 @@ class GanttView(QGraphicsView):
         weight = QFont.Weight.Bold if self.cfg.bold else QFont.Weight.Normal
         self.font_block = QFont("Segoe UI", self.cfg.font_pt, weight)
         self.font_label = QFont("Segoe UI", self.cfg.font_pt + 1, weight)
+        self.font_eq_name = QFont(config.LABEL_FONT, self.cfg.font_pt + 1,
+                                  QFont.Weight.Bold if self.cfg.bold else QFont.Weight.DemiBold)
+        self.font_eq_small = QFont("Segoe UI", max(self.cfg.font_pt - 1, 7))
         self.font_header = QFont("Segoe UI", max(self.cfg.font_pt - 1, 7), weight)
         self.card.set_style(self.cfg.font_pt, self.cfg.card_width)
         self.today_button.setFont(self.font_label)
@@ -498,7 +501,7 @@ class GanttView(QGraphicsView):
                 painter.fillRect(QRectF(rect.left(), top + row.top, rect.width(), row.height), QColor(config.ROW_ALT_BG))
 
         weekend = QColor(config.WEEKEND_BG)
-        weekend.setAlpha(170)
+        weekend.setAlpha(config.WEEKEND_ALPHA)
         holiday = QColor(config.HOLIDAY_BG)
         holiday.setAlpha(200)
         for i in days:
@@ -606,42 +609,75 @@ class GanttView(QGraphicsView):
         painter.drawText(label, Qt.AlignmentFlag.AlignCenter, text)
 
     def _draw_labels(self, painter: QPainter, dy: float) -> None:
-        """Levý sloupec: tečka stavu zařízení, název a vytížení dnes (např. 2/4)."""
+        """Levý sloupec: zařízení jako karty – kontrolka stavu, název na střed, kategorie, vytížení dnes."""
         cfg = self.cfg
         width = cfg.label_width
         height = self.viewport().height()
         painter.fillRect(QRectF(0, 0, width, height), QColor(config.LABEL_BG))
-        metrics = QFontMetrics(self.font_label)
-        dot = max(cfg.font_pt * 0.9, 8)
         for row in self.rows:
             y = cfg.header_height + row.top + dy
             if y > height or y + row.height < cfg.header_height:
                 continue
-            band = QRectF(0, y, width, row.height)
-            painter.setPen(QPen(QColor(config.GRID_DAY), 0))
-            painter.drawLine(band.bottomLeft(), band.bottomRight())
-
-            eq = row.equipment
-            center_y = y + min(row.height, cfg.slot_height + 2 * cfg.row_padding) / 2
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(config.EQUIPMENT_DOT[eq.status]))
-            painter.drawEllipse(QPointF(10 + dot / 2, center_y), dot / 2, dot / 2)
-
-            painter.setFont(self.font_label)
-            load_text = f"{row.load_today}/{eq.capacity}"
-            load_w = metrics.horizontalAdvance(load_text) + 8
-            overloaded = row.load_today > eq.capacity
-            painter.setPen(QColor(config.OVERLOAD_TEXT if overloaded else config.LABEL_TEXT))
-            text_h = metrics.height()
-            painter.drawText(QRectF(width - load_w - 6, center_y - text_h / 2, load_w, text_h),
-                             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, load_text)
-            name_x = 16 + dot
-            name = metrics.elidedText(eq.name, Qt.TextElideMode.ElideRight, int(width - name_x - load_w - 10))
-            painter.setPen(QColor(config.LABEL_TEXT))
-            painter.drawText(QRectF(name_x, center_y - text_h / 2, width, text_h),
-                             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, name)
+            m = config.LABEL_CARD_MARGIN
+            self._draw_label_card(painter, row, QRectF(m, y + m, width - 2 * m, row.height - 2 * m))
         painter.setPen(QPen(QColor(config.GRID_WEEK), 1))
         painter.drawLine(QPointF(width, 0), QPointF(width, height))
+
+    def _draw_label_card(self, painter: QPainter, row: RowLayout, card: QRectF) -> None:
+        """Jedna karta zařízení v levém sloupci (`card` = obdélník ve viewportu)."""
+        eq = row.equipment
+        painter.setPen(QPen(QColor(config.LABEL_CARD_BORDER), 1))
+        painter.setBrush(QColor(config.LABEL_CARD_BG))
+        painter.drawRoundedRect(card, 5, 5)
+
+        # kontrolka: plná tečka ve světlejším „svitu“ stejné barvy
+        dot = max(self.cfg.font_pt * 0.8, 7)
+        center = QPointF(card.left() + 6 + dot, card.center().y())
+        color = QColor(config.EQUIPMENT_DOT[eq.status])
+        glow = QColor(color)
+        glow.setAlpha(60)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(glow)
+        painter.drawEllipse(center, dot * 0.95, dot * 0.95)
+        painter.setBrush(color)
+        painter.drawEllipse(center, dot / 2, dot / 2)
+
+        # odznak vytížení dnes (např. 2/4), při přetížení červený
+        small = QFontMetrics(self.font_eq_small)
+        load_text = f"{row.load_today}/{eq.capacity}"
+        pill_w = small.horizontalAdvance(load_text) + 10
+        pill_h = small.height() + 2
+        pill = QRectF(card.right() - pill_w - 5, card.center().y() - pill_h / 2, pill_w, pill_h)
+        overloaded = row.load_today > eq.capacity
+        painter.setBrush(QColor(config.LOAD_PILL_FULL_BG if overloaded else config.LOAD_PILL_BG))
+        painter.drawRoundedRect(pill, pill_h / 2, pill_h / 2)
+        painter.setFont(self.font_eq_small)
+        painter.setPen(QColor(config.OVERLOAD_TEXT if overloaded else config.LABEL_TEXT))
+        painter.drawText(pill, Qt.AlignmentFlag.AlignCenter, load_text)
+
+        # název (zalomí se, pokud je karta dost vysoká) a pod ním kategorie, celé na střed
+        text_left = center.x() + dot + 4
+        text = QRectF(text_left, card.top() + 2, pill.left() - 4 - text_left, card.height() - 4)
+        metrics = QFontMetrics(self.font_eq_name)
+        flags = Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap
+        name_box = metrics.boundingRect(text.toRect(), flags, eq.name)
+        if name_box.height() > text.height():
+            name = metrics.elidedText(eq.name, Qt.TextElideMode.ElideRight, int(text.width()))
+            name_h = metrics.height()
+        else:
+            name, name_h = eq.name, name_box.height()
+        show_category = bool(eq.category) and name_h + small.height() <= text.height()
+        block_h = name_h + (small.height() if show_category else 0)
+        top = text.center().y() - block_h / 2
+        painter.setFont(self.font_eq_name)
+        painter.setPen(QColor(config.LABEL_TEXT))
+        painter.drawText(QRectF(text.left(), top, text.width(), name_h), flags, name)
+        if show_category:
+            painter.setFont(self.font_eq_small)
+            painter.setPen(QColor(config.CARD_MUTED))
+            painter.drawText(QRectF(text.left(), top + name_h, text.width(), small.height()),
+                             Qt.AlignmentFlag.AlignCenter,
+                             small.elidedText(eq.category, Qt.TextElideMode.ElideRight, int(text.width())))
 
     def _draw_header(self, painter: QPainter, scroll_x: float) -> None:
         """Hlavička: horní pás týdny (KW + měsíc), spodní pás dny; víkendy a dnešek zvýrazněné."""

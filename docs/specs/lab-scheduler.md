@@ -116,7 +116,7 @@ víkendy a státní svátky ČR podbarvené, červená čára „dnes“). Stavy
 - Dvojklik na blok = dialog testu (údaje testu + tabulka rezervací, komentáře); dvojklik / tažení přes prázdné
   dny nebo `Ctrl+N` = nový test nebo doplnění rezervace k existujícímu testu.
 - Pravé tlačítko: na bloku stav provozu, životní cyklus, složka, zrušení rezervace / testu; na názvu zařízení
-  jeho stav. „Číselníky…“ = zařízení, projekty, stavy provozu, účely, osoby (vyřazení místo mazání).
+  jeho stav. „Nastavení…“ = zařízení, projekty, stavy provozu, účely, osoby (vyřazení místo mazání).
 - **Ctrl+Z / Ctrl+Y** vrací / opakuje vlastní akce relace – nový zápis jen změněných polí přes zámek a verzi.
 - Souběžná změna: různá pole se sloučí, o kolizi stejného pole rozhodne uživatel; zámek / výpadek → „Zkusit znovu“.
 - Fáze 3: prohlížeč historie (audit), filtry a hledání, export do CSV, tmavý režim.
@@ -147,7 +147,7 @@ src/lab_scheduler/
     ├── popup_card.py, legend.py, side_panel.py             # karta po najetí, legenda ve vysouvacím panelu
     ├── test_dialog.py, reservation_table.py, test_picker.py, combos.py  # dialog testu a jeho části
     ├── block_menu.py, explorer.py                          # kontextové menu bloku, otevření složky
-    ├── admin_dialog.py, config_lists.py                    # Číselníky, ukládání seznamů se sloučením
+    ├── admin_dialog.py, config_lists.py                    # Nastavení (číselníky), ukládání seznamů se sloučením
     └── history.py, save_errors.py                          # Ctrl+Z / Ctrl+Y, hlášky při neúspěšném uložení
 tools/make_sample_data.py  # ukázková data do .devdata/
 tools/import_excel.py      # jednorázový import ze stávajícího Excelu (fáze 4)
@@ -161,7 +161,7 @@ Vše mimo `ui/` a `main.py` neimportuje Qt → testovatelné bez GUI.
 1. **Datová vrstva:** models, storage (zámek, verze, retry, archiv, audit), capacity + testy. ✅
    Prototyp Ganttu jen pro čtení (zobrazení, sync, zoom, Desktop/TV režim). ✅
 2. **Editace a správa:** svátky, zápisy ve vlákně, test s více rezervacemi, karta, dialogy, komentáře, drag & drop,
-   resize, konflikty v UI, Ctrl+Z, kontextová menu, Číselníky, TV jen pro čtení. ✅
+   resize, konflikty v UI, Ctrl+Z, kontextová menu, Nastavení, TV jen pro čtení. ✅
 3. **Přehled a pohodlí:** prohlížeč historie (audit), filtry a hledání, CSV export, správa adminů, tmavý režim.
 4. **Migrace a nasazení:** kompatibilita schématu mezi verzemi `.exe` (`schema_version` + migrace, zachování
    neznámých polí při uložení, starší klient nad novějšími daty jen čte), import z Excelu, `.exe`, pilotní

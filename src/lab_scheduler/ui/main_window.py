@@ -120,7 +120,7 @@ class MainWindow(QMainWindow):
         self.legend_action.setToolTip("Připnout / odepnout legendu (F2); bez připnutí se vysune najetím na pravý okraj")
         self.legend_action.setChecked(self.side.is_pinned())
         self.legend_action.toggled.connect(lambda checked: self.side.set_pinned(checked))
-        admin = QAction("Číselníky…", self)
+        admin = QAction("Nastavení…", self)
         admin.setToolTip("Zařízení, projekty, stavy provozu, účely a osoby")
         admin.triggered.connect(lambda: self.open_admin())
         for action in (new_test, today, zoom_in, zoom_out, admin, self.legend_action, self.tv_action):
@@ -229,7 +229,7 @@ class MainWindow(QMainWindow):
             build_block_menu(self, res).exec(global_pos)
 
     def _show_equipment_menu(self, equipment_id: str, global_pos: QPoint) -> None:
-        """Pravé tlačítko na názvu zařízení → rychlá změna stavu, úprava v Číselnících."""
+        """Pravé tlačítko na názvu zařízení → rychlá změna stavu, úprava v Nastavení."""
         snapshot = self.last_snapshot
         equipment = next((e for e in snapshot.equipment.items if e.id == equipment_id), None) if snapshot else None
         if equipment is None:
@@ -250,7 +250,7 @@ class MainWindow(QMainWindow):
         """Uloží nový stav jednoho zařízení (souběžné změny seznamu se sloučí)."""
         if status is EquipmentStatus.RETIRED and QMessageBox.question(
                 self, "Vyřadit zařízení", f"Vyřadit zařízení {equipment.name}? Zmizí z plánu, "
-                "rezervace zůstanou; vrátit jde v Číselníky… → Zařízení.") != QMessageBox.StandardButton.Yes:
+                "rezervace zůstanou; vrátit jde v Nastavení… → Zařízení.") != QMessageBox.StandardButton.Yes:
             return
         loaded = self.last_snapshot.equipment
         mine = [dataclasses.replace(e, status=status) if e.id == equipment.id else e for e in loaded.items]
@@ -258,7 +258,7 @@ class MainWindow(QMainWindow):
             f"{equipment.name}: {EQUIPMENT_STATUS_LABELS[status]}", 4000))
 
     def open_admin(self, tab: str = "equipment", select_id: str = "") -> None:
-        """Dialog Číselníky (jen při editaci, ne v TV režimu)."""
+        """Dialog Nastavení (jen při editaci, ne v TV režimu)."""
         if self.gantt.cfg.editable and self.last_snapshot:
             AdminDialog(self.data, self.last_snapshot, tab, select_id, self).exec()
 

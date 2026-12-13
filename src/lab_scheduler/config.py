@@ -22,7 +22,7 @@ class ViewConfig:
     slot_height: float = 20.0  # px na jeden slot (podřádek) zařízení
     row_padding: float = 3.0  # px nad a pod bloky v řádku zařízení
     header_height: float = 44.0  # výška hlavičky (týdny + dny)
-    label_width: float = 240.0  # šířka levého sloupce se zařízeními
+    label_width: float = 190.0  # šířka levého sloupce se zařízeními (dlouhé názvy se zalomí / zkrátí)
     font_pt: int = 9
     bold: bool = False
     weeks_before: int = 1  # kolik týdnů před dneškem ukázat po startu / tlačítkem „Dnes“
@@ -46,7 +46,7 @@ TV = ViewConfig(
     slot_height=30.0,
     row_padding=5.0,
     header_height=64.0,
-    label_width=320.0,
+    label_width=270.0,
     font_pt=15,
     bold=True,
     weeks_before=0,
@@ -63,7 +63,7 @@ RESIZE_EDGE_PX = 6  # jak blízko okraje bloku se tažením mění délka (u úz
 CARD_SHOW_DELAY_MS = 800  # zpoždění karty po najetí na blok
 CARD_HIDE_DELAY_MS = 00  # jak dlouho karta vydrží po odjetí myší (stihne se na ni přejet)
 UNDO_LIMIT = 50  # kolik posledních vlastních akcí jde vrátit (Ctrl+Z); jen v paměti relace
-ADMIN_TEXT_COLUMN_MIN = 130  # px, minimální šířka textových sloupců v Číselnících (kategorie, ikona)
+ADMIN_TEXT_COLUMN_MIN = 130  # px, minimální šířka textových sloupců v Nastavení (kategorie, ikona)
 SYNC_INTERVAL_MS = 5000  # jak často se kontroluje sdílená složka
 TIMELINE_WEEKS_BACK = 12  # rozsah časové osy kolem dneška (scroll)
 TIMELINE_WEEKS_AHEAD = 52
@@ -94,7 +94,8 @@ EQUIPMENT_DOT = {
 
 GRID_DAY = "#e6e7ec"
 GRID_WEEK = "#c5c8d2"
-WEEKEND_BG = "#f0f1f5"
+WEEKEND_BG = "#e3e7f0"  # víkend v plánu i v hlavičce
+WEEKEND_ALPHA = 255  # krytí víkendu v plánu (0–255; méně = prosvítá střídání řádků)
 HOLIDAY_BG = "#fbeee0"  # státní svátek (jemně teplejší než víkend)
 HOLIDAY_TEXT = "#b4531a"
 ROW_ALT_BG = "#fafbfd"
@@ -105,6 +106,13 @@ HEADER_BG = "#f7f8fa"
 HEADER_TEXT = "#30343c"
 LABEL_BG = "#ffffff"
 LABEL_TEXT = "#1f2328"
+# Levý sloupec: každé zařízení jako karta se stavovou kontrolkou a vytížením dnes
+LABEL_CARD_BG = "#f3f5f9"
+LABEL_CARD_BORDER = "#dde1ea"
+LABEL_CARD_MARGIN = 3.0  # px mezera karty od okrajů řádku
+LABEL_FONT = "Segoe UI Semibold"  # písmo názvu zařízení
+LOAD_PILL_BG = "#e2e8f0"  # odznak vytížení „1/4“
+LOAD_PILL_FULL_BG = "#fde2e2"  # odznak při přetížení (text OVERLOAD_TEXT)
 OVERLOAD_TEXT = "#d23c3c"
 
 SETTINGS_PATH = Path(os.environ.get("APPDATA", Path.home())) / "LabScheduler" / "settings.json"

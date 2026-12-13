@@ -37,7 +37,7 @@ Bez `--data-dir` se cesta ke sdílené složce bere z `%APPDATA%\LabScheduler\se
 | Přesun / změna délky | tažení bloku / jeho okraje (`Esc` zruší) |
 | Zpět / Znovu (vlastní úpravy této relace) | `Ctrl+Z` / `Ctrl+Y` |
 | Legenda | `F2` (připnout), najetí na pravý okraj (náhled) |
-| Zařízení, projekty, stavy, účely, osoby | tlačítko „Číselníky…“; stav zařízení i pravým tlačítkem na jeho názvu |
+| Zařízení, projekty, stavy, účely, osoby | tlačítko „Nastavení…“; stav zařízení i pravým tlačítkem na jeho názvu |
 
 ## Dokumentace
 
