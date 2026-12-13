@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date
 
 from factories import make_downtime
-from lab_scheduler.downtime import downtime_days, overlapping
+from lab_scheduler.downtime import downtime_days, overlap_text, overlapping
 
 
 def test_days_cover_whole_interval_only_for_listed_equipment():
@@ -30,3 +30,9 @@ def test_overlapping_includes_touching_edges():
     assert overlapping([dt], "eq_klima_01", date(2027, 1, 1), date(2027, 1, 9)) == [dt]
     assert overlapping([dt], "eq_klima_01", date(2026, 12, 14), date(2026, 12, 22)) == []
     assert overlapping([dt], "eq_solna_01", date(2026, 12, 20), date(2026, 12, 30)) == []
+
+
+def test_overlap_text_names_kinds_and_falls_back_for_unknown():
+    a = make_downtime(start_date=date(2026, 12, 23), end_date=date(2027, 1, 1))
+    b = make_downtime(id="dt_b", kind_id="dk_smazany", start_date=date(2027, 1, 5), end_date=date(2027, 1, 6))
+    assert overlap_text([a, b], {"dk_dovolena": "Dovolená"}) == "Dovolená 23.12.–01.01., Nedostupnost 05.01.–06.01."

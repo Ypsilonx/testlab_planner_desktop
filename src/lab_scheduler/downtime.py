@@ -29,3 +29,9 @@ def overlapping(downtimes: Iterable[Downtime], equipment_id: str, start: date, e
             if not d.cancelled and equipment_id in d.equipment_ids
             and d.start_date <= end and d.end_date >= start]
     return sorted(hits, key=lambda d: (d.start_date, d.id))
+
+
+def overlap_text(hits: Iterable[Downtime], kind_names: dict[str, str]) -> str:
+    """Popis zasažených nedostupností do upozornění, např. „Dovolená 23.12.–01.01., Servis 05.01.–06.01.“."""
+    return ", ".join(f"{kind_names.get(d.kind_id, 'Nedostupnost')} {d.start_date:%d.%m.}–{d.end_date:%d.%m.}"
+                     for d in hits)

@@ -14,6 +14,7 @@ from PySide6.QtWidgets import QLabel, QMainWindow, QMenu, QMessageBox, QScrollAr
 
 from lab_scheduler import config, undo
 from lab_scheduler.capacity import conflict_days
+from lab_scheduler.downtime import overlap_text, overlapping
 from lab_scheduler.editing import RESERVATION_FIELDS, TEST_FIELDS, changed_fields, merge_onto
 from lab_scheduler.models import (
     RESERVATION_FIELD_LABELS,
@@ -304,7 +305,7 @@ class MainWindow(QMainWindow):
         return test.title if test else "(neznámý test)"
 
     def _reschedule_test(self, res_id: str, equipment_id: str, start: date, end: date) -> None:
-        """Přetažený blok / okraj: při přetížení nebo nedostupném zařízení se zeptat, pak uložit."""
+        """Přetažený blok / okraj: při přetížení, poruše nebo nedostupnosti zařízení se zeptat, pak uložit."""
         snapshot = self.last_snapshot
         res = snapshot.reservations.get(res_id) if snapshot else None
         equipment = next((e for e in snapshot.equipment.items if e.id == equipment_id), None) if snapshot else None
@@ -318,6 +319,9 @@ class MainWindow(QMainWindow):
                 warnings.append(f"překročí kapacitu zařízení {equipment.name} ({len(over)} d)")
         if equipment.status in (EquipmentStatus.BROKEN, EquipmentStatus.MAINTENANCE):
             warnings.append(f"zařízení {equipment.name} je v poruše / údržbě")
+        if hits := overlapping(snapshot.downtimes.values(), equipment_id, start, end):
+            kinds = {k.id: k.name for k in snapshot.downtime_kinds.items}
+            warnings.append(f"zasáhne do nedostupnosti zařízení {equipment.name} ({overlap_text(hits, kinds)})")
         if warnings and QMessageBox.question(
             self, "Změnit termín testu?", f"Test „{self._test_title(res)}“ po změně " + " a ".join(warnings) + ".\n\nPřesto uložit?"
         ) != QMessageBox.StandardButton.Yes:

@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
 
 from lab_scheduler import config, undo
 from lab_scheduler.capacity import conflict_days
+from lab_scheduler.downtime import overlap_text, overlapping
 from lab_scheduler.editing import RecordEdit, merge_onto, validate_reservation, validate_test
 from lab_scheduler.models import (
     RESERVATION_FIELD_LABELS,
@@ -264,7 +265,7 @@ class TestDialog(QDialog):
         self.capacity_label.setVisible(bool(self.capacity_label.text()))
 
     def _warnings(self, candidates: list[Reservation]) -> list[str]:
-        """Přetížení zařízení (počítá i s ostatními řádky dialogu) a zařízení v poruše / údržbě."""
+        """Přetížení zařízení (počítá i s ostatními řádky dialogu), porucha / údržba a nedostupnost zařízení."""
         in_dialog = {r.id for r in candidates}
         active = [r for r in candidates if r.status is not ReservationStatus.CANCELLED]
         others = [r for r in self._snapshot.reservations.values()
@@ -281,6 +282,9 @@ class TestDialog(QDialog):
                                 f"ve dnech {shown}")
             if equipment.status in (EquipmentStatus.BROKEN, EquipmentStatus.MAINTENANCE):
                 warnings.append(f"⚠ Řádek {i}: {equipment.name} je v režimu{combos.EQUIPMENT_MARK[equipment.status][2:]}")
+            if hits := overlapping(self._snapshot.downtimes.values(), equipment.id, res.start_date, res.end_date):
+                kinds = {k.id: k.name for k in self._snapshot.downtime_kinds.items}
+                warnings.append(f"⚠ Řádek {i}: nedostupnost zařízení {equipment.name} – {overlap_text(hits, kinds)}")
         return warnings
 
     def _browse_folder(self) -> None:
