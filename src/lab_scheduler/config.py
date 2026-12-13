@@ -107,11 +107,11 @@ HEADER_TEXT = "#30343c"
 LABEL_BG = "#ffffff"
 LABEL_TEXT = "#1f2328"
 # Levý sloupec: každé zařízení jako karta se stavovou kontrolkou a vytížením dnes
-LABEL_CARD_BG = "#f3f5f9"
-LABEL_CARD_BORDER = "#dde1ea"
+LABEL_CARD_BG = "#e8ecf3"
+LABEL_CARD_BORDER = "#c3cad8"
 LABEL_CARD_MARGIN = 3.0  # px mezera karty od okrajů řádku
 LABEL_FONT = "Segoe UI Semibold"  # písmo názvu zařízení
-LOAD_PILL_BG = "#e2e8f0"  # odznak vytížení „1/4“
+LOAD_PILL_BG = "#ffffff"  # odznak vytížení „1/4“
 LOAD_PILL_FULL_BG = "#fde2e2"  # odznak při přetížení (text OVERLOAD_TEXT)
 OVERLOAD_TEXT = "#d23c3c"
 

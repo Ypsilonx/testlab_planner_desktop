@@ -61,6 +61,7 @@ class GanttView(QGraphicsView):
     reschedule_requested = Signal(str, str, object, object)  # id rezervace, equipment_id, nový začátek, nový konec
     menu_requested = Signal(str, QPoint)  # id rezervace, kde otevřít kontextové menu (globální souřadnice)
     equipment_menu_requested = Signal(str, QPoint)  # id zařízení (pravé tlačítko v levém sloupci)
+    equipment_edit_requested = Signal(str)  # id zařízení (dvojklik v levém sloupci)
 
     def __init__(self, cfg: ViewConfig, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -317,7 +318,7 @@ class GanttView(QGraphicsView):
         super().mouseReleaseEvent(event)
 
     def mouseDoubleClickEvent(self, event) -> None:  # noqa: N802 – Qt API
-        """Dvojklik na blok = úprava, na prázdné místo = nový test na ten den."""
+        """Dvojklik na blok = úprava, na prázdné místo = nový test na ten den, na zařízení = jeho úprava."""
         pos = event.position().toPoint()
         if not self.cfg.editable or event.button() != Qt.MouseButton.LeftButton:
             return
@@ -325,7 +326,9 @@ class GanttView(QGraphicsView):
         if self._drag is not None:
             self._drag = None
             self._end_drag_view()
-        if item := self._item_at(pos):
+        if row := self._label_row_at(pos):
+            self.equipment_edit_requested.emit(row.equipment.id)
+        elif item := self._item_at(pos):
             self.card.hide_now()
             self.edit_requested.emit(item.res.id)
         elif cell := self._cell_at(pos):
