@@ -9,7 +9,8 @@ Krátký přehled pro toho, kdo bude aplikaci opravovat nebo rozšiřovat. Detai
 GUI vlákno                     pracovní vlákno (QThread)          sdílená složka (SMB)
 ──────────────────────         ───────────────────────────        ─────────────────────
 MainWindow ── QTimer 5 s ──▶   DataService → _Worker.poll()
-  │                              DirectoryScanner.scan()  ──▶     reservations\res_*.json, tests\test_*.json
+  │                              DirectoryScanner.scan()  ──▶     reservations\res_*.json, tests\test_*.json,
+  │                                                               downtimes\dt_*.json
   │                              Storage.load_snapshot()  ──▶     config\*.json
 GanttView ◀── data_loaded ──   (při změně načte vše)
   layout.build_rows()
@@ -24,7 +25,9 @@ ConfigSaver (save/create/update/save_config)
 ```
 
 - **Bez Qt** (testovatelné, `tests/`): `models`, `serialization`, `fsio`, `audit`, `storage`, `sync`, `capacity`,
-  `holidays`, `editing`, `undo`, `config_edit`, `ui/layout.py`.
+  `holidays`, `editing`, `undo`, `config_edit`, `downtime`, `ui/layout.py`.
+- **Nedostupnosti** se ukládají hned po jedné přes `ui/downtime_dialog.DowntimeSaver` (ne přes Ctrl+Z);
+  starší datová složka bez `downtimes/` si ji worker při prvním syncu založí (bez `parents` – špatná cesta nic nevytvoří).
 - **Zápisy mimo dialog** (přetažení, kontextové menu, Ctrl+Z) jdou přes `MainWindow.quick_save` / `quick_edit`:
   jen změněná pole nad načtenou verzí, při konfliktu `editing.merge_onto`, výsledek do historie `ui/history.py`.
 - **S Qt:** `main.py`, `ui/*` kromě `layout.py`. GUI nikdy nesahá na disk přímo, jen přes signály workeru.
@@ -52,7 +55,7 @@ ConfigSaver (save/create/update/save_config)
 |---|---|
 | Rozměry, písma, barvy, interval syncu, rozsah osy, zpoždění karty, počet kroků Ctrl+Z | `src/lab_scheduler/config.py` |
 | Retry, timeout a stáří zámku | `src/lab_scheduler/fsio.py` (konstanty nahoře) |
-| Po kolika dnech archivovat hotové testy | `Storage.archive_finished(after_days=14)` |
+| Po kolika dnech archivovat hotové testy a skončené / smazané nedostupnosti | `Storage.archive_finished(after_days=14)` |
 | Ukázková zařízení a data | `tools/make_sample_data.py` (konstanty nahoře) |
 
 ## Známá omezení

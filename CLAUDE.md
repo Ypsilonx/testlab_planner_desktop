@@ -10,11 +10,13 @@ Doména: python-uv (desktop-gui) + shared-folder-storage – obecná pravidla js
 - Testy: `$env:PYTHONUTF8=1; uv run pytest tests/<soubor>` (továrny dat: `tests/factories.py`)
 - Ukázková data: `uv run python tools/make_sample_data.py` → `.devdata/` (po změně schématu vygenerovat znovu)
 - GUI po změně: screenshot skriptem v `.tmp/` (postup v desktop-gui referenci) nad `.devdata`, desktop i TV režim.
+  Skript, který něco ukládá (dialog, přetažení), pouštět nad kopií (`.tmp/<x>data`) – jinak změní ukázková data.
 
 ## Mapa projektu
 
 - `docs/specs/lab-scheduler.md` – specifikace (požadavky, datový model, struktura modulů kap. 6, otevřené otázky)
 - `docs/specs/test-a-rezervace.md` – návrh test + více rezervací (osoby, účely)
+- `docs/specs/nedostupnost.md` – nedostupnost zařízení (dovolená, kalibrace, servis), nápověda F1
 - `docs/architecture.md` – tok dat mezi vlákny, záruky při souběhu/výpadku, laditelné parametry
 - `docs/plans/` – plán aktuální fáze (po dokončení se maže; po fázi 2 prázdné)
 - `src/lab_scheduler/` – aplikace; `ui/` jediné místo s Qt (kromě `main.py`)

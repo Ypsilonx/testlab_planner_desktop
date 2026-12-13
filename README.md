@@ -2,7 +2,7 @@
 
 Desktopová aplikace pro plánování testů a rezervace zkušebních zařízení. Nahrazuje sdílený Excel: Ganttův diagram, kontrola kapacit, historie změn a souběžná práce více uživatelů nad sdílenou síťovou složkou, bez serveru a bez internetu.
 
-Stav: ve vývoji – prototyp zobrazení (jen pro čtení), editace se připravuje.
+Stav: ve vývoji – funkční prototyp (editace, souběžná práce, nedostupnost zařízení, TV režim); před pilotem.
 
 ## Spuštění (vývoj)
 
@@ -29,7 +29,7 @@ Bez `--data-dir` se cesta ke sdílené složce bere z `%APPDATA%\LabScheduler\se
 | Posun v čase | vodorovný posuvník, `Shift` + kolečko |
 | Zoom časové osy | `Ctrl` + kolečko, `Ctrl` + `+` / `-` |
 | Skok na dnešek | `Home` |
-| TV režim (celá obrazovka, velké písmo) | `F11` |
+| TV režim (celá obrazovka, velké písmo, jen pro čtení) | `F11`; posun plánu tažením myší kdekoli |
 | Detail testu | najetí myší na blok |
 | Nový test / rezervace | `Ctrl+N`, dvojklik nebo tažení přes prázdné dny v řádku zařízení |
 | Úprava testu | dvojklik na blok |
@@ -37,7 +37,9 @@ Bez `--data-dir` se cesta ke sdílené složce bere z `%APPDATA%\LabScheduler\se
 | Přesun / změna délky | tažení bloku / jeho okraje (`Esc` zruší) |
 | Zpět / Znovu (vlastní úpravy této relace) | `Ctrl+Z` / `Ctrl+Y` |
 | Legenda | `F2` (připnout), najetí na pravý okraj (náhled) |
-| Zařízení, projekty, stavy, účely, osoby | tlačítko „Nastavení…“; stav zařízení i pravým tlačítkem na jeho názvu |
+| Nedostupnost zařízení (dovolená, kalibrace, servis …) | tažení přes víc řádků, `Shift` + tažení v jednom řádku, pravé tlačítko na zařízení; úprava / smazání pravým tlačítkem na podbarveném dni |
+| Zařízení, projekty, stavy, účely, osoby, druhy nedostupnosti | tlačítko „Nastavení…“, dvojklik na zařízení; stav zařízení i pravým tlačítkem na jeho názvu |
+| Nápověda (ovládání, zkratky, barvy) | `F1` |
 
 ## Dokumentace
 

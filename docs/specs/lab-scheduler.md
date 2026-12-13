@@ -45,8 +45,8 @@ Obecná pravidla tohoto vzoru jsou ve skillu `shared-folder-storage`. Tok dat a 
    s exponenciálním backoffem s náhodným rozptylem (až 10 pokusů, celkem ~2–3 s), teprve pak hlásí chybu.
 4. **Slučitelné změny bez konfliktu:** přidání komentáře se při změně verze automaticky zopakuje nad čerstvými
    daty (načti → připoj → zapiš), uživatel nic neřeší.
-5. **Sync:** pracovní vlákno (ne GUI vlákno – SMB umí zamrznout) každých 5 s projde `reservations/`, `tests/`
-   přes `os.scandir()` a porovná `(mtime_ns, size)` s minulým během; sleduje i `config/equipment.json`.
+5. **Sync:** pracovní vlákno (ne GUI vlákno – SMB umí zamrznout) každých 5 s projde `reservations/`, `tests/`,
+   `downtimes/` přes `os.scandir()` a porovná `(mtime_ns, size)` s minulým během; sleduje i `config/*.json`.
    Při jakékoli změně načte všechna aktivní data znovu (desítky až stovky souborů = ms) a pošle je signálem
    do GUI. Kvůli cache metadat SMB klienta (`DirectoryCacheLifetime`, výchozí 10 s) je reálné zpoždění změn
    mezi klienty až ~10–15 s – akceptováno.
@@ -71,6 +71,11 @@ ho skryje z Ganttu.
 (`purposes.json`: Hlavní test, Měření před/během/po, Klima, Kondicionování, Vizuální kontrola) a **osoby**
 (`people.json`: `id`, `name`, `active`) stejně. Všechny konfigurační seznamy mají verzi, zámek a audit
 (`Storage.save_config`).
+
+**Nedostupnost** (`downtimes/dt_<id>.json`, návrh v `docs/specs/nedostupnost.md`): `id`, `version`,
+`equipment_ids[]`, `start_date`, `end_date` (včetně), `kind_id`, `note`, `cancelled` (smazání z UI), `owner`,
+`updated_at`, `updated_by`. **Druhy nedostupnosti** (`downtime_kinds.json`): `id`, `name`, `color`, `active`
+(výchozí Dovolená, Kalibrace, Servis). Test do nedostupnosti jde naplánovat – jen upozornění.
 
 **Test** (`tests/test_<id>.json`, návrh v `docs/specs/test-a-rezervace.md`): `id`, `version`, `title`, `project_id`,
 `requester` (žadatel), `processor` (zpracovatel), `order_number`, `samples`, `procedure`, `data_folder` (UNC), `note`,
@@ -119,6 +124,9 @@ víkendy a státní svátky ČR podbarvené, červená čára „dnes“). Stavy
   jeho stav. „Nastavení…“ = zařízení, projekty, stavy provozu, účely, osoby (vyřazení místo mazání).
 - **Ctrl+Z / Ctrl+Y** vrací / opakuje vlastní akce relace – nový zápis jen změněných polí přes zámek a verzi.
 - Souběžná změna: různá pole se sloučí, o kolizi stejného pole rozhodne uživatel; zámek / výpadek → „Zkusit znovu“.
+- **Nedostupnost zařízení:** podbarvení dnů barvou druhu + pruh nahoře řádku (jako přetížení; to má přednost).
+  Zadání tažením přes víc řádků, `Shift`+tažením, z menu zařízení nebo v Nastavení → Nedostupnost.
+- Dvojklik na zařízení = jeho úprava v Nastavení; `F1` = nápověda; TV: posun plánu tažením kdekoli.
 - Fáze 3: prohlížeč historie (audit), filtry a hledání, export do CSV, tmavý režim.
 
 ## 6. Struktura
@@ -138,6 +146,7 @@ src/lab_scheduler/
 ├── editing.py           # změněná pole, sloučení se souběžnou změnou, validace dialogu
 ├── undo.py              # historie Zpět / Znovu (jen změněná pole před/po)
 ├── config_edit.py       # slučování konfiguračních seznamů po položkách
+├── downtime.py          # nedostupné dny zařízení, překryv s plánovaným testem
 └── ui/
     ├── main_window.py   # okno, lišta, stavový řádek, rychlé zápisy (přetažení, menu)
     ├── data_service.py  # synchronizace i zápisy ve vlákně, výsledky signály
@@ -148,6 +157,8 @@ src/lab_scheduler/
     ├── test_dialog.py, reservation_table.py, test_picker.py, combos.py  # dialog testu a jeho části
     ├── block_menu.py, explorer.py                          # kontextové menu bloku, otevření složky
     ├── admin_dialog.py, config_lists.py                    # Nastavení (číselníky), ukládání seznamů se sloučením
+    ├── downtime_dialog.py, downtime_list.py                # nedostupnost: dialog, ukládání, záložka v Nastavení
+    ├── help_dialog.py                                      # nápověda F1
     └── history.py, save_errors.py                          # Ctrl+Z / Ctrl+Y, hlášky při neúspěšném uložení
 tools/make_sample_data.py  # ukázková data do .devdata/
 tools/import_excel.py      # jednorázový import ze stávajícího Excelu (fáze 4)
@@ -162,6 +173,7 @@ Vše mimo `ui/` a `main.py` neimportuje Qt → testovatelné bez GUI.
    Prototyp Ganttu jen pro čtení (zobrazení, sync, zoom, Desktop/TV režim). ✅
 2. **Editace a správa:** svátky, zápisy ve vlákně, test s více rezervacemi, karta, dialogy, komentáře, drag & drop,
    resize, konflikty v UI, Ctrl+Z, kontextová menu, Nastavení, TV jen pro čtení. ✅
+   Doladění: nedostupnost zařízení, karty zařízení, nápověda F1, posun v TV. ✅
 3. **Přehled a pohodlí:** prohlížeč historie (audit), filtry a hledání, CSV export, správa adminů, tmavý režim.
 4. **Migrace a nasazení:** kompatibilita schématu mezi verzemi `.exe` (`schema_version` + migrace, zachování
    neznámých polí při uložení, starší klient nad novějšími daty jen čte), import z Excelu, `.exe`, pilotní
