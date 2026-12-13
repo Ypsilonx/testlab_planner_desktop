@@ -150,6 +150,7 @@ src/lab_scheduler/
 ├── undo.py              # historie Zpět / Znovu (jen změněná pole před/po)
 ├── config_edit.py       # slučování konfiguračních seznamů po položkách
 ├── downtime.py          # nedostupné dny zařízení, překryv s plánovaným testem
+├── day_schedule.py      # rozvrh dne hodinových zařízení: rezervace dne, souběh v čase, podřádky
 ├── stats.py             # statistiky: kategorie dnů, vytížení, tabulky přehledu (+ archiv)
 ├── stats_excel.py       # export statistik do Excelu (openpyxl)
 └── ui/
@@ -157,6 +158,8 @@ src/lab_scheduler/
     ├── data_service.py  # synchronizace i zápisy ve vlákně, výsledky signály
     ├── layout.py        # rozvržení řádků Ganttu (bez Qt)
     ├── gantt_view.py    # QGraphicsView: mřížka, hlavička a sloupec, zoom, tažení, menu
+    ├── equipment_card.py                                   # karta zařízení v levém sloupci (+ tlačítko ⏱ Rozvrh dne)
+    ├── day_view.py, day_axis.py, day_details.py            # rozvrh dne po čtvrthodinách: pohled, nerovnoměrná osa, panel detailů
     ├── reservation_item.py, block_style.py, block_info.py  # blok rezervace: vzhled, údaje testu
     ├── popup_card.py, legend.py, side_panel.py             # karta po najetí, legenda ve vysouvacím panelu
     ├── test_dialog.py, reservation_table.py, test_picker.py, combos.py  # dialog testu a jeho části

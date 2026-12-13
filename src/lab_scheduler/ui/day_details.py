@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QFrame, QLabel, QScrollArea, QVBoxLayout, QWidget
@@ -42,8 +44,8 @@ class DetailPanel(QScrollArea):
         self._opener.failed.connect(self.folder_failed)
         self.show_info(None)
 
-    def show_info(self, info: BlockInfo | None) -> None:
-        """Ukáže detaily rezervace `info`; None = nápověda, jak test vybrat."""
+    def show_info(self, info: BlockInfo | None, day: date | None = None) -> None:
+        """Ukáže detaily rezervace `info` (`day` = zobrazený den kvůli času); None = nápověda, jak test vybrat."""
         if info is None:
             self._folder = ""
             self._label.setText(f"<span style='color:{config.CARD_MUTED}'>"
@@ -51,7 +53,7 @@ class DetailPanel(QScrollArea):
                                 + "</span>")
             return
         self._folder = info.test.data_folder if info.test else ""
-        self._label.setText(card_html(info, link=True))
+        self._label.setText(card_html(info, link=True, day=day))
 
     def _on_link(self, href: str) -> None:
         """Klik na odkaz složky s daty: otevře ji v Průzkumníku (na pozadí)."""

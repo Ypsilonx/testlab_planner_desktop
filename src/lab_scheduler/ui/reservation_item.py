@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QGraphicsItem, QStyleOptionGraphicsItem, QWidget
@@ -83,6 +85,11 @@ class ReservationItem(QGraphicsItem):
         view = views[0]
         return view.horizontalScrollBar().value() + view.cfg.label_width
 
-    def card(self, link: bool) -> tuple[str, str]:
-        """Obsah karty s detaily: (html, cesta ke složce)."""
-        return card_html(self.info, link), self.info.test.data_folder if self.info.test else ""
+    def card(self, link: bool, day: date | None = None) -> tuple[str, str]:
+        """Obsah karty s detaily: (html, cesta ke složce); `day` = den pod myší (čas v rozvrhu dne)."""
+        return card_html(self.info, link, day), self.info.test.data_folder if self.info.test else ""
+
+    def card_key(self, day: date) -> str:
+        """Klíč karty: u vícedenní rozvržené rezervace i den – přejetí na jiný den kartu přepíše (jiný čas)."""
+        res = self.res
+        return f"{res.id}@{day.isoformat()}" if res.day_times and res.start_date != res.end_date else res.id

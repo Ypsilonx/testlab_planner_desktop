@@ -39,11 +39,12 @@ Bez `--data-dir` se cesta ke sdílené složce bere z `%APPDATA%\LabScheduler\se
 | Stav provozu, životní cyklus, složka s daty, zrušení | pravé tlačítko na bloku |
 | Přesun / změna délky | tažení bloku / jeho okraje (`Esc` zruší) |
 | Zpět / Znovu (vlastní úpravy této relace) | `Ctrl+Z` / `Ctrl+Y` |
+| Rozvrh dne po čtvrthodinách (zařízení s volbou „Po hodinách“, např. měřicí pracoviště) | tlačítko „⏱ Rozvrh dne“ v kartě zařízení; čas přidělit tažením z pruhu „Nerozvrženo“, posun / délka tažením, nový test tažením nebo dvojklikem do prázdna; `Esc` / „← Plán“ zpět |
 | Legenda | `F2` (připnout), najetí na pravý okraj (náhled) |
 | Nedostupnost zařízení (dovolená, kalibrace, servis …) | tažení přes víc řádků, `Shift` + tažení v jednom řádku, pravé tlačítko na zařízení; úprava / smazání pravým tlačítkem na podbarveném dni |
 | Zařízení, projekty, stavy, účely, osoby, druhy nedostupnosti | tlačítko „Nastavení…“, dvojklik na zařízení; stav zařízení i pravým tlačítkem na jeho názvu |
 | Statistiky za období do Excelu / PDF (testy, čísla testů, provoz a vytížení zařízení, nedostupnosti) | tlačítko „Statistiky…“ |
-| Nápověda (ovládání, zkratky, barvy, význam statistik) | `F1` |
+| Nápověda (ovládání, zkratky, barvy, rozvrh dne, TV, význam statistik) | `F1` |
 
 ## Jazyk a svátky
 

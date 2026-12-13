@@ -25,7 +25,8 @@ ConfigSaver (save/create/update/save_config)
 ```
 
 - **Bez Qt** (testovatelné, `tests/`): `models`, `serialization`, `fsio`, `audit`, `storage`, `sync`, `capacity`,
-  `i18n`, `lab_calendar`, `editing`, `undo`, `config_edit`, `downtime`, `stats`, `stats_excel`, `ui/layout.py`.
+  `i18n`, `lab_calendar`, `editing`, `undo`, `config_edit`, `downtime`, `stats`, `stats_excel`, `day_schedule`,
+  `ui/layout.py`, `ui/day_axis.py`.
 - **Statistiky** (`ui/stats_dialog.py`): cesta z `QFileDialog` → `DataService.compute_stats` (worker načte snapshot
   + `archive/<rok>/` a spočítá `stats.compute`) → `stats_ready` → soubor v paměti (`stats_excel.xlsx_bytes`,
   PDF `ui/stats_pdf.pdf_bytes` – v GUI vlákně kvůli fontům) → `DataService.write_file` → `Storage.write_export`
@@ -34,6 +35,9 @@ ConfigSaver (save/create/update/save_config)
   starší datová složka bez `downtimes/` si ji worker při prvním syncu založí (bez `parents` – špatná cesta nic nevytvoří).
 - **Zápisy mimo dialog** (přetažení, kontextové menu, Ctrl+Z) jdou přes `MainWindow.quick_save` / `quick_edit`:
   jen změněná pole nad načtenou verzí, při konfliktu `editing.merge_onto`, výsledek do historie `ui/history.py`.
+- **Rozvrh dne** (`ui/day_view.py`, jen zařízení `hourly`) nic neukládá sám: `time_requested` → `MainWindow._set_day_time`
+  → `quick_edit` s celým polem `Reservation.day_times`; `create_requested` → stejný dialog nového testu jako z Ganttu.
+  Nová data během tažení se odloží a použijí až po puštění (blok neuskočí pod rukou).
 - **S Qt:** `main.py`, `ui/*` kromě `layout.py`. GUI nikdy nesahá na disk přímo, jen přes signály workeru.
 
 ## Záruky a co se stane, když…
@@ -58,6 +62,7 @@ ConfigSaver (save/create/update/save_config)
 | Co | Kde |
 |---|---|
 | Rozměry, písma, barvy, interval syncu, rozsah osy, zpoždění karty, počet kroků Ctrl+Z | `src/lab_scheduler/config.py` |
+| Rozvrh dne: širší pracovní doba (6–14), krok a výchozí délka, šířky; přiblížení v TV | `config.py` → `DAY_VIEW`, `TV_ZOOM_DAYS`, `TV.fit_days` / `days_before` |
 | Retry, timeout a stáří zámku | `src/lab_scheduler/fsio.py` (konstanty nahoře) |
 | Po kolika dnech archivovat hotové testy a skončené / smazané nedostupnosti | `Storage.archive_finished(after_days=14)` |
 | Ukázková zařízení a data | `tools/make_sample_data.py` (konstanty nahoře) |
@@ -71,4 +76,7 @@ ConfigSaver (save/create/update/save_config)
 - Změny od ostatních se kvůli cache SMB klienta projeví až za ~10–15 s.
 - Rozvržení do podřádků je jednoduché (podle začátku): test může „přetéct“ pod řádek, i když se součtem slotů
   vejde (fragmentace). Červeně se značí jen skutečné přetížení.
+- Hlavní Gantt počítá obsazení hodinových zařízení po dnech (součet slotů), souběh v čase hlídá jen rozvrh dne
+  a dialog testu – kapacitu měřicích zařízení je proto potřeba nastavit podle počtu měření za den.
+- Souběžná úprava času dvou různých dnů téže vícedenní rezervace = kolize pole `day_times` (dotaz jako u jiných polí).
 - Skutečné chování na síťovém disku (zpoždění, retry, zámky po pádu) se ověří až v pilotu (fáze 4).

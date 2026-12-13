@@ -19,6 +19,7 @@ Doména: python-uv (desktop-gui) + shared-folder-storage – obecná pravidla js
 - `docs/specs/nedostupnost.md` – nedostupnost zařízení (dovolená, kalibrace, servis), nápověda F1
 - `docs/specs/statistiky.md` – statistiky a export (kategorie dnů, vytížení, Excel / PDF)
 - `docs/specs/vicejazycnost.md` – jazyk rozhraní CZ / EN / DE (gettext), svátky podle země laboratoře
+- `docs/specs/hodinovy-rezim.md` – rozvrh dne po čtvrthodinách pro zařízení „Po hodinách“ (`Reservation.day_times`)
 - `docs/architecture.md` – tok dat mezi vlákny, záruky při souběhu/výpadku, laditelné parametry
 - `docs/plans/` – plán aktuální fáze (vzniká s plánem, po dokončení se maže i se složkou)
 - `src/lab_scheduler/` – aplikace; `ui/` jediné místo s Qt (kromě `main.py`)

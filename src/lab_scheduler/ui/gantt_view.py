@@ -304,8 +304,10 @@ class GanttView(QGraphicsView):
         self._place_today_button()
         self._highlight_test(self._hover_test)
         # otevřená karta dostane čerstvá data (nebo se zavře, když test zmizel)
-        shown = self._items.get(self.card.current_key or "")
-        self.card.refresh((lambda: shown.card(self.cfg.card_link)) if shown else None)
+        res_id, _sep, day = (self.card.current_key or "").partition("@")
+        shown = self._items.get(res_id)
+        day = date.fromisoformat(day) if day else shown.res.start_date if shown else None
+        self.card.refresh((lambda: shown.card(self.cfg.card_link, day)) if shown else None)
         self.viewport().update()
 
     def _place_today_button(self) -> None:
@@ -512,7 +514,9 @@ class GanttView(QGraphicsView):
         if item is None:
             self.card.unhover()
         else:
-            self.card.hover(item.res.id, lambda: item.card(self.cfg.card_link), event.globalPosition().toPoint())
+            day = self._day_at_scene_x(self.mapToScene(event.position().toPoint()).x())
+            self.card.hover(item.card_key(day), lambda: item.card(self.cfg.card_link, day),
+                            event.globalPosition().toPoint())
 
     def keyPressEvent(self, event) -> None:  # noqa: N802 – Qt API
         """Esc zruší přetahování i výběr dnů."""

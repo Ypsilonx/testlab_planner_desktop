@@ -8,6 +8,7 @@ uživatel přejede myší – kvůli klikacímu odkazu na složku s daty.
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import date
 from html import escape
 
 from PySide6.QtCore import QPoint, Qt, QTimer, Signal
@@ -15,6 +16,7 @@ from PySide6.QtGui import QFont, QGuiApplication
 from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout
 
 from lab_scheduler import config
+from lab_scheduler.day_schedule import fmt_time
 from lab_scheduler.i18n import _, fmt_date, fmt_range, plural
 from lab_scheduler.models import TEST_FIELD_LABELS, ReservationStatus
 from lab_scheduler.ui.block_info import BlockInfo
@@ -148,8 +150,11 @@ class PopupCard(QFrame):
         self._hide_timer.start()
 
 
-def card_html(info: BlockInfo, link: bool) -> str:
-    """HTML obsah karty rezervace a jejího testu; `link=False` (TV) zobrazí cestu ke složce jen jako text."""
+def card_html(info: BlockInfo, link: bool, day: date | None = None) -> str:
+    """HTML obsah karty rezervace a jejího testu; `link=False` (TV) zobrazí cestu ke složce jen jako text.
+
+    `day` = den pod myší / zobrazený v rozvrhu: má-li v něm rezervace čas (hodinové zařízení), ukáže se.
+    """
     res, test, project = info.res, info.test, info.project
     days = (res.end_date - res.start_date).days + 1
     color = project.color if project else config.NO_PROJECT_FILL
@@ -166,6 +171,11 @@ def card_html(info: BlockInfo, link: bool) -> str:
         (_("Termín"), f"{fmt_range(res.start_date, res.end_date)} ({_('{n} d').format(n=days)})"),
         (_("Stav"), status),
     ]
+    if day is not None and (span := res.day_times.get(day)):
+        when = f"{fmt_time(span.start)}–{fmt_time(span.end)}"
+        if res.start_date != res.end_date:  # vícedenní: čas platí jen pro den pod myší
+            when = f"{fmt_date(day, 'short')} {when}"
+        rows.insert(4, (_("Čas"), when))
     if res.responsible:
         rows.append((_("Odpovědná osoba"), escape(info.person(res.responsible))))
     if res.note:

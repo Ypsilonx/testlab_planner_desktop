@@ -1,4 +1,4 @@
-"""Nápověda (F1): ovládání myší, klávesové zkratky, barvy a značky, TV režim.
+"""Nápověda (F1): ovládání myší, klávesové zkratky, barvy a značky, rozvrh dne, TV režim, statistiky.
 
 Zkratky akcí lišty se čtou přímo z `QAction` okna, takže nápověda nezastará při změně zkratky.
 Ovládání bez akce (myš, kolečko, Esc, Shift+tažení) je popsané ručně v `_MOUSE` a `_EXTRA_KEYS`
@@ -28,6 +28,8 @@ _MOUSE = [
     (_("Najetí na blok"), _("Karta s detaily testu; obrys zvýrazní ostatní rezervace téhož testu")),
     (_("Dvojklik na zařízení (levý sloupec)"), _("Úprava zařízení v Nastavení")),
     (_("Pravé tlačítko na zařízení"), _("Rychlá změna stavu, přidání nedostupnosti, úprava zařízení")),
+    (_("Tlačítko ⏱ Rozvrh dne v kartě zařízení"), _("Rozvrh po hodinách pro zařízení „Po hodinách“ "
+     "(viz záložka Rozvrh dne)")),
     (_("Pravé tlačítko na podbarveném dni"), _("Úprava / smazání nedostupnosti")),
     (_("Najetí na podbarvený den / hlavičku"), _("Tooltip s nedostupností / datem, týdnem a svátkem")),
     (_("Ctrl + kolečko"), _("Přiblížit / oddálit časovou osu")),
@@ -76,6 +78,28 @@ F5 načte data hned.</li>
 </ul>
 """)
 
+_DAY = _("""
+<p>Zařízení s volbou <b>„Po hodinách“</b> (Nastavení → Zařízení) – typicky měřicí pracoviště s krátkými
+měřeními – mají v kartě v levém sloupci tlačítko <b>⏱ Rozvrh dne</b>. Otevře rozvrh jednoho dne
+po čtvrthodinách; vpravo jsou detaily a poznámky vybraného testu.</p>
+<ul>
+<li><b>Nerozvrženo</b> (žlutý pruh nahoře) = rezervace toho dne bez přiděleného času.</li>
+<li><b>Tažení z pruhu na osu</b> přidělí čas (výchozí 1 h), <b>tažení bloku</b> ho posune,
+    <b>tažení okraje</b> změní délku – vše po 15 minutách.</li>
+<li><b>Tažení přes prázdné místo</b> nebo <b>dvojklik</b> do prázdna = nový test s tímto časem.</li>
+<li><b>Klik na blok</b> ukáže detaily vpravo, <b>dvojklik</b> otevře dialog testu, <b>pravé tlačítko</b>
+    nabídne „Zrušit čas“ (blok se vrátí do pruhu).</li>
+<li><b>Červená plocha</b> = v tu dobu běží víc měření, než má zařízení slotů; počítají se jen rozvržené.</li>
+<li>Úseky 6–14 h jsou širší (hlavní pracovní doba), zbytek dne je zúžený a šedý.</li>
+<li>Přepínač <b>Včera / Dnes / Zítra / Pozítří</b> a výběr zařízení jsou nahoře;
+    <b>← Plán</b> nebo Esc vrátí hlavní plán. Ctrl+Z vrátí poslední změnu.</li>
+<li>Jednodenní rezervaci jde čas zadat i v dialogu testu (sloupec <b>Čas</b>); v hlavním plánu
+    ho ukáže karta po najetí na blok.</li>
+</ul>
+<p>Hlavní plán u těchto zařízení dál počítá obsazení za celý den – kapacitu (sloty) nastavte podle toho,
+kolik měření se tam za den reálně vejde.</p>
+""")
+
 _STATS = _("""
 <p><b>Statistiky…</b> v liště: zvolte období, zařízení a projekty a uložte přehled do Excelu nebo PDF
 (výchozí složka <i>Statistiky</i> vedle aplikace, jde vybrat jiná). Počítá se i z archivu.</p>
@@ -122,6 +146,7 @@ class HelpDialog(QDialog):
             (_("Ovládání myší"), _table(_MOUSE)),
             (_("Klávesové zkratky"), _table(shortcut_rows(actions))),
             (_("Barvy a značky"), _COLORS),
+            (_("Rozvrh dne"), _DAY),
             (_("TV režim"), _TV),
             (_("Statistiky"), _STATS),
         ):

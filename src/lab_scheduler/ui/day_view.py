@@ -593,7 +593,8 @@ class DayPage(QWidget):
         layout.addLayout(bar)
         layout.addWidget(splitter, 1)
 
-        self.view.selection_changed.connect(lambda _id: self.details.show_info(self.view.selected_info()))
+        self.view.selection_changed.connect(
+            lambda _id: self.details.show_info(self.view.selected_info(), self.view.day))
         QShortcut(QKeySequence(Qt.Key.Key_Escape), self, self._on_escape,
                   context=Qt.ShortcutContext.WidgetWithChildrenShortcut)
         # čára času se posouvá sama; po půlnoci se přepne i den
