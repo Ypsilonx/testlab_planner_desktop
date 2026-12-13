@@ -7,7 +7,7 @@ Doména: python-uv (desktop-gui) + shared-folder-storage – obecná pravidla js
 ## Spuštění a ověření
 
 - Spustit: `uv run lab-scheduler --data-dir .devdata` (`--tv-mode` pro kiosk; jinak `data_dir` z `%APPDATA%\LabScheduler\settings.json`)
-- Testy: `uv run pytest tests/<soubor>` (továrny dat: `tests/factories.py`)
+- Testy: `uv run pytest tests/<soubor>` (továrny dat: `tests/factories.py`; `$env:PYTHONUTF8=1` = čitelná diakritika ve výpisu chyb)
 - Ukázková data: `uv run python tools/make_sample_data.py` → `.devdata/` (po změně schématu vygenerovat znovu)
 - GUI po změně: screenshot skriptem v `.tmp/` (postup v desktop-gui referenci) nad `.devdata`, desktop i TV režim (`$env:PYTHONUTF8=1` kvůli výpisu diakritiky).
   Skript, který něco ukládá (dialog, přetažení), pouštět nad kopií (`.tmp/<x>data`) – jinak změní ukázková data.

@@ -323,6 +323,14 @@ RESERVATION_FIELD_LABELS = {
     "responsible": "Odpovědná osoba",
     "note": "Poznámka",
 }
+RESERVATION_STATUS_LABELS = {
+    ReservationStatus.TENTATIVE: "Předběžně",
+    ReservationStatus.PLANNED: "Naplánováno",
+    ReservationStatus.RUNNING: "Běží",
+    ReservationStatus.PAUSED: "Pozastaveno",
+    ReservationStatus.DONE: "Hotovo",
+    ReservationStatus.CANCELLED: "Zrušeno",
+}
 TEST_REQUIRED = ("title", "project_id")
 TEST_RECOMMENDED = ("requester", "processor", "order_number", "samples", "procedure", "data_folder")
 RESERVATION_REQUIRED = ("equipment_id", "purpose_id", "start_date", "end_date", "slots_used", "status")

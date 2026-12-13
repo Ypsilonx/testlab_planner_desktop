@@ -1,0 +1,316 @@
+"""Statistiky provozu (bez Qt): kategorie dnů zařízení, vytížení, přehledy pro export do Excelu a PDF.
+
+Výsledek je `StatsReport` = seznam obecných tabulek (`Table`); Excel i PDF je jen vypíšou,
+takže obě podoby mají vždy stejná čísla. Granularita je den (jako celé plánování).
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
+from enum import StrEnum
+from typing import Any
+
+from lab_scheduler.downtime import downtime_days
+from lab_scheduler.holidays import czech_holidays
+from lab_scheduler.models import (
+    RESERVATION_STATUS_LABELS,
+    TEST_FIELD_LABELS,
+    Downtime,
+    DowntimeKind,
+    Equipment,
+    EquipmentStatus,
+    Person,
+    Project,
+    Reservation,
+    ReservationStatus,
+    Test,
+)
+
+
+class DayKind(StrEnum):
+    """Kategorie jednoho dne zařízení; hodnota = popisek sloupce."""
+
+    RUN = "Jelo"
+    DOWN = "Nedostupné"
+    IDLE = "Nejelo"
+    PLANNED = "Plánováno"
+    FREE = "Volno"
+
+
+RUN_STATUSES = frozenset({ReservationStatus.RUNNING, ReservationStatus.PAUSED, ReservationStatus.DONE})
+
+# pořadí „nejdál dotaženého“ stavu testu v listu Testy (vyšší vyhrává)
+_STATUS_RANK = {
+    ReservationStatus.CANCELLED: 0,
+    ReservationStatus.TENTATIVE: 1,
+    ReservationStatus.PLANNED: 2,
+    ReservationStatus.DONE: 3,
+    ReservationStatus.PAUSED: 4,
+    ReservationStatus.RUNNING: 5,
+}
+
+
+@dataclass(frozen=True)
+class StatsFilter:
+    """Výběr pro statistiky; `project_ids=None` = všechny projekty (i testy bez projektu)."""
+
+    start: date
+    end: date
+    equipment_ids: frozenset[str]
+    project_ids: frozenset[str] | None = None
+
+
+@dataclass
+class StatsData:
+    """Vstup výpočtu: číselníky + aktuální i archivní záznamy (sloučené, aktuální vyhrává)."""
+
+    equipment: list[Equipment]
+    projects: list[Project]
+    people: list[Person]
+    downtime_kinds: list[DowntimeKind]
+    tests: dict[str, Test]
+    reservations: dict[str, Reservation]
+    downtimes: dict[str, Downtime]
+
+
+class Percent(float):
+    """Podíl 0–1, který se má zobrazit jako procenta (Excel formát `0.0 %`, PDF „73,5 %“)."""
+
+
+@dataclass
+class Table:
+    """Jedna tabulka výstupu = list Excelu / oddíl PDF.
+
+    Hodnoty buněk: `str`, `int`, `date`, `Percent` nebo `None` (= „–“, nebylo co počítat).
+    """
+
+    title: str
+    headers: list[str]
+    rows: list[list[Any]] = field(default_factory=list)
+
+
+@dataclass
+class StatsReport:
+    """Hotový přehled: tabulky v pořadí listů (Souhrn, Projekty, Testy, Zařízení, Nedostupnost …)."""
+
+    title: str
+    tables: list[Table]
+
+    def table(self, title: str) -> Table:
+        """Tabulka podle názvu listu."""
+        return next(t for t in self.tables if t.title == title)
+
+
+def merge(current: dict[str, Any], archived: dict[str, Any]) -> dict[str, Any]:
+    """Sloučí archivní a aktuální záznamy podle id; aktuální verze vyhrává (vrácený z archivu)."""
+    return {**archived, **current}
+
+
+def archive_years(flt: StatsFilter, today: date) -> range:
+    """Roky složek `archive/<rok>/`, které mohou obsahovat záznamy z období.
+
+    Archivuje se podle roku konce záznamu, takže rezervace přesahující do dalšího roku leží v jeho složce.
+    """
+    return range(flt.start.year, min(flt.end.year + 1, today.year) + 1)
+
+
+def _days(start: date, end: date) -> list[date]:
+    """Všechny dny intervalu včetně konců."""
+    return [start + timedelta(days=i) for i in range((end - start).days + 1)]
+
+
+def is_working_day(day: date) -> bool:
+    """Pracovní den = ne víkend a ne státní svátek ČR."""
+    return day.weekday() < 5 and day not in czech_holidays(day.year)
+
+
+def day_kinds(reservations: Iterable[Reservation], down: set[date], start: date, end: date,
+              today: date) -> dict[date, DayKind]:
+    """Kategorie každého dne `start`–`end` jednoho zařízení.
+
+    Přednost: Jelo (běží / pozastaveno / hotovo) > Nedostupné > Nejelo (jen plán nebo zrušeno,
+    den už proběhl) > Plánováno (dnes a budoucnost s nezrušeným plánem) > Volno.
+    `reservations` = rezervace daného zařízení, `down` = jeho nedostupné dny.
+    """
+    statuses: dict[date, set[ReservationStatus]] = defaultdict(set)
+    for res in reservations:
+        for day in _days(max(res.start_date, start), min(res.end_date, end)):
+            statuses[day].add(res.status)
+    result: dict[date, DayKind] = {}
+    for day in _days(start, end):
+        here = statuses.get(day, set())
+        if here & RUN_STATUSES:
+            kind = DayKind.RUN
+        elif day in down:
+            kind = DayKind.DOWN  # nedostupnost vysvětluje, proč plán neběžel
+        elif here and day < today:
+            kind = DayKind.IDLE
+        elif here - {ReservationStatus.CANCELLED}:
+            kind = DayKind.PLANNED
+        else:
+            kind = DayKind.FREE
+        result[day] = kind
+    return result
+
+
+def utilization(kinds: dict[date, DayKind], today: date, working_only: bool = False) -> Percent | None:
+    """Vytížení z dostupného času = Jelo / (Jelo + Nejelo + Volno) za dny do dneška včetně.
+
+    Nedostupné a budoucí dny se nepočítají; nic k hodnocení → None („–“).
+    """
+    counted = [k for d, k in kinds.items()
+               if d <= today and k in (DayKind.RUN, DayKind.IDLE, DayKind.FREE)
+               and (not working_only or is_working_day(d))]
+    if not counted:
+        return None
+    return Percent(sum(k is DayKind.RUN for k in counted) / len(counted))
+
+
+def compute(data: StatsData, flt: StatsFilter, today: date, user: str,
+            created: datetime | None = None) -> StatsReport:
+    """Spočítá všechny tabulky přehledu pro filtr `flt`."""
+    names = _Names(data)
+    in_period = [r for r in data.reservations.values()
+                 if r.equipment_id in flt.equipment_ids
+                 and r.start_date <= flt.end and r.end_date >= flt.start
+                 and (flt.project_ids is None or names.project_of(r) in flt.project_ids)]
+    equipment = [e for e in data.equipment if e.id in flt.equipment_ids]
+    downtimes = [d for d in data.downtimes.values() if not d.cancelled]
+    window = (flt.start, flt.end)
+
+    kinds_by_eq = {}
+    for eq in equipment:
+        down = set(downtime_days(downtimes, eq.id, window))
+        kinds_by_eq[eq.id] = day_kinds([r for r in in_period if r.equipment_id == eq.id], down,
+                                       flt.start, flt.end, today)
+
+    equipment_table = _equipment_table(equipment, kinds_by_eq, today)
+    tests_table = _tests_table(in_period, data, names, flt)
+    projects_table = _projects_table(in_period, names, flt, today)
+    down_totals, down_list = _downtime_tables(equipment, downtimes, names, flt)
+    summary = _summary(flt, data, names, user, created or datetime.now(), tests_table, in_period, equipment_table)
+    title = f"Statistiky {flt.start:%d.%m.%Y} – {flt.end:%d.%m.%Y}"
+    return StatsReport(title, [summary, projects_table, tests_table, equipment_table, down_totals, down_list])
+
+
+class _Names:
+    """Převod id → čitelný název (neznámé id zůstane, jak je)."""
+
+    def __init__(self, data: StatsData) -> None:
+        self.data = data
+        self.equipment = {e.id: e.name for e in data.equipment}
+        self.projects = {p.id: p.name for p in data.projects}
+        self.people = {p.id: p.name for p in data.people}
+        self.kinds = {k.id: k.name for k in data.downtime_kinds}
+
+    def project_of(self, res: Reservation) -> str:
+        """Projekt testu, ke kterému rezervace patří ("" = test chybí nebo nemá projekt)."""
+        test = self.data.tests.get(res.test_id)
+        return test.project_id if test else ""
+
+
+def _equipment_table(equipment: list[Equipment], kinds_by_eq: dict[str, dict[date, DayKind]], today: date) -> Table:
+    """List Zařízení: dny podle kategorií a vytížení."""
+    table = Table("Zařízení", ["Zařízení", "Kategorie", *(k.value for k in DayKind),
+                               "Vytížení (všechny dny)", "Vytížení (pracovní dny)"])
+    for eq in equipment:
+        kinds = kinds_by_eq[eq.id]
+        counts = [sum(v is k for v in kinds.values()) for k in DayKind]
+        table.rows.append([eq.name, eq.category, *counts,
+                           utilization(kinds, today), utilization(kinds, today, working_only=True)])
+    return table
+
+
+def _tests_table(in_period: list[Reservation], data: StatsData, names: _Names, flt: StatsFilter) -> Table:
+    """List Testy: jeden řádek na test s rezervací v období (číslo testu = `order_number`)."""
+    labels = TEST_FIELD_LABELS
+    table = Table("Testy", [labels["order_number"], labels["title"], labels["project_id"], labels["requester"],
+                            labels["processor"], "Zařízení", "Od", "Do", "Stav"])
+    by_test: dict[str, list[Reservation]] = defaultdict(list)
+    for res in in_period:
+        by_test[res.test_id].append(res)
+    rows = []
+    for test_id, reservations in by_test.items():
+        test = data.tests.get(test_id)
+        status = max((r.status for r in reservations), key=_STATUS_RANK.__getitem__)
+        equipment = sorted({names.equipment.get(r.equipment_id, r.equipment_id) for r in reservations})
+        rows.append([
+            test.order_number if test else "",
+            test.title if test else f"(chybí test {test_id})",
+            names.projects.get(test.project_id, test.project_id) if test else "",
+            names.people.get(test.requester, test.requester) if test else "",
+            names.people.get(test.processor, test.processor) if test else "",
+            ", ".join(equipment),
+            max(min(r.start_date for r in reservations), flt.start),
+            min(max(r.end_date for r in reservations), flt.end),
+            RESERVATION_STATUS_LABELS[status],
+        ])
+    table.rows = sorted(rows, key=lambda r: (r[6], r[0], r[1]))
+    return table
+
+
+def _projects_table(in_period: list[Reservation], names: _Names, flt: StatsFilter, today: date) -> Table:
+    """List Projekty: počet testů, rezervací a dnů provozu (zařízení × den, kdy běžel test projektu)."""
+    table = Table("Projekty", ["Projekt", "Testy", "Rezervace", "Dny provozu"])
+    tests: dict[str, set[str]] = defaultdict(set)
+    counts: dict[str, int] = defaultdict(int)
+    run_days: dict[str, set[tuple[str, date]]] = defaultdict(set)
+    for res in in_period:
+        project = names.project_of(res)
+        tests[project].add(res.test_id)
+        counts[project] += 1
+        if res.status in RUN_STATUSES:
+            last = min(res.end_date, flt.end, today)
+            run_days[project].update((res.equipment_id, d) for d in _days(max(res.start_date, flt.start), last))
+    rows = [[names.projects.get(p, p) or "(bez projektu)", len(tests[p]), counts[p], len(run_days[p])]
+            for p in tests]
+    table.rows = sorted(rows, key=lambda r: (-r[1], r[0]))
+    return table
+
+
+def _downtime_tables(equipment: list[Equipment], downtimes: list[Downtime], names: _Names,
+                     flt: StatsFilter) -> tuple[Table, Table]:
+    """Listy nedostupnosti: dny podle zařízení × druh a seznam záznamů zasahujících do období."""
+    totals = Table("Nedostupnost – dny", ["Zařízení", "Druh", "Dny"])
+    window = (flt.start, flt.end)
+    for eq in equipment:
+        per_kind: dict[str, int] = defaultdict(int)
+        for dt in downtime_days(downtimes, eq.id, window).values():
+            per_kind[names.kinds.get(dt.kind_id, "Nedostupnost")] += 1
+        totals.rows += [[eq.name, kind, days] for kind, days in sorted(per_kind.items())]
+
+    listing = Table("Nedostupnosti", ["Druh", "Od", "Do", "Zařízení", "Poznámka"])
+    selected = {e.id for e in equipment}
+    hits = [d for d in downtimes
+            if selected & set(d.equipment_ids) and d.start_date <= flt.end and d.end_date >= flt.start]
+    for dt in sorted(hits, key=lambda d: (d.start_date, d.id)):
+        eq_names = ", ".join(names.equipment.get(e, e) for e in dt.equipment_ids if e in selected)
+        listing.rows.append([names.kinds.get(dt.kind_id, "Nedostupnost"), dt.start_date, dt.end_date,
+                             eq_names, dt.note])
+    return totals, listing
+
+
+def _summary(flt: StatsFilter, data: StatsData, names: _Names, user: str, created: datetime,
+             tests: Table, in_period: list[Reservation], equipment: Table) -> Table:
+    """List Souhrn: použité filtry, kdo a kdy přehled vytvořil, celkové počty."""
+    all_active = {e.id for e in data.equipment if e.status is not EquipmentStatus.RETIRED}
+    eq_text = "všechna" if flt.equipment_ids == all_active else ", ".join(
+        names.equipment.get(e, e) for e in sorted(flt.equipment_ids, key=lambda i: names.equipment.get(i, i)))
+    prj_text = "všechny" if flt.project_ids is None else ", ".join(
+        sorted(names.projects.get(p, p) or "(bez projektu)" for p in flt.project_ids))
+    values = [u for u in (row[7] for row in equipment.rows) if u is not None]
+    table = Table("Souhrn", ["Údaj", "Hodnota"])
+    table.rows = [
+        ["Období", f"{flt.start:%d.%m.%Y} – {flt.end:%d.%m.%Y}"],
+        ["Zařízení", eq_text],
+        ["Projekty", prj_text],
+        ["Testy", len(tests.rows)],
+        ["Rezervace", len(in_period)],
+        ["Průměrné vytížení (všechny dny)", Percent(sum(values) / len(values)) if values else None],
+        ["Vytvořil", user],
+        ["Vytvořeno", f"{created:%d.%m.%Y %H:%M}"],
+    ]
+    return table

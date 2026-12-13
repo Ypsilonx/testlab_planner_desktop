@@ -10,16 +10,9 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QBrush, QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen
 
 from lab_scheduler import config
-from lab_scheduler.models import ReservationStatus
+from lab_scheduler.models import RESERVATION_STATUS_LABELS, ReservationStatus
 
-STATUS_LABELS = {
-    ReservationStatus.TENTATIVE: "Předběžně",
-    ReservationStatus.PLANNED: "Naplánováno",
-    ReservationStatus.RUNNING: "Běží",
-    ReservationStatus.PAUSED: "Pozastaveno",
-    ReservationStatus.DONE: "Hotovo",
-    ReservationStatus.CANCELLED: "Zrušeno",
-}
+STATUS_LABELS = RESERVATION_STATUS_LABELS  # popisky žijí v models.py (používají je i statistiky bez Qt)
 
 
 def mix(color: QColor, other: QColor, ratio: float) -> QColor:
