@@ -131,8 +131,9 @@ def day_kinds(reservations: Iterable[Reservation], down: set[date], start: date,
               today: date) -> dict[date, DayKind]:
     """Kategorie každého dne `start`–`end` jednoho zařízení.
 
-    Přednost: Jelo (běží / pozastaveno / hotovo) > Nedostupné > Nejelo (jen plán nebo zrušeno,
-    den už proběhl) > Plánováno (dnes a budoucnost s nezrušeným plánem) > Volno.
+    Přednost: Jelo (běží / pozastaveno / hotovo, nejpozději dnes) > Nedostupné > Nejelo (jen plán
+    nebo zrušeno, den už proběhl) > Plánováno (dnes a budoucnost s nezrušeným plánem) > Volno.
+    Budoucí den nikdy není Jelo – rezervace „Běží“ do příštího týdne tam ještě neběžela.
     `reservations` = rezervace daného zařízení, `down` = jeho nedostupné dny.
     """
     statuses: dict[date, set[ReservationStatus]] = defaultdict(set)
@@ -142,7 +143,7 @@ def day_kinds(reservations: Iterable[Reservation], down: set[date], start: date,
     result: dict[date, DayKind] = {}
     for day in _days(start, end):
         here = statuses.get(day, set())
-        if here & RUN_STATUSES:
+        if here & RUN_STATUSES and day <= today:
             kind = DayKind.RUN
         elif day in down:
             kind = DayKind.DOWN  # nedostupnost vysvětluje, proč plán neběžel

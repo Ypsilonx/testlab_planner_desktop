@@ -43,6 +43,13 @@ def test_day_kinds_priority_and_utilization():
     assert utilization(kinds, date(2026, 12, 6), working_only=True) == 3 / 4  # bez soboty 5.12.
 
 
+def test_running_reservation_counts_as_run_only_until_today():
+    kinds = day_kinds([_res("r1", date(2026, 12, 12), date(2026, 12, 15), S.RUNNING)], set(),
+                      date(2026, 12, 12), date(2026, 12, 15), today=date(2026, 12, 13))
+    assert list(kinds.values()) == [DayKind.RUN, DayKind.RUN, DayKind.PLANNED, DayKind.PLANNED]
+    assert utilization(kinds, date(2026, 12, 13)) == 1.0
+
+
 def test_future_cancelled_is_free_and_nothing_to_rate_is_none():
     kinds = day_kinds([_res("r1", date(2026, 12, 10), date(2026, 12, 11), S.CANCELLED)], set(),
                       date(2026, 12, 10), date(2026, 12, 11), today=date(2026, 12, 1))
@@ -105,6 +112,7 @@ def test_compute_tables():
 
     klima, vib = report.table("Zařízení").rows
     # klima: Jelo 2.–4.11. + 9.–10.11. = 5, Nedostupné 20.–30.11. = 11, Volno zbytek 14 (listopad = 30 dní)
+    # (r_out „Běží“ v prosinci leží mimo období)
     assert klima[2:7] == [5, 11, 0, 0, 14]
     assert klima[7] == 5 / 19
     assert vib[2:7] == [0, 11, 4, 0, 15]
