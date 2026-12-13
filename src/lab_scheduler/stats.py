@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 from lab_scheduler.downtime import downtime_days
 from lab_scheduler.fsio import safe_tag
+from lab_scheduler.i18n import _, fmt_date, fmt_range, pgettext
 from lab_scheduler.lab_calendar import HolidayCalendar
 from lab_scheduler.models import (
     RESERVATION_STATUS_LABELS,
@@ -35,13 +36,22 @@ if TYPE_CHECKING:
 
 
 class DayKind(StrEnum):
-    """Kategorie jednoho dne zařízení; hodnota = popisek sloupce."""
+    """Kategorie jednoho dne zařízení (popisek sloupce v `DAY_KIND_LABELS`)."""
 
-    RUN = "Jelo"
-    DOWN = "Nedostupné"
-    IDLE = "Nejelo"
-    PLANNED = "Plánováno"
-    FREE = "Volno"
+    RUN = "run"
+    DOWN = "down"
+    IDLE = "idle"
+    PLANNED = "planned"
+    FREE = "free"
+
+
+DAY_KIND_LABELS = {
+    DayKind.RUN: _("Jelo"),
+    DayKind.DOWN: _("Nedostupné"),
+    DayKind.IDLE: _("Nejelo"),
+    DayKind.PLANNED: _("Plánováno"),
+    DayKind.FREE: _("Volno"),
+}
 
 
 RUN_STATUSES = frozenset({ReservationStatus.RUNNING, ReservationStatus.PAUSED, ReservationStatus.DONE})
@@ -137,7 +147,7 @@ def export_name(flt: StatsFilter, user: str, now: datetime, suffix: str) -> str:
 
     Uživatel a čas v názvu → souběžné exporty do sdílené složky se nepřepíšou.
     """
-    return f"statistiky_{flt.start:%Y-%m-%d}_{flt.end:%Y-%m-%d}_{safe_tag(user)}_{now:%Y%m%d-%H%M%S}{suffix}"
+    return f"{safe_tag(_('statistiky'))}_{flt.start:%Y-%m-%d}_{flt.end:%Y-%m-%d}_{safe_tag(user)}_{now:%Y%m%d-%H%M%S}{suffix}"
 
 
 def merge(current: dict[str, Any], archived: dict[str, Any]) -> dict[str, Any]:
@@ -225,7 +235,7 @@ def compute(data: StatsData, flt: StatsFilter, today: date, user: str,
     projects_table = _projects_table(in_period, names, flt, today)
     down_totals, down_list = _downtime_tables(equipment, downtimes, names, flt)
     summary = _summary(flt, data, names, user, created or datetime.now(), tests_table, in_period, equipment_table)
-    title = f"Statistiky {flt.start:%d.%m.%Y} – {flt.end:%d.%m.%Y}"
+    title = _("Statistiky {period}").format(period=fmt_range(flt.start, flt.end))
     return StatsReport(title, [summary, projects_table, tests_table, equipment_table, down_totals, down_list])
 
 
@@ -248,8 +258,8 @@ class _Names:
 def _equipment_table(equipment: list[Equipment], kinds_by_eq: dict[str, dict[date, DayKind]], today: date,
                      calendar: HolidayCalendar) -> Table:
     """List Zařízení: dny podle kategorií a vytížení."""
-    table = Table("Zařízení", ["Zařízení", "Kategorie", *(k.value for k in DayKind),
-                               "Vytížení (všechny dny)", "Vytížení (pracovní dny)"])
+    table = Table(pgettext("množné", "Zařízení"), [_("Zařízení"), _("Kategorie"), *DAY_KIND_LABELS.values(),
+                                  _("Vytížení (všechny dny)"), _("Vytížení (pracovní dny)")])
     for eq in equipment:
         kinds = kinds_by_eq[eq.id]
         counts = [sum(v is k for v in kinds.values()) for k in DayKind]
@@ -261,8 +271,8 @@ def _equipment_table(equipment: list[Equipment], kinds_by_eq: dict[str, dict[dat
 def _tests_table(in_period: list[Reservation], data: StatsData, names: _Names, flt: StatsFilter) -> Table:
     """List Testy: jeden řádek na test s rezervací v období (číslo testu = `order_number`)."""
     labels = TEST_FIELD_LABELS
-    table = Table("Testy", [labels["order_number"], labels["title"], labels["project_id"], labels["requester"],
-                            labels["processor"], "Zařízení", "Od", "Do", "Stav"])
+    table = Table(_("Testy"), [labels["order_number"], labels["title"], labels["project_id"], labels["requester"],
+                               labels["processor"], _("Zařízení"), _("Od"), _("Do"), _("Stav")])
     by_test: dict[str, list[Reservation]] = defaultdict(list)
     for res in in_period:
         by_test[res.test_id].append(res)
@@ -273,7 +283,7 @@ def _tests_table(in_period: list[Reservation], data: StatsData, names: _Names, f
         equipment = sorted({names.equipment.get(r.equipment_id, r.equipment_id) for r in reservations})
         rows.append([
             test.order_number if test else "",
-            test.title if test else f"(chybí test {test_id})",
+            test.title if test else _("(chybí test {id})").format(id=test_id),
             names.projects.get(test.project_id, test.project_id) if test else "",
             names.people.get(test.requester, test.requester) if test else "",
             names.people.get(test.processor, test.processor) if test else "",
@@ -288,7 +298,7 @@ def _tests_table(in_period: list[Reservation], data: StatsData, names: _Names, f
 
 def _projects_table(in_period: list[Reservation], names: _Names, flt: StatsFilter, today: date) -> Table:
     """List Projekty: počet testů, rezervací a dnů provozu (zařízení × den, kdy běžel test projektu)."""
-    table = Table("Projekty", ["Projekt", "Testy", "Rezervace", "Dny provozu"])
+    table = Table(_("Projekty"), [_("Projekt"), _("Testy"), _("Rezervace"), _("Dny provozu")])
     tests: dict[str, set[str]] = defaultdict(set)
     counts: dict[str, int] = defaultdict(int)
     run_days: dict[str, set[tuple[str, date]]] = defaultdict(set)
@@ -299,7 +309,7 @@ def _projects_table(in_period: list[Reservation], names: _Names, flt: StatsFilte
         if res.status in RUN_STATUSES:
             last = min(res.end_date, flt.end, today)
             run_days[project].update((res.equipment_id, d) for d in _days(max(res.start_date, flt.start), last))
-    rows = [[names.projects.get(p, p) or "(bez projektu)", len(tests[p]), counts[p], len(run_days[p])]
+    rows = [[names.projects.get(p, p) or _("(bez projektu)"), len(tests[p]), counts[p], len(run_days[p])]
             for p in tests]
     table.rows = sorted(rows, key=lambda r: (-r[1], r[0]))
     return table
@@ -308,21 +318,21 @@ def _projects_table(in_period: list[Reservation], names: _Names, flt: StatsFilte
 def _downtime_tables(equipment: list[Equipment], downtimes: list[Downtime], names: _Names,
                      flt: StatsFilter) -> tuple[Table, Table]:
     """Listy nedostupnosti: dny podle zařízení × druh a seznam záznamů zasahujících do období."""
-    totals = Table("Nedostupnost – dny", ["Zařízení", "Druh", "Dny"])
+    totals = Table(_("Nedostupnost – dny"), [_("Zařízení"), _("Druh"), _("Dny")])
     window = (flt.start, flt.end)
     for eq in equipment:
         per_kind: dict[str, int] = defaultdict(int)
         for dt in downtime_days(downtimes, eq.id, window).values():
-            per_kind[names.kinds.get(dt.kind_id, "Nedostupnost")] += 1
+            per_kind[names.kinds.get(dt.kind_id, _("Nedostupnost"))] += 1
         totals.rows += [[eq.name, kind, days] for kind, days in sorted(per_kind.items())]
 
-    listing = Table("Nedostupnosti", ["Druh", "Od", "Do", "Zařízení", "Poznámka"])
+    listing = Table(_("Nedostupnosti"), [_("Druh"), _("Od"), _("Do"), _("Zařízení"), _("Poznámka")])
     selected = {e.id for e in equipment}
     hits = [d for d in downtimes
             if selected & set(d.equipment_ids) and d.start_date <= flt.end and d.end_date >= flt.start]
     for dt in sorted(hits, key=lambda d: (d.start_date, d.id)):
         eq_names = ", ".join(names.equipment.get(e, e) for e in dt.equipment_ids if e in selected)
-        listing.rows.append([names.kinds.get(dt.kind_id, "Nedostupnost"), dt.start_date, dt.end_date,
+        listing.rows.append([names.kinds.get(dt.kind_id, _("Nedostupnost")), dt.start_date, dt.end_date,
                              eq_names, dt.note])
     return totals, listing
 
@@ -331,20 +341,20 @@ def _summary(flt: StatsFilter, data: StatsData, names: _Names, user: str, create
              tests: Table, in_period: list[Reservation], equipment: Table) -> Table:
     """List Souhrn: použité filtry, kdo a kdy přehled vytvořil, celkové počty."""
     all_active = {e.id for e in data.equipment if e.status is not EquipmentStatus.RETIRED}
-    eq_text = "všechna" if flt.equipment_ids == all_active else ", ".join(
+    eq_text = _("všechna") if flt.equipment_ids == all_active else ", ".join(
         names.equipment.get(e, e) for e in sorted(flt.equipment_ids, key=lambda i: names.equipment.get(i, i)))
-    prj_text = "všechny" if flt.project_ids is None else ", ".join(
-        sorted(names.projects.get(p, p) or "(bez projektu)" for p in flt.project_ids))
+    prj_text = _("všechny") if flt.project_ids is None else ", ".join(
+        sorted(names.projects.get(p, p) or _("(bez projektu)") for p in flt.project_ids))
     values = [u for u in (row[7] for row in equipment.rows) if u is not None]
-    table = Table("Souhrn", ["Údaj", "Hodnota"])
+    table = Table(_("Souhrn"), [_("Údaj"), _("Hodnota")])
     table.rows = [
-        ["Období", f"{flt.start:%d.%m.%Y} – {flt.end:%d.%m.%Y}"],
-        ["Zařízení", eq_text],
-        ["Projekty", prj_text],
-        ["Testy", len(tests.rows)],
-        ["Rezervace", len(in_period)],
-        ["Průměrné vytížení (všechny dny)", Percent(sum(values) / len(values)) if values else None],
-        ["Vytvořil", user],
-        ["Vytvořeno", f"{created:%d.%m.%Y %H:%M}"],
+        [_("Období"), fmt_range(flt.start, flt.end)],
+        [pgettext("množné", "Zařízení"), eq_text],
+        [_("Projekty"), prj_text],
+        [_("Testy"), len(tests.rows)],
+        [_("Rezervace"), len(in_period)],
+        [_("Průměrné vytížení (všechny dny)"), Percent(sum(values) / len(values)) if values else None],
+        [_("Vytvořil"), user],
+        [_("Vytvořeno"), f"{fmt_date(created)} {created:%H:%M}"],
     ]
     return table

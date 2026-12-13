@@ -14,10 +14,13 @@ from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
+from lab_scheduler import i18n
 from lab_scheduler.stats import Percent, StatsReport, Table
 
 HEADER_FILL = "DCE3EE"  # podbarvení řádku s hlavičkou (RRGGBB)
+DATE_FORMATS = {"en": "d mmm yyyy"}  # podle jazyka rozhraní; ostatní jazyky `DATE_FORMAT`
 DATE_FORMAT = "dd.mm.yyyy"
+PERCENT_FORMATS = {"en": "0.0%"}  # desetinnou čárku/tečku dosadí Excel podle Windows čtenáře
 PERCENT_FORMAT = "0.0 %"
 MAX_COLUMN_WIDTH = 60  # znaků; delší text (poznámka, seznam zařízení) se v buňce jen useknutě zobrazí
 
@@ -47,9 +50,9 @@ def _write_sheet(workbook: Workbook, table: Table) -> None:
             if isinstance(value, str) and value.startswith("="):
                 cell.data_type = "s"  # text od uživatele nikdy jako vzorec (=HYPERLINK … ve sdíleném souboru)
             elif isinstance(value, Percent):
-                cell.number_format = PERCENT_FORMAT
+                cell.number_format = PERCENT_FORMATS.get(i18n.current(), PERCENT_FORMAT)
             elif isinstance(value, date):
-                cell.number_format = DATE_FORMAT  # jinak Excel ukáže i čas 00:00:00
+                cell.number_format = DATE_FORMATS.get(i18n.current(), DATE_FORMAT)  # jinak Excel ukáže i čas 00:00:00
     sheet.freeze_panes = "A2"
     if table.rows:
         sheet.auto_filter.ref = sheet.dimensions

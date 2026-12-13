@@ -13,6 +13,7 @@ from typing import Any
 from PySide6.QtCore import QBuffer, QIODevice, QMarginsF
 from PySide6.QtGui import QFont, QPageLayout, QPageSize, QPdfWriter, QTextDocument
 
+from lab_scheduler.i18n import _, fmt_date, fmt_percent
 from lab_scheduler.stats import Percent, StatsReport, Table
 
 PDF_FONT = "Segoe UI"
@@ -28,7 +29,7 @@ def pdf_bytes(report: StatsReport) -> bytes:
     buffer.open(QIODevice.OpenModeFlag.WriteOnly)
     writer = QPdfWriter(buffer)
     writer.setTitle(report.title)
-    writer.setCreator("Plánovač zkušebny")
+    writer.setCreator(_("Plánovač zkušebny"))
     writer.setPageLayout(QPageLayout(QPageSize(QPageSize.PageSizeId.A4), QPageLayout.Orientation.Landscape,
                                      QMarginsF(*[PDF_MARGIN_MM] * 4), QPageLayout.Unit.Millimeter))
     document = QTextDocument()
@@ -44,7 +45,7 @@ def report_html(report: StatsReport) -> str:
     parts = [f"<h1>{escape(report.title)}</h1>"]
     for table in report.tables:
         parts.append(f"<h2>{escape(table.title)}</h2>")
-        parts.append(_table_html(table) if table.rows else "<p><i>Žádné záznamy.</i></p>")
+        parts.append(_table_html(table) if table.rows else f"<p><i>{escape(_('Žádné záznamy.'))}</i></p>")
     return "<html><body>" + "".join(parts) + "</body></html>"
 
 
@@ -61,13 +62,13 @@ def _table_html(table: Table) -> str:
 
 
 def _text(value: Any) -> str:
-    """Text buňky: datum 01.12.2026, procenta 73,5 %, prázdná hodnota –."""
+    """Text buňky podle jazyka: datum (01.12.2026 / 1 Dec 2026), procenta (73,5 % / 73.5%), prázdná hodnota –."""
     if value is None:
         return "–"
     if isinstance(value, Percent):
-        return f"{value * 100:.1f} %".replace(".", ",")
+        return fmt_percent(value)
     if isinstance(value, date):
-        return f"{value:%d.%m.%Y}"
+        return fmt_date(value)
     return str(value)
 
 

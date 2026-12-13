@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
 
 from lab_scheduler import config
 from lab_scheduler import stats
-from lab_scheduler.i18n import qt_date_format
+from lab_scheduler.i18n import _, qt_date_format
 from lab_scheduler.models import EquipmentStatus
 from lab_scheduler.storage import Snapshot
 from lab_scheduler.stats_excel import xlsx_bytes
@@ -36,18 +36,19 @@ from lab_scheduler.ui.explorer import FolderOpener
 from lab_scheduler.ui.stats_pdf import pdf_bytes
 
 NO_PROJECT = ""  # položka „(bez projektu)“ v seznamu projektů
-_FORMATS = {".xlsx": ("Excel", "Sešit Excelu (*.xlsx)"), ".pdf": ("PDF", "Dokument PDF (*.pdf)")}
+_FORMATS = {".xlsx": ("Excel", _("Sešit Excelu (*.xlsx)")), ".pdf": ("PDF", _("Dokument PDF (*.pdf)"))}
+CUSTOM = _("Vlastní")  # rychlá volba období, když data od–do neodpovídají žádné z `quick_ranges`
 
 
 def quick_ranges(today: date) -> dict[str, tuple[date, date]]:
-    """Rychlé volby období (název → od, do)."""
+    """Rychlé volby období (přeložený název → od, do); první je výchozí."""
     month_start = today.replace(day=1)
     prev_end = month_start - timedelta(days=1)
     return {
-        "Minulý měsíc": (prev_end.replace(day=1), prev_end),
-        "Tento měsíc": (month_start, (month_start + timedelta(days=32)).replace(day=1) - timedelta(days=1)),
-        "Tento rok": (date(today.year, 1, 1), date(today.year, 12, 31)),
-        "Minulý rok": (date(today.year - 1, 1, 1), date(today.year - 1, 12, 31)),
+        _("Minulý měsíc"): (prev_end.replace(day=1), prev_end),
+        _("Tento měsíc"): (month_start, (month_start + timedelta(days=32)).replace(day=1) - timedelta(days=1)),
+        _("Tento rok"): (date(today.year, 1, 1), date(today.year, 12, 31)),
+        _("Minulý rok"): (date(today.year - 1, 1, 1), date(today.year - 1, 12, 31)),
     }
 
 
@@ -62,43 +63,44 @@ class StatsDialog(QDialog):
         self._saved_path: Path | None = None
         self._errors: list[str] = []  # poškozené soubory vynechané při posledním výpočtu
         self._opener = FolderOpener(self)
-        self.setWindowTitle("Statistiky")
+        self.setWindowTitle(_("Statistiky"))
         self.resize(640, 520)
 
         today = date.today()
         self.quick = QComboBox()
         self._ranges = quick_ranges(today)
-        self.quick.addItems([*self._ranges, "Vlastní"])
-        self.start = _date_edit(self._ranges["Minulý měsíc"][0])
-        self.end = _date_edit(self._ranges["Minulý měsíc"][1])
+        self.quick.addItems([*self._ranges, CUSTOM])
+        default_start, default_end = next(iter(self._ranges.values()))
+        self.start = _date_edit(default_start)
+        self.end = _date_edit(default_end)
         self.quick.currentTextChanged.connect(self._apply_quick)
         self.start.dateChanged.connect(self._sync_quick)
         self.end.dateChanged.connect(self._sync_quick)
 
         self.equipment = _check_list([(e.id, e.name, e.status is not EquipmentStatus.RETIRED)
                                       for e in snapshot.equipment.items])
-        projects = [(p.id, p.name, True) for p in snapshot.projects.items] + [(NO_PROJECT, "(bez projektu)", True)]
+        projects = [(p.id, p.name, True) for p in snapshot.projects.items] + [(NO_PROJECT, _("(bez projektu)"), True)]
         self.projects = _check_list(projects)
 
         period = QHBoxLayout()
-        for widget in (QLabel("Období"), self.quick, QLabel("od"), self.start, QLabel("do"), self.end):
+        for widget in (QLabel(_("Období")), self.quick, QLabel(_("od")), self.start, QLabel(_("do")), self.end):
             period.addWidget(widget)
         period.addStretch(1)
         lists = QGridLayout()
-        lists.addWidget(QLabel("Zařízení"), 0, 0)
-        lists.addWidget(QLabel("Projekty"), 0, 1)
+        lists.addWidget(QLabel(_("Zařízení")), 0, 0)
+        lists.addWidget(QLabel(_("Projekty")), 0, 1)
         lists.addWidget(self.equipment, 1, 0)
         lists.addWidget(self.projects, 1, 1)
         lists.addLayout(_pick_buttons(self.equipment), 2, 0)
         lists.addLayout(_pick_buttons(self.projects), 2, 1)
 
-        self.status = QLabel("Vyberte období a co do přehledu patří, pak uložte Excel nebo PDF.")
+        self.status = QLabel(_("Vyberte období a co do přehledu patří, pak uložte Excel nebo PDF."))
         self.status.setWordWrap(True)
-        self.excel_btn = QPushButton("Uložit Excel…")
-        self.pdf_btn = QPushButton("Uložit PDF…")
-        self.open_btn = QPushButton("Otevřít složku")
+        self.excel_btn = QPushButton(_("Uložit Excel…"))
+        self.pdf_btn = QPushButton(_("Uložit PDF…"))
+        self.open_btn = QPushButton(_("Otevřít složku"))
         self.open_btn.setEnabled(False)
-        close_btn = QPushButton("Zavřít")
+        close_btn = QPushButton(_("Zavřít"))
         self.excel_btn.clicked.connect(lambda: self._export(".xlsx"))
         self.pdf_btn.clicked.connect(lambda: self._export(".pdf"))
         self.open_btn.clicked.connect(lambda: self._saved_path and self._opener.open(str(self._saved_path.parent)))
@@ -124,7 +126,7 @@ class StatsDialog(QDialog):
     # --- filtry ------------------------------------------------------------------
 
     def _apply_quick(self, name: str) -> None:
-        """Rychlá volba přepíše data od–do („Vlastní“ je nechá)."""
+        """Rychlá volba přepíše data od–do (`CUSTOM` je nechá)."""
         if name in self._ranges:
             start, end = self._ranges[name]
             self.start.setDate(QDate(start.year, start.month, start.day))
@@ -133,7 +135,7 @@ class StatsDialog(QDialog):
     def _sync_quick(self) -> None:
         """Ruční změna data → v rychlé volbě ukázat odpovídající období, jinak „Vlastní“."""
         current = (self.start.date().toPython(), self.end.date().toPython())
-        name = next((n for n, r in self._ranges.items() if r == current), "Vlastní")
+        name = next((n for n, r in self._ranges.items() if r == current), CUSTOM)
         self.quick.blockSignals(True)
         self.quick.setCurrentText(name)
         self.quick.blockSignals(False)
@@ -142,9 +144,9 @@ class StatsDialog(QDialog):
         """Filtr z formuláře; chybí-li něco, napíše proč a vrátí None (hranice systému – vstup uživatele)."""
         start, end = self.start.date().toPython(), self.end.date().toPython()
         equipment, projects = _checked(self.equipment), _checked(self.projects)
-        problem = ("Začátek období je po jeho konci." if start > end
-                   else "Vyberte aspoň jedno zařízení." if not equipment
-                   else "Vyberte aspoň jeden projekt." if not projects else "")
+        problem = (_("Začátek období je po jeho konci.") if start > end
+                   else _("Vyberte aspoň jedno zařízení.") if not equipment
+                   else _("Vyberte aspoň jeden projekt.") if not projects else "")
         if problem:
             self.status.setText(f"⚠ {problem}")
             return None
@@ -159,15 +161,15 @@ class StatsDialog(QDialog):
             return
         name = stats.export_name(flt, self._data.storage.user, datetime.now(), suffix)
         label, file_filter = _FORMATS[suffix]
-        chosen, _ = QFileDialog.getSaveFileName(self, f"Uložit statistiky – {label}",
-                                                str(self._start_folder() / name), file_filter)
+        chosen, _filter = QFileDialog.getSaveFileName(self, _("Uložit statistiky – {format}").format(format=label),
+                                                      str(self._start_folder() / name), file_filter)
         if not chosen:
             return
         path = Path(chosen)
         if path.suffix.lower() != suffix:
             path = path.with_name(path.name + suffix)
         self._settings.setValue("stats_dir", str(path.parent))
-        self._set_busy(True, "Počítám statistiky…")
+        self._set_busy(True, _("Počítám statistiky…"))
         self._pending = (self._data.compute_stats(flt), path, suffix)
 
     def _start_folder(self) -> Path:
@@ -186,15 +188,15 @@ class StatsDialog(QDialog):
         """Výpočet hotový → vyrobit soubor (PDF musí v GUI vlákně) a poslat k zápisu."""
         if self._pending is None or self._pending[0] != request_id:
             return
-        _, path, suffix = self._pending
+        path, suffix = self._pending[1:]
         try:
             payload = xlsx_bytes(report) if suffix == ".xlsx" else pdf_bytes(report)
         except Exception as exc:  # noqa: BLE001 – nečekaný obsah dat nesmí okno zaseknout
             self._pending = None
-            self._set_busy(False, f"⚠ Soubor nejde vytvořit: {type(exc).__name__}: {exc}")
+            self._set_busy(False, "⚠ " + _("Soubor nejde vytvořit: {error}").format(error=f"{type(exc).__name__}: {exc}"))
             return
         self._errors = errors
-        self.status.setText("Ukládám…")
+        self.status.setText(_("Ukládám…"))
         self._pending = (self._data.write_file(path, payload), path, suffix)
 
     def _on_saved(self, request_id: str, path: object) -> None:
@@ -203,23 +205,23 @@ class StatsDialog(QDialog):
             return
         self._pending = None
         self._saved_path = Path(path)
-        warning = (f"\n⚠ Vynecháno poškozených souborů: {len(self._errors)} ({', '.join(self._errors[:3])} …)"
-                   if self._errors else "")
-        self._set_busy(False, f"Uloženo: {self._saved_path}{warning}")
+        warning = ("\n⚠ " + _("Vynecháno poškozených souborů: {n} ({list} …)").format(
+            n=len(self._errors), list=", ".join(self._errors[:3])) if self._errors else "")
+        self._set_busy(False, _("Uloženo: {path}").format(path=self._saved_path) + warning)
         self.open_btn.setEnabled(True)
 
     def _on_failed(self, request_id: str, message: str) -> None:
         """Výpočet selhal (nedostupná složka …)."""
         if self._pending is not None and self._pending[0] == request_id:
             self._pending = None
-            self._set_busy(False, f"⚠ Statistiky nejde spočítat: {message}")
+            self._set_busy(False, "⚠ " + _("Statistiky nejde spočítat: {error}").format(error=message))
 
     def _on_save_failed(self, request_id: str, _kind: str, message: str, _current: object) -> None:
         """Zápis souboru selhal (plný disk, chybí oprávnění …)."""
         if self._pending is not None and self._pending[0] == request_id:
             path = self._pending[1]
             self._pending = None
-            self._set_busy(False, f"⚠ Soubor se nepodařilo uložit do {path}: {message}")
+            self._set_busy(False, "⚠ " + _("Soubor se nepodařilo uložit do {path}: {error}").format(path=path, error=message))
 
     def _set_busy(self, busy: bool, text: str) -> None:
         """Během výpočtu a zápisu zakáže tlačítka exportu."""
@@ -257,7 +259,7 @@ def _checked(widget: QListWidget) -> list[str]:
 def _pick_buttons(widget: QListWidget) -> QHBoxLayout:
     """Tlačítka „Vše“ / „Nic“ pod seznamem."""
     row = QHBoxLayout()
-    for text, state in (("Vše", Qt.CheckState.Checked), ("Nic", Qt.CheckState.Unchecked)):
+    for text, state in ((_("Vše"), Qt.CheckState.Checked), (_("Nic"), Qt.CheckState.Unchecked)):
         button = QPushButton(text)
         button.clicked.connect(lambda _checked=False, s=state: [widget.item(i).setCheckState(s)
                                                          for i in range(widget.count())])

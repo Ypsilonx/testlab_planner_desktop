@@ -12,29 +12,31 @@ from html import escape
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QTabWidget, QTextBrowser, QVBoxLayout, QWidget
 
+from lab_scheduler.i18n import _
+
 # Ovládání myší v plánu: (akce, co se stane)
 _MOUSE = [
-    ("Tažení přes prázdné dny v jednom řádku", "Nový test na vybrané dny a zařízení"),
-    ("Dvojklik na prázdný den", "Nový test na ten den"),
-    ("<b>Tažení přes víc řádků</b>", "Nová <b>nedostupnost</b> (dovolená, kalibrace, servis …) "
-     "pro vybraná zařízení a dny – jako výběr buněk v Excelu"),
-    ("<b>Shift + tažení</b>", "Nová nedostupnost i v jednom řádku; se Shiftem lze táhnout i přes bloky testů"),
-    ("Tažení bloku", "Přesun testu na jiný termín nebo zařízení"),
-    ("Tažení za okraj bloku", "Změna začátku / konce testu"),
-    ("Dvojklik na blok", "Úprava testu (všechny jeho rezervace v jednom dialogu)"),
-    ("Pravé tlačítko na bloku", "Stav provozu, životní cyklus, složka s daty, zrušení"),
-    ("Najetí na blok", "Karta s detaily testu; obrys zvýrazní ostatní rezervace téhož testu"),
-    ("Dvojklik na zařízení (levý sloupec)", "Úprava zařízení v Nastavení"),
-    ("Pravé tlačítko na zařízení", "Rychlá změna stavu, přidání nedostupnosti, úprava zařízení"),
-    ("Pravé tlačítko na podbarveném dni", "Úprava / smazání nedostupnosti"),
-    ("Najetí na podbarvený den / hlavičku", "Tooltip s nedostupností / datem, týdnem a svátkem"),
-    ("Ctrl + kolečko", "Přiblížit / oddálit časovou osu"),
-    ("Shift + kolečko", "Posun časové osy vodorovně"),
+    (_("Tažení přes prázdné dny v jednom řádku"), _("Nový test na vybrané dny a zařízení")),
+    (_("Dvojklik na prázdný den"), _("Nový test na ten den")),
+    (_("<b>Tažení přes víc řádků</b>"), _("Nová <b>nedostupnost</b> (dovolená, kalibrace, servis …) "
+     "pro vybraná zařízení a dny – jako výběr buněk v Excelu")),
+    (_("<b>Shift + tažení</b>"), _("Nová nedostupnost i v jednom řádku; se Shiftem lze táhnout i přes bloky testů")),
+    (_("Tažení bloku"), _("Přesun testu na jiný termín nebo zařízení")),
+    (_("Tažení za okraj bloku"), _("Změna začátku / konce testu")),
+    (_("Dvojklik na blok"), _("Úprava testu (všechny jeho rezervace v jednom dialogu)")),
+    (_("Pravé tlačítko na bloku"), _("Stav provozu, životní cyklus, složka s daty, zrušení")),
+    (_("Najetí na blok"), _("Karta s detaily testu; obrys zvýrazní ostatní rezervace téhož testu")),
+    (_("Dvojklik na zařízení (levý sloupec)"), _("Úprava zařízení v Nastavení")),
+    (_("Pravé tlačítko na zařízení"), _("Rychlá změna stavu, přidání nedostupnosti, úprava zařízení")),
+    (_("Pravé tlačítko na podbarveném dni"), _("Úprava / smazání nedostupnosti")),
+    (_("Najetí na podbarvený den / hlavičku"), _("Tooltip s nedostupností / datem, týdnem a svátkem")),
+    (_("Ctrl + kolečko"), _("Přiblížit / oddálit časovou osu")),
+    (_("Shift + kolečko"), _("Posun časové osy vodorovně")),
 ]
 # Klávesy, které nejsou akcí lišty
-_EXTRA_KEYS = [("Esc", "Zrušit rozběhnuté tažení nebo výběr")]
+_EXTRA_KEYS = [("Esc", _("Zrušit rozběhnuté tažení nebo výběr"))]
 
-_COLORS = """
+_COLORS = _("""
 <h3>Bloky testů</h3>
 <ul>
 <li><b>Výplň</b> = barva projektu (Nastavení → Projekty).</li>
@@ -57,9 +59,9 @@ _COLORS = """
 <li>Odznak „2/4“ = obsazené / celkové sloty dnes; červený při přetížení.</li>
 </ul>
 <p>Úplný přehled barev je v <b>Legendě</b> (F2 nebo najetí na pravý okraj okna).</p>
-"""
+""")
 
-_TV = """
+_TV = _("""
 <p><b>TV režim</b> (F11) je kiosk pro televizi na výšku: větší písmo, plán na 4 týdny, bez lišty.</p>
 <ul>
 <li>Jen pro čtení – tažení, dvojklik ani kontextová menu nic nemění.</li>
@@ -71,9 +73,9 @@ _TV = """
 F5 načte data hned.</li>
 <li>Na monitoru na výšku se TV režim zapne sám při startu.</li>
 </ul>
-"""
+""")
 
-_STATS = """
+_STATS = _("""
 <p><b>Statistiky…</b> v liště: zvolte období, zařízení a projekty a uložte přehled do Excelu nebo PDF
 (výchozí složka <i>Statistiky</i> vedle aplikace, jde vybrat jiná). Počítá se i z archivu.</p>
 <h3>Každý den zařízení patří do jedné kategorie (v tomto pořadí)</h3>
@@ -86,7 +88,7 @@ _STATS = """
 </ul>
 <p><b>Vytížení</b> = Jelo ÷ (Jelo + Nejelo + Volno) za dny do dneška – nedostupné a budoucí dny se nepočítají.
 Druhé číslo totéž jen pro pracovní dny (bez víkendů a svátků). Filtr projektů platí pro všechny listy.</p>
-"""
+""")
 
 _CSS = "<style>td { padding: 3px 10px 3px 0; vertical-align: top; } h3 { margin-bottom: 2px; }</style>"
 
@@ -112,22 +114,22 @@ class HelpDialog(QDialog):
 
     def __init__(self, actions: list[QAction], parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Nápověda – Plánovač zkušebny")
+        self.setWindowTitle(_("Nápověda – Plánovač zkušebny"))
         self.resize(720, 560)
         tabs = QTabWidget()
         for title, html in (
-            ("Ovládání myší", _table(_MOUSE)),
-            ("Klávesové zkratky", _table(shortcut_rows(actions))),
-            ("Barvy a značky", _COLORS),
-            ("TV režim", _TV),
-            ("Statistiky", _STATS),
+            (_("Ovládání myší"), _table(_MOUSE)),
+            (_("Klávesové zkratky"), _table(shortcut_rows(actions))),
+            (_("Barvy a značky"), _COLORS),
+            (_("TV režim"), _TV),
+            (_("Statistiky"), _STATS),
         ):
             view = QTextBrowser()
             view.setOpenLinks(False)
             view.setHtml(html)
             tabs.addTab(view, title)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
-        buttons.button(QDialogButtonBox.StandardButton.Close).setText("Zavřít")
+        buttons.button(QDialogButtonBox.StandardButton.Close).setText(_("Zavřít"))
         buttons.rejected.connect(self.close)
         layout = QVBoxLayout(self)
         layout.addWidget(tabs, 1)

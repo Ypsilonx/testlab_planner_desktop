@@ -14,7 +14,7 @@ from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QWidget
 
 from lab_scheduler.config_edit import merge_items, take_theirs
-from lab_scheduler.i18n import _
+from lab_scheduler.i18n import _, pgettext
 from lab_scheduler.ui import data_service as ds
 from lab_scheduler.ui.save_errors import ask_overwrite, ask_retry, failure_text
 
@@ -39,7 +39,7 @@ class ListSpec:
 
 
 LISTS = (
-    ListSpec("equipment", _("Zařízení"), (
+    ListSpec("equipment", pgettext("množné", "Zařízení"), (
         Column("name", _("Název")), Column("category", _("Kategorie")),
         Column("capacity", _("Sloty"), "int"), Column("status", _("Stav"), "equipment_status"),
     ), _("Zařízení se nemaže – nastavte stav „Vyřazeno“ (zmizí z plánu, staré rezervace zůstanou).")),
