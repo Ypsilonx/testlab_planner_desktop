@@ -124,3 +124,22 @@ def test_compute_project_filter_limits_everything():
     assert [row[0] for row in report.table("Testy").rows] == ["TMA-2"]
     assert report.table("Zařízení").rows[0][2] == 0  # běh projektu X se nepočítá
     assert dict(report.table("Souhrn").rows)["Projekty"] == "Projekt Y"
+
+
+def test_excel_export_has_sheet_per_table_with_formats():
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    from lab_scheduler.stats_excel import xlsx_bytes
+
+    flt = StatsFilter(date(2026, 11, 1), date(2026, 11, 30), frozenset({"eq_klima_01", "eq_vib_01"}))
+    report = compute(_data(), flt, today=date(2026, 12, 13), user="novak")
+    workbook = load_workbook(BytesIO(xlsx_bytes(report)))
+    assert workbook.sheetnames == [t.title for t in report.tables]
+    sheet = workbook["Zařízení"]
+    assert [c.value for c in sheet[1]][:3] == ["Zařízení", "Kategorie", "Jelo"]
+    assert sheet["H2"].value == 5 / 19 and sheet["H2"].number_format == "0.0 %"
+    assert sheet.freeze_panes == "A2" and sheet.auto_filter.ref == "A1:I3"
+    tests = workbook["Testy"]
+    assert tests["G2"].value.date() == date(2026, 11, 2) and tests["G2"].number_format == "dd.mm.yyyy"
