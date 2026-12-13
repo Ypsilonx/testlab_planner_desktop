@@ -16,7 +16,7 @@ Prototyp hotový (fáze 1, 2, doladění, statistiky, vícejazyčnost). Další:
 
 ## Rozpracováno
 
-- **Hodinový režim** (`docs/plans/hodinovy-rezim.md`): T1 hotovo (`Equipment.hourly`, `TimeRange` v minutách, `Reservation.day_times` – ořez dnů v modelu, `day_schedule.py`, sloupec „Po hodinách“, ukázková data). Další: T2 pohled Den jen pro čtení.
+- **Hodinový režim** (`docs/plans/hodinovy-rezim.md`): T1 hotovo (`Equipment.hourly`, `TimeRange` v minutách, `Reservation.day_times` – ořez dnů v modelu, `day_schedule.py`, sloupec „Po hodinách“, ukázková data). T2 hotovo (pohled Den jen pro čtení: `ui/day_view.py`, `ui/day_axis.py`, tlačítko „Den“ / Ctrl+D). Další: T3 rozvrhování tažením.
 
 ## Další krok
 

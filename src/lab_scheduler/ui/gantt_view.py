@@ -22,6 +22,7 @@ from lab_scheduler.lab_calendar import HolidayCalendar
 from lab_scheduler.models import Downtime, DowntimeKind, Equipment, Reservation
 from lab_scheduler.storage import Snapshot
 from lab_scheduler.ui.block_info import InfoIndex
+from lab_scheduler.ui.equipment_card import paint_equipment_card
 from lab_scheduler.ui.layout import RowLayout, build_rows, total_lanes
 from lab_scheduler.ui.popup_card import PopupCard
 from lab_scheduler.ui.reservation_item import ReservationItem
@@ -758,59 +759,8 @@ class GanttView(QGraphicsView):
 
     def _draw_label_card(self, painter: QPainter, row: RowLayout, card: QRectF) -> None:
         """Jedna karta zařízení v levém sloupci (`card` = obdélník ve viewportu)."""
-        eq = row.equipment
-        painter.setPen(QPen(QColor(config.LABEL_CARD_BORDER), 1))
-        painter.setBrush(QColor(config.LABEL_CARD_BG))
-        painter.drawRoundedRect(card, 5, 5)
-
-        # kontrolka: plná tečka ve světlejším „svitu“ stejné barvy
-        dot = max(self.cfg.font_pt * 0.8, 7)
-        center = QPointF(card.left() + 6 + dot, card.center().y())
-        color = QColor(config.EQUIPMENT_DOT[eq.status])
-        glow = QColor(color)
-        glow.setAlpha(60)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(glow)
-        painter.drawEllipse(center, dot * 0.95, dot * 0.95)
-        painter.setBrush(color)
-        painter.drawEllipse(center, dot / 2, dot / 2)
-
-        # odznak vytížení dnes (např. 2/4), při přetížení červený
-        small = QFontMetrics(self.font_eq_small)
-        load_text = f"{row.load_today}/{eq.capacity}"
-        pill_w = small.horizontalAdvance(load_text) + 10
-        pill_h = small.height() + 2
-        pill = QRectF(card.right() - pill_w - 5, card.center().y() - pill_h / 2, pill_w, pill_h)
-        overloaded = row.load_today > eq.capacity
-        painter.setBrush(QColor(config.LOAD_PILL_FULL_BG if overloaded else config.LOAD_PILL_BG))
-        painter.drawRoundedRect(pill, pill_h / 2, pill_h / 2)
-        painter.setFont(self.font_eq_small)
-        painter.setPen(QColor(config.OVERLOAD_TEXT if overloaded else config.LABEL_TEXT))
-        painter.drawText(pill, Qt.AlignmentFlag.AlignCenter, load_text)
-
-        # název (zalomí se, pokud je karta dost vysoká) a pod ním kategorie, celé na střed
-        text_left = center.x() + dot + 4
-        text = QRectF(text_left, card.top() + 2, pill.left() - 4 - text_left, card.height() - 4)
-        metrics = QFontMetrics(self.font_eq_name)
-        flags = Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap
-        name_box = metrics.boundingRect(text.toRect(), flags, eq.name)
-        if name_box.height() > text.height():
-            name = metrics.elidedText(eq.name, Qt.TextElideMode.ElideRight, int(text.width()))
-            name_h = metrics.height()
-        else:
-            name, name_h = eq.name, name_box.height()
-        show_category = bool(eq.category) and name_h + small.height() <= text.height()
-        block_h = name_h + (small.height() if show_category else 0)
-        top = text.center().y() - block_h / 2
-        painter.setFont(self.font_eq_name)
-        painter.setPen(QColor(config.LABEL_TEXT))
-        painter.drawText(QRectF(text.left(), top, text.width(), name_h), flags, name)
-        if show_category:
-            painter.setFont(self.font_eq_small)
-            painter.setPen(QColor(config.CARD_MUTED))
-            painter.drawText(QRectF(text.left(), top + name_h, text.width(), small.height()),
-                             Qt.AlignmentFlag.AlignCenter,
-                             small.elidedText(eq.category, Qt.TextElideMode.ElideRight, int(text.width())))
+        paint_equipment_card(painter, card, row.equipment, row.load_today, self.font_eq_name, self.font_eq_small,
+                             self.cfg.font_pt)
 
     def _draw_header(self, painter: QPainter, scroll_x: float) -> None:
         """Hlavička: horní pás týdny (KW + měsíc), spodní pás dny; víkendy a dnešek zvýrazněné."""

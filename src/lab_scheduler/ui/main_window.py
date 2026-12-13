@@ -10,7 +10,16 @@ from typing import Any
 
 from PySide6.QtCore import QPoint, QSettings, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QCloseEvent, QKeySequence
-from PySide6.QtWidgets import QLabel, QMainWindow, QMenu, QMessageBox, QScrollArea, QToolBar, QToolButton
+from PySide6.QtWidgets import (
+    QLabel,
+    QMainWindow,
+    QMenu,
+    QMessageBox,
+    QScrollArea,
+    QStackedWidget,
+    QToolBar,
+    QToolButton,
+)
 
 from lab_scheduler import config, i18n, undo
 from lab_scheduler.i18n import _, fmt_range
@@ -33,6 +42,7 @@ from lab_scheduler.ui.block_menu import build_block_menu
 from lab_scheduler.ui.combos import EQUIPMENT_STATUS_LABELS
 from lab_scheduler.ui.config_lists import ConfigSaver
 from lab_scheduler.ui.data_service import DataService
+from lab_scheduler.ui.day_view import DayPage
 from lab_scheduler.ui.downtime_dialog import DowntimeDialog, DowntimeSaver, confirm_delete
 from lab_scheduler.ui.downtime_dialog import describe as describe_downtime
 from lab_scheduler.ui.explorer import FolderOpener
@@ -67,11 +77,16 @@ class MainWindow(QMainWindow):
         self.resize(1400, 800)
 
         self.gantt = GanttView(config.TV if tv_mode else config.DESKTOP)
+        self.day_page = DayPage()  # pohled Den (hodinová zařízení), jen mimo TV
+        self.stack = QStackedWidget()
+        self.stack.addWidget(self.gantt)
+        self.stack.addWidget(self.day_page)
         self._settings = QSettings("LabScheduler", "LabScheduler")  # lokální předvolby (registr Windows)
         self._build_legend()
         self._build_toolbar(tv_mode)
         self.status = QLabel(_("Načítám…"))
-        self.gantt.card.folder_failed.connect(lambda msg: self.statusBar().showMessage(msg, 10000))
+        for card in (self.gantt.card, self.day_page.view.card):
+            card.folder_failed.connect(lambda msg: self.statusBar().showMessage(msg, 10000))
         self.folder_opener = FolderOpener(self)
         self.folder_opener.failed.connect(lambda msg: self.statusBar().showMessage(msg, 10000))
         self.statusBar().addWidget(self.status, 1)
@@ -122,11 +137,15 @@ class MainWindow(QMainWindow):
         new_test.setToolTip(_("Nový test (Ctrl+N); také dvojklik nebo tažení přes prázdné dny v řádku zařízení"))
         new_test.triggered.connect(lambda: self._new_test("", date.today(), date.today() + timedelta(days=6)))
         today = QAction(_("Dnes"), self, shortcut=QKeySequence("Home"))
-        today.triggered.connect(self.gantt.scroll_to_today)
-        zoom_in = QAction(_("Přiblížit"), self, shortcut=QKeySequence.StandardKey.ZoomIn)
-        zoom_in.triggered.connect(lambda: self.gantt.zoom(1.25))
-        zoom_out = QAction(_("Oddálit"), self, shortcut=QKeySequence.StandardKey.ZoomOut)
-        zoom_out.triggered.connect(lambda: self.gantt.zoom(1 / 1.25))
+        today.triggered.connect(self._go_today)
+        self.day_action = QAction(_("Den"), self, shortcut=QKeySequence("Ctrl+D"), checkable=True)
+        self.day_action.setToolTip(_("Rozvrh hodinových zařízení po čtvrthodinách na zvolený den (Ctrl+D)"))
+        self.day_action.setVisible(False)  # ukáže se, až data obsahují hodinové zařízení
+        self.day_action.toggled.connect(self._show_day_view)
+        self.zoom_in = QAction(_("Přiblížit"), self, shortcut=QKeySequence.StandardKey.ZoomIn)
+        self.zoom_in.triggered.connect(lambda: self.gantt.zoom(1.25))
+        self.zoom_out = QAction(_("Oddálit"), self, shortcut=QKeySequence.StandardKey.ZoomOut)
+        self.zoom_out.triggered.connect(lambda: self.gantt.zoom(1 / 1.25))
         self.tv_action = QAction(_("TV režim"), self, shortcut=QKeySequence("F11"), checkable=True)
         self.tv_action.setChecked(tv_mode)
         self.tv_action.toggled.connect(self._apply_mode)
@@ -147,7 +166,7 @@ class MainWindow(QMainWindow):
         help_action = QAction(_("Nápověda"), self, shortcut=QKeySequence("F1"))
         help_action.setToolTip(_("Ovládání myší, klávesové zkratky, význam barev (F1)"))
         help_action.triggered.connect(self.show_help)
-        for action in (new_test, today, zoom_in, zoom_out, refresh, admin, stats_action, self.legend_action, self.tv_action, help_action):
+        for action in (new_test, today, self.day_action, self.zoom_in, self.zoom_out, refresh, admin, stats_action, self.legend_action, self.tv_action, help_action):
             self.toolbar.addAction(action)
             self.addAction(action)  # zkratky fungují i při skryté liště (TV režim)
         self._build_language_menu()
@@ -192,7 +211,7 @@ class MainWindow(QMainWindow):
         self._legend_scroll.setFrameShape(QScrollArea.Shape.NoFrame)
 
         pinned = self._settings.value("legend_pinned", False, type=bool)
-        self.side = SlideOutHost(self.gantt, _("Legenda"), pinned=pinned)
+        self.side = SlideOutHost(self.stack, _("Legenda"), pinned=pinned)
         self.side.set_content(self._legend_scroll)
         self.side.pinned_changed.connect(self._on_legend_pinned)
         self.setCentralWidget(self.side)
@@ -202,9 +221,26 @@ class MainWindow(QMainWindow):
         self.legend_action.setChecked(pinned)
         self._settings.setValue("legend_pinned", pinned)
 
+    def _go_today(self) -> None:
+        """„Dnes“ (Home): v plánu posun osy na dnešek, v pohledu Den rozvrh dneška."""
+        if self.day_action.isChecked():
+            self.day_page.select_offset(0)
+        else:
+            self.gantt.scroll_to_today()
+
+    def _show_day_view(self, on: bool) -> None:
+        """Přepne mezi plánem (Gantt) a pohledem Den; přiblížení platí jen pro plán."""
+        self.stack.setCurrentWidget(self.day_page if on else self.gantt)
+        self.zoom_in.setEnabled(not on)
+        self.zoom_out.setEnabled(not on)
+        self.gantt.card.hide_now()
+        self.day_page.view.card.hide_now()
+
     def _apply_mode(self, tv_mode: bool) -> None:
         """Přepne Desktop / TV režim (TV: celá obrazovka, skrytá lišta, větší písmo)."""
         self.toolbar.setVisible(not tv_mode)
+        self.day_action.setChecked(False)  # pohled Den se v TV neukazuje
+        self.day_action.setEnabled(not tv_mode)
         cfg = config.TV if tv_mode else config.DESKTOP
         self.legend.set_font_pt(cfg.font_pt)
         font = self.status.font()
@@ -222,6 +258,11 @@ class MainWindow(QMainWindow):
         """Nová data ze synchronizace → překreslit Gantt a aktualizovat stavový řádek."""
         reservations, errors = snapshot.reservations, snapshot.errors
         self.gantt.set_data(snapshot)
+        self.day_page.set_data(snapshot)
+        has_hourly = self.day_page.view.has_rows()  # hodinová zařízení kromě vyřazených
+        self.day_action.setVisible(has_hourly)
+        if not has_hourly:
+            self.day_action.setChecked(False)
         self.last_snapshot = snapshot
         self._update_legend(snapshot)
         if self._first_load:

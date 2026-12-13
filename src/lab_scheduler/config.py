@@ -62,6 +62,34 @@ TV = ViewConfig(
     editable=False,
 )
 
+@dataclass(frozen=True)
+class DayViewConfig:
+    """Pohled Den (hodinová zařízení): osa 0–24 h, pracovní doba širší; jen počítač, ne TV.
+
+    Šířka hodiny se dopočítá z šířky okna (osa se vejde bez vodorovného posuvníku);
+    hodina v pracovní době je `focus_ratio`× širší než mimo ni.
+    """
+
+    focus_start: int = 6  # h, začátek širšího úseku (pracovní doba)
+    focus_end: int = 14  # h, konec širšího úseku
+    focus_ratio: float = 3.0  # kolikrát je hodina v pracovní době širší než mimo ni
+    min_hour_width: float = 18.0  # px, nejužší hodina mimo pracovní dobu (užší okno → posuvník)
+    step_min: int = 15  # min, mřížka a přichytávání
+    default_min: int = 60  # min, výchozí délka bloku přetaženého z pruhu nerozvržených
+    lane_height: float = 26.0  # px, výška bloku (podřádku)
+    row_padding: float = 4.0  # px nad a pod bloky v řádku zařízení
+    header_height: float = 28.0  # výška hlavičky s hodinami
+    label_width: float = 190.0  # šířka levého sloupce se zařízeními
+    chip_width: float = 200.0  # px, šířka bloku v pruhu nerozvržených
+    font_pt: int = 9
+    card_width: int = 380  # px, karta s detaily testu
+
+
+DAY_VIEW = DayViewConfig()
+DAY_OFF_HOURS_BG = "#f1f3f7"  # pohled Den: hodiny mimo pracovní dobu
+DAY_UNSCHEDULED_BG = "#fff8e6"  # pohled Den: pruh nerozvržených rezervací
+NOW_LINE_INTERVAL_MS = 60_000  # jak často se posune čára aktuálního času
+
 RESIZE_EDGE_PX = 6  # jak blízko okraje bloku se tažením mění délka (u úzkých bloků méně)
 CARD_SHOW_DELAY_MS = 800  # zpoždění karty po najetí na blok
 CARD_HIDE_DELAY_MS = 00  # jak dlouho karta vydrží po odjetí myší (stihne se na ni přejet)

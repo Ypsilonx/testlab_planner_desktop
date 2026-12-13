@@ -15,7 +15,8 @@ from lab_scheduler.ui.popup_card import card_html
 class ReservationItem(QGraphicsItem):
     """Obdélník rezervace umístěný v souřadnicích scény; vzhled viz `block_style.paint_block`."""
 
-    def __init__(self, info: BlockInfo, width: float, height: float, font: QFont) -> None:
+    def __init__(self, info: BlockInfo, width: float, height: float, font: QFont, text: str | None = None) -> None:
+        """`text` nahradí výchozí popisek bloku (pohled Den před něj přidá čas)."""
         super().__init__()
         self.info = info
         self.res = info.res
@@ -23,6 +24,7 @@ class ReservationItem(QGraphicsItem):
         self.highlighted = False  # obrys: myš je nad některým blokem téhož testu
         self._rect = QRectF(0, 0, width, height)
         self._font = font
+        self._text = info.label if text is None else text
 
     @property
     def width(self) -> float:
@@ -47,7 +49,7 @@ class ReservationItem(QGraphicsItem):
             self._rect,
             project.color if project else None,
             self.res.status,
-            self.info.label,
+            self._text,
             self._font,
             badge=bool(self.missing),
             text_left=self._visible_left() - self.pos().x(),

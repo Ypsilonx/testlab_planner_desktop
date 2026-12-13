@@ -104,3 +104,26 @@ def test_assign_lanes_puts_overlaps_below():
         make_reservation(id="u", start_date=DAY, end_date=DAY),
     ]
     assert assign_lanes(reservations, DAY) == {"a": 0, "b": 1, "d": 2, "c": 0}
+
+
+def test_time_axis_non_uniform_round_trip():
+    from lab_scheduler.ui.day_axis import TimeAxis
+
+    axis = TimeAxis.fit(left=100, width=1600, focus_start_h=6, focus_end_h=14, ratio=3, min_hour=10)
+    assert (axis.other_hour, axis.focus_hour) == (40, 120)  # 8 h × 3 + 16 h = 40 jednotek po 40 px
+    assert axis.x_of(6 * 60) == 100 + 6 * 40
+    assert axis.x_of(14 * 60) == 100 + 6 * 40 + 8 * 120
+    assert axis.right == 1700
+    for minutes in (0, 5 * 60 + 45, 6 * 60, 9 * 60 + 15, 14 * 60, 23 * 60 + 45, 24 * 60):
+        assert axis.minutes_at(axis.x_of(minutes), 15) == minutes
+    assert axis.minutes_at(axis.x_of(9 * 60 + 7), 15) == 9 * 60      # přichycení k nejbližší čtvrthodině
+    assert axis.minutes_at(axis.x_of(9 * 60 + 8), 15) == 9 * 60 + 15
+    assert axis.minutes_at(0, 15) == 0 and axis.minutes_at(5000, 15) == 24 * 60  # mimo osu → okraj dne
+
+
+def test_peak_load_and_time_format():
+    from lab_scheduler.day_schedule import fmt_time, peak_load
+
+    assert peak_load([_timed("a", 8, 10, slots=2), _timed("b", 9, 11), _timed("c", 10, 12)], DAY) == 3
+    assert peak_load([], DAY) == 0
+    assert (fmt_time(0), fmt_time(9 * 60 + 5), fmt_time(1440)) == ("00:00", "09:05", "24:00")

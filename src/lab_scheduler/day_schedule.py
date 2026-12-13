@@ -72,3 +72,15 @@ def assign_lanes(reservations: Iterable[Reservation], day: date) -> dict[str, in
             lane_ends[lane] = span.end
         lanes[res_id] = lane
     return lanes
+
+
+def peak_load(reservations: Iterable[Reservation], day: date) -> int:
+    """Nejvyšší součet slotů rozvržených rezervací v jednom okamžiku dne `day` (0 = nic rozvrženého)."""
+    timed = [(span, res.slots_used) for res in reservations if (span := time_of(res, day))]
+    return max((sum(slots for other, slots in timed if other.start <= span.start < other.end)
+                for span, _slots in timed), default=0)
+
+
+def fmt_time(minutes: int) -> str:
+    """Minuty od půlnoci jako „HH:MM“ (1440 → „24:00“); stejný zápis ve všech jazycích rozhraní."""
+    return f"{minutes // 60:02d}:{minutes % 60:02d}"
