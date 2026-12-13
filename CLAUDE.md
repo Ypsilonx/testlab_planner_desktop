@@ -17,6 +17,7 @@ Doména: python-uv (desktop-gui) + shared-folder-storage – obecná pravidla js
 - `docs/specs/lab-scheduler.md` – specifikace (požadavky, datový model, struktura modulů kap. 6, otevřené otázky)
 - `docs/specs/test-a-rezervace.md` – návrh test + více rezervací (osoby, účely)
 - `docs/specs/nedostupnost.md` – nedostupnost zařízení (dovolená, kalibrace, servis), nápověda F1
+- `docs/specs/statistiky.md` – statistiky a export (kategorie dnů, vytížení, Excel / PDF)
 - `docs/architecture.md` – tok dat mezi vlákny, záruky při souběhu/výpadku, laditelné parametry
 - `docs/plans/` – plán aktuální fáze (vzniká s plánem, po dokončení se maže i se složkou)
 - `src/lab_scheduler/` – aplikace; `ui/` jediné místo s Qt (kromě `main.py`)

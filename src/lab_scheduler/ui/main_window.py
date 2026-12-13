@@ -41,6 +41,7 @@ from lab_scheduler.ui.history import History
 from lab_scheduler.ui.legend import LegendWidget
 from lab_scheduler.ui.save_errors import ask_overwrite, ask_retry, failure_text, who_when
 from lab_scheduler.ui.side_panel import SlideOutHost
+from lab_scheduler.ui.stats_dialog import StatsDialog
 from lab_scheduler.ui.test_dialog import TestDialog, add_to_test_dialog, edit_dialog, new_test_dialog
 from lab_scheduler.ui.test_picker import NEW_TEST, choose_test
 from lab_scheduler.undo import UndoEntry
@@ -138,10 +139,14 @@ class MainWindow(QMainWindow):
         admin = QAction("Nastavení…", self)
         admin.setToolTip("Zařízení, projekty, stavy provozu, účely, osoby a nedostupnost (dovolená, kalibrace …)")
         admin.triggered.connect(lambda: self.open_admin())
+        stats_action = QAction("Statistiky…", self)
+        stats_action.setToolTip("Přehled za období (testy, čísla testů, provoz a vytížení zařízení, nedostupnosti) "
+                                "do Excelu nebo PDF")
+        stats_action.triggered.connect(self.open_stats)
         help_action = QAction("Nápověda", self, shortcut=QKeySequence("F1"))
         help_action.setToolTip("Ovládání myší, klávesové zkratky, význam barev (F1)")
         help_action.triggered.connect(self.show_help)
-        for action in (new_test, today, zoom_in, zoom_out, refresh, admin, self.legend_action, self.tv_action, help_action):
+        for action in (new_test, today, zoom_in, zoom_out, refresh, admin, stats_action, self.legend_action, self.tv_action, help_action):
             self.toolbar.addAction(action)
             self.addAction(action)  # zkratky fungují i při skryté liště (TV režim)
 
@@ -333,6 +338,13 @@ class MainWindow(QMainWindow):
             dialog = AdminDialog(self.data, self.last_snapshot, tab, select_id, self)
             dialog.exec()
             dialog.deleteLater()  # záložka Nedostupnost poslouchá sync – zavřený dialog nesmí žít dál
+
+    def open_stats(self) -> None:
+        """Okno statistik (pro kohokoli; počítá se z dat na disku včetně archivu)."""
+        if self.last_snapshot:
+            dialog = StatsDialog(self.data, self.last_snapshot, self)
+            dialog.exec()
+            dialog.deleteLater()  # poslouchá signály DataService – zavřený dialog nesmí žít dál
 
     def _test_title(self, res: Reservation) -> str:
         """Název testu, ke kterému rezervace patří (pro hlášky)."""

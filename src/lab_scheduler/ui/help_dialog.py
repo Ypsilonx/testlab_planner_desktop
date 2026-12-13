@@ -73,6 +73,21 @@ F5 načte data hned.</li>
 </ul>
 """
 
+_STATS = """
+<p><b>Statistiky…</b> v liště: zvolte období, zařízení a projekty a uložte přehled do Excelu nebo PDF
+(výchozí složka <i>Statistiky</i> vedle aplikace, jde vybrat jiná). Počítá se i z archivu.</p>
+<h3>Každý den zařízení patří do jedné kategorie (v tomto pořadí)</h3>
+<ul>
+<li><b>Jelo</b> – aspoň jeden test ve stavu Běží, Pozastaveno nebo Hotovo (nejpozději dnes).</li>
+<li><b>Nedostupné</b> – dovolená, kalibrace, servis … (běh během nedostupnosti se počítá jako Jelo).</li>
+<li><b>Nejelo</b> – byl tam plán (předběžný, naplánovaný nebo zrušený), ale den proběhl bez běhu.</li>
+<li><b>Plánováno</b> – dnes a dál s naplánovaným testem.</li>
+<li><b>Volno</b> – nic.</li>
+</ul>
+<p><b>Vytížení</b> = Jelo ÷ (Jelo + Nejelo + Volno) za dny do dneška – nedostupné a budoucí dny se nepočítají.
+Druhé číslo totéž jen pro pracovní dny (bez víkendů a svátků). Filtr projektů platí pro všechny listy.</p>
+"""
+
 _CSS = "<style>td { padding: 3px 10px 3px 0; vertical-align: top; } h3 { margin-bottom: 2px; }</style>"
 
 
@@ -105,6 +120,7 @@ class HelpDialog(QDialog):
             ("Klávesové zkratky", _table(shortcut_rows(actions))),
             ("Barvy a značky", _COLORS),
             ("TV režim", _TV),
+            ("Statistiky", _STATS),
         ):
             view = QTextBrowser()
             view.setOpenLinks(False)

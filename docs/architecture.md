@@ -25,7 +25,11 @@ ConfigSaver (save/create/update/save_config)
 ```
 
 - **Bez Qt** (testovatelné, `tests/`): `models`, `serialization`, `fsio`, `audit`, `storage`, `sync`, `capacity`,
-  `holidays`, `editing`, `undo`, `config_edit`, `downtime`, `ui/layout.py`.
+  `holidays`, `editing`, `undo`, `config_edit`, `downtime`, `stats`, `stats_excel`, `ui/layout.py`.
+- **Statistiky** (`ui/stats_dialog.py`): cesta z `QFileDialog` → `DataService.compute_stats` (worker načte snapshot
+  + `archive/<rok>/` a spočítá `stats.compute`) → `stats_ready` → soubor v paměti (`stats_excel.xlsx_bytes`,
+  PDF `ui/stats_pdf.pdf_bytes` – v GUI vlákně kvůli fontům) → `DataService.write_file` → `Storage.write_export`
+  (`fsio.atomic_write_bytes`, i na sdílený disk) → `saved` / `save_failed`.
 - **Nedostupnosti** se ukládají hned po jedné přes `ui/downtime_dialog.DowntimeSaver` (ne přes Ctrl+Z);
   starší datová složka bez `downtimes/` si ji worker při prvním syncu založí (bez `parents` – špatná cesta nic nevytvoří).
 - **Zápisy mimo dialog** (přetažení, kontextové menu, Ctrl+Z) jdou přes `MainWindow.quick_save` / `quick_edit`:
@@ -57,6 +61,8 @@ ConfigSaver (save/create/update/save_config)
 | Retry, timeout a stáří zámku | `src/lab_scheduler/fsio.py` (konstanty nahoře) |
 | Po kolika dnech archivovat hotové testy a skončené / smazané nedostupnosti | `Storage.archive_finished(after_days=14)` |
 | Ukázková zařízení a data | `tools/make_sample_data.py` (konstanty nahoře) |
+| Výchozí složka exportů statistik | `settings.json` → `export_dir`; jinak `config.EXPORT_FOLDER` vedle `.exe` |
+| Vzhled exportu (barva hlavičky, formáty, písmo PDF) | `stats_excel.py`, `ui/stats_pdf.py` (konstanty nahoře) |
 
 ## Známá omezení
 

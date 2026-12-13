@@ -15,8 +15,8 @@ CDN, kontrolu aktualizací, telemetrii, online fonty ani svátky). Jediný síť
 
 ## 2. Stack
 
-- Python **3.12** (uv, `.python-version`), GUI **PySide6-Essentials** (Qt6, `QGraphicsView`). Jediná runtime
-  závislost. `openpyxl` jen ve vývojové skupině pro jednorázový import z Excelu.
+- Python **3.12** (uv, `.python-version`), GUI **PySide6-Essentials** (Qt6, `QGraphicsView`) a **openpyxl**
+  (export statistik do Excelu, později i import ze stávajícího Excelu) – obojí bez internetu za běhu.
 - Data: sdílená složka na SMB, „1 záznam = 1 JSON soubor“ (SQLite přes SMB riskuje poškození databáze).
 - Distribuce: `.exe` (PyInstaller / Nuitka), lokální nastavení `%APPDATA%\LabScheduler\settings.json`
   (cesta ke sdílené složce, režim zobrazení).
@@ -147,6 +147,8 @@ src/lab_scheduler/
 ├── undo.py              # historie Zpět / Znovu (jen změněná pole před/po)
 ├── config_edit.py       # slučování konfiguračních seznamů po položkách
 ├── downtime.py          # nedostupné dny zařízení, překryv s plánovaným testem
+├── stats.py             # statistiky: kategorie dnů, vytížení, tabulky přehledu (+ archiv)
+├── stats_excel.py       # export statistik do Excelu (openpyxl)
 └── ui/
     ├── main_window.py   # okno, lišta, stavový řádek, rychlé zápisy (přetažení, menu)
     ├── data_service.py  # synchronizace i zápisy ve vlákně, výsledky signály
@@ -159,6 +161,7 @@ src/lab_scheduler/
     ├── admin_dialog.py, config_lists.py                    # Nastavení (číselníky), ukládání seznamů se sloučením
     ├── downtime_dialog.py, downtime_list.py                # nedostupnost: dialog, ukládání, záložka v Nastavení
     ├── help_dialog.py                                      # nápověda F1
+    ├── stats_dialog.py, stats_pdf.py                       # okno Statistiky, export do PDF
     └── history.py, save_errors.py                          # Ctrl+Z / Ctrl+Y, hlášky při neúspěšném uložení
 tools/make_sample_data.py  # ukázková data do .devdata/
 tools/import_excel.py      # jednorázový import ze stávajícího Excelu (fáze 4)
@@ -174,6 +177,8 @@ Vše mimo `ui/` a `main.py` neimportuje Qt → testovatelné bez GUI.
 2. **Editace a správa:** svátky, zápisy ve vlákně, test s více rezervacemi, karta, dialogy, komentáře, drag & drop,
    resize, konflikty v UI, Ctrl+Z, kontextová menu, Nastavení, TV jen pro čtení. ✅
    Doladění: nedostupnost zařízení, karty zařízení, nápověda F1, posun v TV. ✅
+   Statistiky a export do Excelu / PDF (`docs/specs/statistiky.md`). ✅
+   Další: hodinový režim pro vybraná zařízení (měření).
 3. **Přehled a pohodlí:** prohlížeč historie (audit), filtry a hledání, CSV export, správa adminů, tmavý režim.
 4. **Migrace a nasazení:** kompatibilita schématu mezi verzemi `.exe` (`schema_version` + migrace, zachování
    neznámých polí při uložení, starší klient nad novějšími daty jen čte), import z Excelu, `.exe`, pilotní

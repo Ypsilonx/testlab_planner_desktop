@@ -2,7 +2,7 @@
 
 Desktopová aplikace pro plánování testů a rezervace zkušebních zařízení. Nahrazuje sdílený Excel: Ganttův diagram, kontrola kapacit, historie změn a souběžná práce více uživatelů nad sdílenou síťovou složkou, bez serveru a bez internetu.
 
-Stav: ve vývoji – funkční prototyp (editace, souběžná práce, nedostupnost zařízení, TV režim); před pilotem.
+Stav: ve vývoji – funkční prototyp (editace, souběžná práce, nedostupnost zařízení, statistiky, TV režim); před pilotem.
 
 ## Spuštění (vývoj)
 
@@ -40,10 +40,12 @@ Bez `--data-dir` se cesta ke sdílené složce bere z `%APPDATA%\LabScheduler\se
 | Legenda | `F2` (připnout), najetí na pravý okraj (náhled) |
 | Nedostupnost zařízení (dovolená, kalibrace, servis …) | tažení přes víc řádků, `Shift` + tažení v jednom řádku, pravé tlačítko na zařízení; úprava / smazání pravým tlačítkem na podbarveném dni |
 | Zařízení, projekty, stavy, účely, osoby, druhy nedostupnosti | tlačítko „Nastavení…“, dvojklik na zařízení; stav zařízení i pravým tlačítkem na jeho názvu |
-| Nápověda (ovládání, zkratky, barvy) | `F1` |
+| Statistiky za období do Excelu / PDF (testy, čísla testů, provoz a vytížení zařízení, nedostupnosti) | tlačítko „Statistiky…“ |
+| Nápověda (ovládání, zkratky, barvy, význam statistik) | `F1` |
 
 ## Dokumentace
 
 - [Specifikace](docs/specs/lab-scheduler.md) – požadavky, datový model, milníky, otevřené otázky
+- [Statistiky](docs/specs/statistiky.md) – kategorie dnů, vytížení, export
 - [Architektura](docs/architecture.md) – tok dat, záruky při souběhu a výpadcích, laditelné parametry
 - Vzhled (rozměry, písma, barvy) se ladí v `src/lab_scheduler/config.py`
