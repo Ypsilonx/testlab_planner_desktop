@@ -23,7 +23,8 @@ DE_STATES = {
     "NW": "Nordrhein-Westfalen", "RP": "Rheinland-Pfalz", "SL": "Saarland", "SN": "Sachsen",
     "ST": "Sachsen-Anhalt", "SH": "Schleswig-Holstein", "TH": "Thüringen",
 }
-_NAME_LANGUAGES = {"cs": "cs", "en": "en_US", "de": "de"}  # jazyk rozhraní → jazyk názvů v knihovně
+# jazyk rozhraní → jazyky názvů v knihovně podle přednosti (slovenština je Čechovi bližší než angličtina)
+_NAME_LANGUAGES = {"cs": ("cs", "sk"), "en": ("en_US",), "de": ("de",)}
 
 
 def country_name(code: str) -> str:
@@ -36,12 +37,29 @@ def subdivisions(country: str) -> dict[str, str]:
     return dict(DE_STATES) if country == "DE" else {}
 
 
+def normalize(country: str, subdivision: str) -> tuple[str, str]:
+    """Platná dvojice země + region: neznámá země → bez svátků, region mimo zemi → jen celostátní svátky.
+
+    `config/lab.json` je sdílený soubor (ruční úprava, sloučení souběžných změn dvou adminů může dát
+    např. SK + BY) a knihovna `holidays` na neplatnou kombinaci vyhodí výjimku – při každém překreslení plánu.
+    """
+    if country not in COUNTRIES:
+        return "", ""
+    return country, subdivision if subdivision in subdivisions(country) else ""
+
+
 @dataclass(frozen=True)
 class HolidayCalendar:
-    """Svátky jedné laboratoře; `country=""` = žádné svátky (jen víkendy)."""
+    """Svátky jedné laboratoře; `country=""` = žádné svátky (jen víkendy). Neplatné hodnoty opraví `normalize`."""
 
     country: str = "CZ"
     subdivision: str = ""
+
+    def __post_init__(self) -> None:
+        """Neplatnou zemi / region nahradí platnou dvojicí (frozen → `object.__setattr__`)."""
+        country, subdivision = normalize(self.country, self.subdivision)
+        object.__setattr__(self, "country", country)
+        object.__setattr__(self, "subdivision", subdivision)
 
     def name(self, day: date) -> str | None:
         """Název svátku, nebo None, pokud den není státní svátek."""
@@ -63,8 +81,6 @@ def _year(country: str, subdivision: str, year: int, language: str) -> dict[date
         return {}
     cls = holidays.country_holidays(country).__class__
     supported = getattr(cls, "supported_languages", ())
-    name_language = _NAME_LANGUAGES.get(language)
-    if name_language not in supported:
-        name_language = "en_US" if "en_US" in supported else None
+    name_language = next((lang for lang in (*_NAME_LANGUAGES.get(language, ()), "en_US") if lang in supported), None)
     found = holidays.country_holidays(country, subdiv=subdivision or None, years=year, language=name_language)
     return dict(found.items())

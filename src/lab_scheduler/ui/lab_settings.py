@@ -13,7 +13,7 @@ from datetime import date, timedelta
 from PySide6.QtWidgets import QComboBox, QFormLayout, QLabel, QVBoxLayout, QWidget
 
 from lab_scheduler.i18n import _, fmt_date
-from lab_scheduler.lab_calendar import COUNTRIES, HolidayCalendar, country_name, subdivisions
+from lab_scheduler.lab_calendar import COUNTRIES, HolidayCalendar, country_name, normalize, subdivisions
 from lab_scheduler.models import LabConfig, LabSettings
 from lab_scheduler.ui.config_lists import LAB_SPEC
 
@@ -75,8 +75,9 @@ class LabSettingsEditor(QWidget):
         """Naplní pole podle nastavení (bez vyvolání změny)."""
         for combo in (self.country, self.subdivision):
             combo.blockSignals(True)
-        self.country.setCurrentIndex(max(self.country.findData(settings.country), 0))
-        self._fill_subdivisions(settings.country, settings.subdivision)
+        country, subdivision = normalize(settings.country, settings.subdivision)  # jak ji uvidí plán
+        self.country.setCurrentIndex(self.country.findData(country))
+        self._fill_subdivisions(country, subdivision)
         for combo in (self.country, self.subdivision):
             combo.blockSignals(False)
         self._update_preview()

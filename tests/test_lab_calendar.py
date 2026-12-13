@@ -53,3 +53,16 @@ def test_lab_config_default_czech_and_saved_country(tmp_path):
         lab, items=[dataclasses.replace(lab.settings, country="DE", subdivision="BY")]))
     snapshot = storage.load_snapshot()
     assert saved.version == 1 and snapshot.lab.settings.country == "DE" and snapshot.lab.settings.subdivision == "BY"
+
+
+def test_invalid_country_or_state_from_shared_file_does_not_crash():
+    # regrese: SK + BY (sloučení dvou adminů) nebo neznámá země → holidays vyhodí výjimku při kreslení
+    assert HolidayCalendar("SK", "BY") == HolidayCalendar("SK")
+    assert HolidayCalendar("SK", "BY").is_holiday(date(2026, 8, 29))
+    unknown = HolidayCalendar("XX", "BY")
+    assert (unknown.country, unknown.subdivision) == ("", "")
+    assert not unknown.is_holiday(date(2026, 12, 25))
+
+
+def test_slovak_holiday_names_in_czech_ui_are_slovak_not_english():
+    assert HolidayCalendar("SK").name(date(2026, 12, 24)) == "Štedrý deň"
