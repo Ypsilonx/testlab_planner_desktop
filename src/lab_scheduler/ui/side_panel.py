@@ -11,6 +11,7 @@ from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QToolButton, QVBoxLayout, QWidget
 
 from lab_scheduler import config
+from lab_scheduler.i18n import _
 
 HANDLE_WIDTH = 24  # px, šířka svislého jazýčku
 SLIDE_MS = 160  # délka animace vysunutí / zasunutí
@@ -29,7 +30,7 @@ class _Handle(QWidget):
         self._text = text
         self.setFixedWidth(HANDLE_WIDTH)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setToolTip("Najeďte myší pro náhled, kliknutím připnete (F2)")
+        self.setToolTip(_("Najeďte myší pro náhled, kliknutím připnete (F2)"))
 
     def enterEvent(self, event) -> None:  # noqa: N802 – Qt API
         """Najetí myší → náhled panelu."""
@@ -161,7 +162,7 @@ class SlideOutHost(QWidget):
         self._anim.stop()
         self._hide_timer.stop()
         self._pin.setChecked(self._pinned)
-        self._pin.setText("📌 Odepnout" if self._pinned else "📌 Připnout")
+        self._pin.setText("📌 " + (_("Odepnout") if self._pinned else _("Připnout")))
         if self._pinned:
             self._slot_layout.addWidget(self._panel)
             self._slot.setFixedWidth(self._panel_width)

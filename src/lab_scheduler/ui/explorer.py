@@ -7,6 +7,8 @@ import threading
 
 from PySide6.QtCore import QObject, Signal
 
+from lab_scheduler.i18n import _
+
 
 class FolderOpener(QObject):
     """Otevírá složky mimo GUI vlákno – `os.startfile` na nedostupné UNC cestě blokuje i desítky sekund."""
@@ -22,4 +24,4 @@ class FolderOpener(QObject):
         try:
             os.startfile(path)  # noqa: S606 – otevření složky v Průzkumníku je účel
         except OSError as exc:
-            self.failed.emit(f"Složku nelze otevřít: {path} ({exc.strerror or exc})")
+            self.failed.emit(_("Složku nelze otevřít: {path} ({error})").format(path=path, error=exc.strerror or exc))

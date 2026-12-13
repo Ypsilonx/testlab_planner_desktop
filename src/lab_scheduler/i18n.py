@@ -55,9 +55,15 @@ def pgettext(context: str, text: str) -> str:
     return _translation.pgettext(context, text)
 
 
-def ngettext(singular: str, plural: str, n: int) -> str:
-    """Přeloží text s číslem (čeština má 3 tvary – řídí hlavička `Plural-Forms` v katalogu)."""
-    return _translation.ngettext(singular, plural, n)
+def plural(n: int, one: str, few: str, many: str) -> str:
+    """Text s počtem podle českých tvarů (1 / 2–4 / ostatní), už přeložené volajícím `_()`.
+
+    Např. `plural(n, _("{n} slot"), _("{n} sloty"), _("{n} slotů"))`. Angličtině a němčině stačí,
+    že „one“ padne jen na 1 (few i many přeloží stejně). Místo `ngettext`, protože čeština je
+    výchozí jazyk bez katalogu a `NullTranslations` zná jen dva tvary.
+    """
+    text = one if n == 1 else few if 2 <= n <= 4 else many
+    return text.format(n=n)
 
 
 def _months() -> list[str]:

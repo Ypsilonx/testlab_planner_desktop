@@ -136,7 +136,7 @@ class ReservationTable(QWidget):
         row.note.textChanged.connect(self._on_change)
         row.end.dateChanged.connect(self._on_change)
         row.start.dateChanged.connect(lambda value, r=row: self._on_start(r, value))
-        row.remove.clicked.connect(lambda _=False, r=row: self.remove(r))
+        row.remove.clicked.connect(lambda _checked=False, r=row: self.remove(r))
         row.refresh_marks()
         self.changed.emit()
         return row

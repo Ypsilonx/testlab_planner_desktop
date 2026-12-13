@@ -12,6 +12,7 @@ from datetime import date, datetime
 from enum import StrEnum
 from typing import Any
 
+from lab_scheduler.i18n import _
 from lab_scheduler.serialization import ModelError
 
 
@@ -346,12 +347,12 @@ RESERVATION_FIELD_LABELS = {
     "note": "Poznámka",
 }
 RESERVATION_STATUS_LABELS = {
-    ReservationStatus.TENTATIVE: "Předběžně",
-    ReservationStatus.PLANNED: "Naplánováno",
-    ReservationStatus.RUNNING: "Běží",
-    ReservationStatus.PAUSED: "Pozastaveno",
-    ReservationStatus.DONE: "Hotovo",
-    ReservationStatus.CANCELLED: "Zrušeno",
+    ReservationStatus.TENTATIVE: _("Předběžně"),
+    ReservationStatus.PLANNED: _("Naplánováno"),
+    ReservationStatus.RUNNING: _("Běží"),
+    ReservationStatus.PAUSED: _("Pozastaveno"),
+    ReservationStatus.DONE: _("Hotovo"),
+    ReservationStatus.CANCELLED: _("Zrušeno"),
 }
 TEST_REQUIRED = ("title", "project_id")
 TEST_RECOMMENDED = ("requester", "processor", "order_number", "samples", "procedure", "data_folder")

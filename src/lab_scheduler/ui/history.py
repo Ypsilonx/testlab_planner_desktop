@@ -13,6 +13,7 @@ from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QMessageBox
 
 from lab_scheduler import config
+from lab_scheduler.i18n import _
 from lab_scheduler.models import RESERVATION_FIELD_LABELS, TEST_FIELD_LABELS, Reservation, Test
 from lab_scheduler.undo import UndoEntry, UndoStack
 from lab_scheduler.ui.save_errors import who_when
@@ -30,9 +31,9 @@ class History(QObject):
         self._stack = UndoStack(config.UNDO_LIMIT)
         self._recent: dict[tuple[str, str], Any] = {}  # poslední uložené verze (snapshot může být o krok pozadu)
         self._busy = False  # běží vrácení/opakování – další Ctrl+Z až po něm
-        self.undo_action = QAction("Zpět", window, shortcut=QKeySequence.StandardKey.Undo)
+        self.undo_action = QAction(_("Zpět"), window, shortcut=QKeySequence.StandardKey.Undo)
         self.undo_action.triggered.connect(lambda: self._run(redo=False))
-        self.redo_action = QAction("Znovu", window)
+        self.redo_action = QAction(_("Znovu"), window)
         self.redo_action.setShortcuts([QKeySequence("Ctrl+Y"), QKeySequence.StandardKey.Redo])
         self.redo_action.triggered.connect(lambda: self._run(redo=True))
         window.data.saved.connect(self._remember)
@@ -64,13 +65,14 @@ class History(QObject):
         entry = self._stack.next_redo() if redo else self._stack.next_undo()
         if entry is None or self._busy or not self._window.gantt.cfg.editable:
             return
-        verb = "Zopakovat" if redo else "Vrátit"
         pending, foreign = [], []
         for step in entry.redo_steps() if redo else entry.undo_steps():
             current = self._current(step.kind, step.record_id)
             if current is None:
-                QMessageBox.warning(self._window, f"{verb} nelze",
-                                    f"„{entry.label}“ už nejde {verb.lower()} – záznam byl mezitím archivován nebo smazán.")
+                QMessageBox.warning(
+                    self._window, _("Zopakovat nelze") if redo else _("Vrátit nelze"),
+                    (_("„{label}“ už nejde zopakovat – záznam byl mezitím archivován nebo smazán.") if redo else
+                     _("„{label}“ už nejde vrátit – záznam byl mezitím archivován nebo smazán.")).format(label=entry.label))
                 self._stack.drop_redo() if redo else self._stack.drop_undo()
                 self._update_actions()
                 return
@@ -80,8 +82,9 @@ class History(QObject):
             if mine := step.changes(current):
                 pending.append((step.kind, current, mine))
         if foreign and QMessageBox.question(
-            self._window, f"{verb}: {entry.label}",
-            "Stejná pole mezitím změnil někdo jiný:\n" + "\n".join(foreign) + f"\n\nPřesto {verb.lower()}?",
+            self._window, (_("Zopakovat: {label}") if redo else _("Vrátit: {label}")).format(label=entry.label),
+            (_("Stejná pole mezitím změnil někdo jiný:\n{list}\n\nPřesto zopakovat?") if redo else
+             _("Stejná pole mezitím změnil někdo jiný:\n{list}\n\nPřesto vrátit?")).format(list="\n".join(foreign)),
         ) != QMessageBox.StandardButton.Yes:
             return
         if not pending:
@@ -104,14 +107,14 @@ class History(QObject):
         """Posune historii a ohlásí výsledek ve stavovém řádku."""
         if ok:
             self._stack.redone() if redo else self._stack.undone()
-            self._window.statusBar().showMessage(f"{'Zopakováno' if redo else 'Vráceno'}: {entry.label}", 5000)
+            self._window.statusBar().showMessage((_("Zopakováno: {label}") if redo else _("Vráceno: {label}")).format(label=entry.label), 5000)
         self._update_actions()
 
     def _update_actions(self) -> None:
         """Povolení a popisky akcí podle toho, co je v historii."""
         for action, entry, name, keys in (
-            (self.undo_action, self._stack.next_undo(), "Zpět", "Ctrl+Z"),
-            (self.redo_action, self._stack.next_redo(), "Znovu", "Ctrl+Y"),
+            (self.undo_action, self._stack.next_undo(), _("Zpět"), "Ctrl+Z"),
+            (self.redo_action, self._stack.next_redo(), _("Znovu"), "Ctrl+Y"),
         ):
             action.setEnabled(entry is not None)
             action.setToolTip(f"{name}: {entry.label} ({keys})" if entry else f"{name} ({keys})")

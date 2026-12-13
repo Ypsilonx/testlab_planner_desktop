@@ -67,7 +67,7 @@ class TestPicker(QDialog):
 
         self.search.textChanged.connect(self._filter)
         self.list.currentItemChanged.connect(lambda item, _: self.add_button.setEnabled(item is not None))
-        self.list.itemDoubleClicked.connect(lambda _: self._add())
+        self.list.itemDoubleClicked.connect(lambda _checked: self._add())
 
     def _filter(self, text: str) -> None:
         """Skryje testy, které neobsahují hledaný text (bez ohledu na velikost písmen)."""

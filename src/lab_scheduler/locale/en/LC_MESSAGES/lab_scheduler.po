@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Lab Scheduler VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-13 14:55+0100\n"
+"POT-Creation-Date: 2026-12-13 15:00+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -22,22 +22,47 @@ msgstr ""
 msgid " a "
 msgstr " and "
 
+#: lab_scheduler/ui/popup_card.py:156
+msgid "(bez projektu)"
+msgstr "(no project)"
+
 #: lab_scheduler/ui/lab_settings.py:88
 msgid "(jen celostátní svátky)"
 msgstr "(nationwide holidays only)"
 
-#: lab_scheduler/ui/main_window.py:378
+#: lab_scheduler/ui/block_info.py:29 lab_scheduler/ui/block_menu.py:26 lab_scheduler/ui/main_window.py:378
 msgid "(neznámý test)"
 msgstr "(unknown test)"
+
+#: lab_scheduler/ui/block_menu.py:37
+msgid "(žádný)"
+msgstr "(none)"
 
 #: lab_scheduler/ui/main_window.py:246
 #, python-brace-format
 msgid "Aktuální k {time}"
 msgstr "Up to date as of {time}"
 
-#: lab_scheduler/ui/main_window.py:124
+#: lab_scheduler/models.py:352
+msgid "Běží"
+msgstr "Running"
+
+#: lab_scheduler/ui/legend.py:78
+msgid "Chybí doporučené údaje"
+msgstr "Recommended details missing"
+
+#: lab_scheduler/ui/popup_card.py:194
+#, python-brace-format
+msgid "Chybí: {list}"
+msgstr "Missing: {list}"
+
+#: lab_scheduler/ui/legend.py:80 lab_scheduler/ui/main_window.py:124
 msgid "Dnes"
 msgstr "Today"
+
+#: lab_scheduler/models.py:354
+msgid "Hotovo"
+msgstr "Done"
 
 #: lab_scheduler/ui/main_window.py:157 lab_scheduler/ui/main_window.py:176
 msgid "Jazyk"
@@ -51,14 +76,26 @@ msgstr "Interface language (takes effect after restart)"
 msgid "Jazyk se změní po restartu aplikace."
 msgstr "The language will change after the application is restarted."
 
-#: lab_scheduler/i18n.py:91
+#: lab_scheduler/i18n.py:97
 #, python-brace-format
 msgid "KW {n}"
 msgstr "W {n}"
 
+#: lab_scheduler/ui/block_menu.py:54
+msgid "Kopírovat cestu ke složce"
+msgstr "Copy folder path"
+
 #: lab_scheduler/ui/main_window.py:133 lab_scheduler/ui/main_window.py:195
 msgid "Legenda"
 msgstr "Legend"
+
+#: lab_scheduler/ui/side_panel.py:33
+msgid "Najeďte myší pro náhled, kliknutím připnete (F2)"
+msgstr "Hover to preview, click to pin (F2)"
+
+#: lab_scheduler/models.py:351
+msgid "Naplánováno"
+msgstr "Planned"
 
 #: lab_scheduler/ui/main_window.py:140
 msgid "Nastavení…"
@@ -76,10 +113,19 @@ msgstr "Load data from the shared folder now (otherwise it is checked every few 
 msgid "Načítám…"
 msgstr "Loading…"
 
-#: lab_scheduler/i18n.py:76
+#: lab_scheduler/i18n.py:82
 msgctxt "den"
 msgid "Ne"
 msgstr "Sun"
+
+#: lab_scheduler/ui/gantt_view.py:632 lab_scheduler/ui/legend.py:74
+msgid "Nedostupnost"
+msgstr "Unavailability"
+
+#: lab_scheduler/ui/gantt_view.py:705
+#, python-brace-format
+msgid "Nedostupnost · {days} · {n} zař."
+msgstr "Unavailability · {days} · {n} equip."
 
 #: lab_scheduler/ui/lab_settings.py:115
 #, python-brace-format
@@ -125,6 +171,18 @@ msgstr "Refresh"
 msgid "Oddálit"
 msgstr "Zoom out"
 
+#: lab_scheduler/ui/side_panel.py:165
+msgid "Odepnout"
+msgstr "Unpin"
+
+#: lab_scheduler/ui/popup_card.py:170
+msgid "Odpovědná osoba"
+msgstr "Responsible person"
+
+#: lab_scheduler/ui/block_menu.py:53
+msgid "Otevřít složku s daty"
+msgstr "Open data folder"
+
 #: lab_scheduler/ui/main_window.py:148
 msgid "Ovládání myší, klávesové zkratky, význam barev (F1)"
 msgstr "Mouse controls, keyboard shortcuts, colour meanings (F1)"
@@ -138,19 +196,59 @@ msgstr "Lab Scheduler"
 msgid "Plánovač zkušebny – {root}"
 msgstr "Lab Scheduler – {root}"
 
-#: lab_scheduler/i18n.py:75
+#: lab_scheduler/ui/legend.py:68
+msgid "Plánování"
+msgstr "Planning"
+
+#: lab_scheduler/i18n.py:81
 msgctxt "den"
 msgid "Po"
 msgstr "Mon"
 
-#: lab_scheduler/i18n.py:76
+#: lab_scheduler/ui/save_errors.py:44
+msgid "Ponechat jejich"
+msgstr "Keep theirs"
+
+#: lab_scheduler/ui/gantt_view.py:214
+msgid "Posunout plán na dnešek"
+msgstr "Scroll the plan to today"
+
+#: lab_scheduler/models.py:353
+msgid "Pozastaveno"
+msgstr "Paused"
+
+#: lab_scheduler/ui/popup_card.py:172
+msgid "Poznámka k rezervaci"
+msgstr "Reservation note"
+
+#: lab_scheduler/ui/popup_card.py:163
+msgid "Projekt"
+msgstr "Project"
+
+#: lab_scheduler/ui/legend.py:67
+msgid "Projekty"
+msgstr "Projects"
+
+#: lab_scheduler/i18n.py:82
 msgctxt "den"
 msgid "Pá"
 msgstr "Fri"
 
+#: lab_scheduler/models.py:350
+msgid "Předběžně"
+msgstr "Tentative"
+
 #: lab_scheduler/ui/main_window.py:144
 msgid "Přehled za období (testy, čísla testů, provoz a vytížení zařízení, nedostupnosti) do Excelu nebo PDF"
 msgstr "Report for a period (tests, test numbers, equipment operation and utilisation, unavailability) to Excel or PDF"
+
+#: lab_scheduler/ui/save_errors.py:43
+msgid "Přepsat mou změnou"
+msgstr "Overwrite with my change"
+
+#: lab_scheduler/ui/legend.py:79
+msgid "Přetížená kapacita"
+msgstr "Capacity exceeded"
 
 #: lab_scheduler/ui/main_window.py:126
 msgid "Přiblížit"
@@ -160,13 +258,31 @@ msgstr "Zoom in"
 msgid "Přidat nedostupnost…"
 msgstr "Add unavailability…"
 
+#: lab_scheduler/ui/side_panel.py:165
+msgid "Připnout"
+msgstr "Pin"
+
 #: lab_scheduler/ui/main_window.py:134
 msgid "Připnout / odepnout legendu (F2); bez připnutí se vysune najetím na pravý okraj"
 msgstr "Pin / unpin the legend (F2); when unpinned it slides out when you hover over the right edge"
 
+#: lab_scheduler/ui/block_menu.py:90
+msgid "Rezervace se skryjí z plánu; vrátit jde přes Ctrl+Z."
+msgstr "The reservations will be hidden from the plan; undo with Ctrl+Z."
+
+#: lab_scheduler/ui/popup_card.py:226
+#, python-brace-format
+msgid "Rezervace testu ({n})"
+msgstr "Test reservations ({n})"
+
 #: lab_scheduler/lab_calendar.py:31
 msgid "Slovensko"
 msgstr "Slovakia"
+
+#: lab_scheduler/ui/explorer.py:27
+#, python-brace-format
+msgid "Složku nelze otevřít: {path} ({error})"
+msgstr "Cannot open folder: {path} ({error})"
 
 #: lab_scheduler/ui/main_window.py:330
 msgid "Smazat nedostupnost"
@@ -177,7 +293,7 @@ msgstr "Delete unavailability"
 msgid "Smazáno: {what}"
 msgstr "Deleted: {what}"
 
-#: lab_scheduler/i18n.py:76
+#: lab_scheduler/i18n.py:82
 msgctxt "den"
 msgid "So"
 msgstr "Sat"
@@ -186,7 +302,7 @@ msgstr "Sat"
 msgid "Spolková země"
 msgstr "Federal state"
 
-#: lab_scheduler/i18n.py:75
+#: lab_scheduler/i18n.py:81
 msgctxt "den"
 msgid "St"
 msgstr "Wed"
@@ -194,6 +310,44 @@ msgstr "Wed"
 #: lab_scheduler/ui/main_window.py:143
 msgid "Statistiky…"
 msgstr "Statistics…"
+
+#: lab_scheduler/ui/popup_card.py:167
+msgid "Stav"
+msgstr "Status"
+
+#: lab_scheduler/ui/block_menu.py:36 lab_scheduler/ui/legend.py:71
+msgid "Stav provozu"
+msgstr "Operating state"
+
+#: lab_scheduler/ui/history.py:87
+#, python-brace-format
+msgid ""
+"Stejná pole mezitím změnil někdo jiný:\n"
+"{list}\n"
+"\n"
+"Přesto vrátit?"
+msgstr ""
+"Someone else has changed the same fields in the meantime:\n"
+"{list}\n"
+"\n"
+"Undo anyway?"
+
+#: lab_scheduler/ui/history.py:86
+#, python-brace-format
+msgid ""
+"Stejná pole mezitím změnil někdo jiný:\n"
+"{list}\n"
+"\n"
+"Přesto zopakovat?"
+msgstr ""
+"Someone else has changed the same fields in the meantime:\n"
+"{list}\n"
+"\n"
+"Redo anyway?"
+
+#: lab_scheduler/ui/legend.py:81
+msgid "Státní svátek"
+msgstr "Public holiday"
 
 #: lab_scheduler/ui/lab_settings.py:39
 msgid ""
@@ -206,6 +360,10 @@ msgstr ""
 #: lab_scheduler/ui/main_window.py:130
 msgid "TV režim"
 msgstr "TV mode"
+
+#: lab_scheduler/ui/popup_card.py:166
+msgid "Termín"
+msgstr "Dates"
 
 #: lab_scheduler/ui/main_window.py:481
 #, python-brace-format
@@ -228,6 +386,11 @@ msgstr ""
 "\n"
 "Save anyway?"
 
+#: lab_scheduler/ui/gantt_view.py:636
+#, python-brace-format
+msgid "Týká se {n} zařízení"
+msgstr "Affects {n} equipment"
+
 #: lab_scheduler/ui/main_window.py:438
 msgid "Ukládám…"
 msgstr "Saving…"
@@ -241,9 +404,27 @@ msgstr "Saved: {what}"
 msgid "Upravit nedostupnost…"
 msgstr "Edit unavailability…"
 
+#: lab_scheduler/ui/block_menu.py:30
+msgid "Upravit test…"
+msgstr "Edit test…"
+
 #: lab_scheduler/ui/main_window.py:317
 msgid "Upravit zařízení…"
 msgstr "Edit equipment…"
+
+#: lab_scheduler/ui/history.py:110
+#, python-brace-format
+msgid "Vráceno: {label}"
+msgstr "Undone: {label}"
+
+#: lab_scheduler/ui/history.py:73
+msgid "Vrátit nelze"
+msgstr "Cannot undo"
+
+#: lab_scheduler/ui/history.py:85
+#, python-brace-format
+msgid "Vrátit: {label}"
+msgstr "Undo: {label}"
 
 #: lab_scheduler/ui/main_window.py:352
 msgid "Vyřadit zařízení"
@@ -256,6 +437,20 @@ msgstr ""
 "Retire equipment {name}? It disappears from the plan, its reservations stay; it can be restored in Settings… → "
 "Equipment."
 
+#: lab_scheduler/ui/gantt_view.py:637
+#, python-brace-format
+msgid "Zadal: {who}"
+msgstr "Entered by: {who}"
+
+#: lab_scheduler/ui/popup_card.py:165
+msgid "Zařízení"
+msgstr "Equipment"
+
+#: lab_scheduler/ui/gantt_view.py:875
+#, python-brace-format
+msgid "Zařízení · dnes {date}"
+msgstr "Equipment · today {date}"
+
 #: lab_scheduler/ui/main_window.py:141
 msgid "Zařízení, projekty, stavy provozu, účely, osoby a nedostupnost (dovolená, kalibrace …)"
 msgstr "Equipment, projects, operating states, purposes, people and unavailability (holiday, calibration …)"
@@ -264,9 +459,81 @@ msgstr "Equipment, projects, operating states, purposes, people and unavailabili
 msgid "Země laboratoře"
 msgstr "Country of the lab"
 
+#: lab_scheduler/ui/save_errors.py:34
+msgid "Zkusit znovu"
+msgstr "Try again"
+
+#: lab_scheduler/ui/popup_card.py:205
+#, python-brace-format
+msgid "Změnil: {who} {when}"
+msgstr "Changed by: {who} {when}"
+
 #: lab_scheduler/ui/main_window.py:399
 msgid "Změnit termín testu?"
 msgstr "Change the test date?"
+
+#: lab_scheduler/ui/legend.py:77
+msgid "Značky"
+msgstr "Markers"
+
+#: lab_scheduler/ui/history.py:36 lab_scheduler/ui/history.py:117
+msgid "Znovu"
+msgstr "Redo"
+
+#: lab_scheduler/ui/history.py:73
+msgid "Zopakovat nelze"
+msgstr "Cannot redo"
+
+#: lab_scheduler/ui/history.py:85
+#, python-brace-format
+msgid "Zopakovat: {label}"
+msgstr "Redo: {label}"
+
+#: lab_scheduler/ui/history.py:110
+#, python-brace-format
+msgid "Zopakováno: {label}"
+msgstr "Redone: {label}"
+
+#: lab_scheduler/ui/history.py:34 lab_scheduler/ui/history.py:116
+msgid "Zpět"
+msgstr "Undo"
+
+#: lab_scheduler/models.py:355
+msgid "Zrušeno"
+msgstr "Cancelled"
+
+#: lab_scheduler/ui/block_menu.py:89
+msgid "Zrušit"
+msgstr "Cancel"
+
+#: lab_scheduler/ui/save_errors.py:35
+msgctxt "tlačítko"
+msgid "Zrušit"
+msgstr "Cancel"
+
+#: lab_scheduler/ui/block_menu.py:65
+#, python-brace-format
+msgid "Zrušit celý test ({count})…"
+msgstr "Cancel whole test ({count})…"
+
+#: lab_scheduler/ui/block_menu.py:68
+#, python-brace-format
+msgid "Zrušit celý test „{title}“ – všechny jeho rezervace ({count})?"
+msgstr "Cancel the whole test “{title}” – all its reservations ({count})?"
+
+#: lab_scheduler/ui/block_menu.py:58
+#, python-brace-format
+msgid "Zrušit rezervaci ({equipment})…"
+msgstr "Cancel reservation ({equipment})…"
+
+#: lab_scheduler/ui/block_menu.py:60
+#, python-brace-format
+msgid "Zrušit rezervaci zařízení {equipment} testu „{title}“?"
+msgstr "Cancel the reservation of {equipment} for test “{title}”?"
+
+#: lab_scheduler/ui/data_service.py:116
+msgid "Záznam mezitím zmizel (archivován nebo smazán)"
+msgstr "The record has disappeared in the meantime (archived or deleted)"
 
 #: lab_scheduler/ui/main_window.py:462
 msgid "Záznam mezitím změnil někdo jiný"
@@ -281,12 +548,12 @@ msgstr "no public holidays"
 msgid "bez testu: {n}"
 msgstr "without test: {n}"
 
-#: lab_scheduler/i18n.py:69
+#: lab_scheduler/i18n.py:75
 msgctxt "měsíc"
 msgid "bře"
 msgstr "Mar"
 
-#: lab_scheduler/i18n.py:64
+#: lab_scheduler/i18n.py:70
 msgid "březen"
 msgstr "March"
 
@@ -295,39 +562,43 @@ msgstr "March"
 msgid "data z {time}"
 msgstr "data from {time}"
 
-#: lab_scheduler/i18n.py:69
+#: lab_scheduler/i18n.py:75
 msgctxt "měsíc"
 msgid "dub"
 msgstr "Apr"
 
-#: lab_scheduler/i18n.py:64
+#: lab_scheduler/i18n.py:70
 msgid "duben"
 msgstr "April"
 
-#: lab_scheduler/i18n.py:70
+#: lab_scheduler/ui/data_service.py:113 lab_scheduler/ui/save_errors.py:18
+msgid "jiný uživatel"
+msgstr "another user"
+
+#: lab_scheduler/i18n.py:76
 msgctxt "měsíc"
 msgid "kvě"
 msgstr "May"
 
-#: lab_scheduler/i18n.py:64
+#: lab_scheduler/i18n.py:70
 msgid "květen"
 msgstr "May"
 
-#: lab_scheduler/i18n.py:69
+#: lab_scheduler/i18n.py:75
 msgctxt "měsíc"
 msgid "led"
 msgstr "Jan"
 
-#: lab_scheduler/i18n.py:64
+#: lab_scheduler/i18n.py:70
 msgid "leden"
 msgstr "January"
 
-#: lab_scheduler/i18n.py:71
+#: lab_scheduler/i18n.py:77
 msgctxt "měsíc"
 msgid "lis"
 msgstr "Nov"
 
-#: lab_scheduler/i18n.py:65
+#: lab_scheduler/i18n.py:71
 msgid "listopad"
 msgstr "November"
 
@@ -341,12 +612,12 @@ msgstr "on unknown equipment: {n}"
 msgid "poškozené soubory: {n}"
 msgstr "damaged files: {n}"
 
-#: lab_scheduler/i18n.py:71
+#: lab_scheduler/i18n.py:77
 msgctxt "měsíc"
 msgid "pro"
 msgstr "Dec"
 
-#: lab_scheduler/i18n.py:65
+#: lab_scheduler/i18n.py:71
 msgid "prosinec"
 msgstr "December"
 
@@ -360,19 +631,29 @@ msgstr "exceeds the capacity of {name} ({days} d)"
 msgid "přesun: {title}"
 msgstr "move: {title}"
 
+#: lab_scheduler/ui/gantt_view.py:723
+#, python-brace-format
+msgid "přetížení {n} d"
+msgstr "overload {n} d"
+
 #: lab_scheduler/ui/main_window.py:230
 #, python-brace-format
 msgid "rezervací: {n}"
 msgstr "reservations: {n}"
 
-#: lab_scheduler/i18n.py:70
+#: lab_scheduler/i18n.py:76
 msgctxt "měsíc"
 msgid "srp"
 msgstr "Aug"
 
-#: lab_scheduler/i18n.py:65
+#: lab_scheduler/i18n.py:71
 msgid "srpen"
 msgstr "August"
+
+#: lab_scheduler/ui/block_menu.py:41
+#, python-brace-format
+msgid "stav provozu „{state}“: {title}"
+msgstr "operating state “{state}”: {title}"
 
 #: lab_scheduler/ui/main_window.py:397
 #, python-brace-format
@@ -389,14 +670,54 @@ msgstr "{name} is broken / under maintenance"
 msgid "změna délky: {title}"
 msgstr "change of duration: {title}"
 
-#: lab_scheduler/i18n.py:71
+#: lab_scheduler/ui/block_menu.py:61
+#, python-brace-format
+msgid "zrušení rezervace: {title}"
+msgstr "cancel reservation: {title}"
+
+#: lab_scheduler/ui/block_menu.py:70
+#, python-brace-format
+msgid "zrušení testu: {title}"
+msgstr "cancel test: {title}"
+
+#: lab_scheduler/i18n.py:77
 msgctxt "měsíc"
 msgid "zář"
 msgstr "Sep"
 
-#: lab_scheduler/i18n.py:65
+#: lab_scheduler/i18n.py:71
 msgid "září"
 msgstr "September"
+
+#: lab_scheduler/ui/gantt_view.py:704 lab_scheduler/ui/gantt_view.py:721 lab_scheduler/ui/popup_card.py:166
+#, python-brace-format
+msgid "{n} d"
+msgstr "{n} d"
+
+#: lab_scheduler/ui/block_menu.py:76
+#, python-brace-format
+msgid "{n} rezervace"
+msgstr "{n} reservations"
+
+#: lab_scheduler/ui/block_menu.py:76
+#, python-brace-format
+msgid "{n} rezervací"
+msgstr "{n} reservations"
+
+#: lab_scheduler/ui/popup_card.py:160
+#, python-brace-format
+msgid "{n} slot"
+msgstr "{n} slot"
+
+#: lab_scheduler/ui/popup_card.py:160
+#, python-brace-format
+msgid "{n} sloty"
+msgstr "{n} slots"
+
+#: lab_scheduler/ui/popup_card.py:160
+#, python-brace-format
+msgid "{n} slotů"
+msgstr "{n} slots"
 
 #: lab_scheduler/ui/main_window.py:463
 #, python-brace-format
@@ -413,17 +734,36 @@ msgstr ""
 "\n"
 "Overwrite with your change, or keep their version?"
 
-#: lab_scheduler/i18n.py:75
+#: lab_scheduler/ui/save_errors.py:27
+#, python-brace-format
+msgid "{what}: mezitím archivováno nebo smazáno jinde."
+msgstr "{what}: archived or deleted elsewhere in the meantime."
+
+#: lab_scheduler/ui/save_errors.py:25
+#, python-brace-format
+msgid "{what}: právě ukládá {who} – zkuste to za chvíli znovu."
+msgstr "{what}: {who} is saving right now – try again in a moment."
+
+#: lab_scheduler/ui/save_errors.py:28
+#, python-brace-format
+msgid "{what}: zápis na sdílený disk selhal ({error})."
+msgstr "{what}: writing to the shared drive failed ({error})."
+
+#: lab_scheduler/i18n.py:81
 msgctxt "den"
 msgid "Út"
 msgstr "Tue"
 
-#: lab_scheduler/i18n.py:69
+#: lab_scheduler/ui/popup_card.py:164
+msgid "Účel"
+msgstr "Purpose"
+
+#: lab_scheduler/i18n.py:75
 msgctxt "měsíc"
 msgid "úno"
 msgstr "Feb"
 
-#: lab_scheduler/i18n.py:64
+#: lab_scheduler/i18n.py:70
 msgid "únor"
 msgstr "February"
 
@@ -436,44 +776,63 @@ msgstr "test edit: {title}"
 msgid "Česko"
 msgstr "Czechia"
 
-#: lab_scheduler/i18n.py:75
+#: lab_scheduler/i18n.py:81
 msgctxt "den"
 msgid "Čt"
 msgstr "Thu"
 
-#: lab_scheduler/i18n.py:64
+#: lab_scheduler/i18n.py:70
 msgid "červen"
 msgstr "June"
 
-#: lab_scheduler/i18n.py:65
+#: lab_scheduler/i18n.py:71
 msgid "červenec"
 msgstr "July"
 
-#: lab_scheduler/i18n.py:70
+#: lab_scheduler/i18n.py:76
 msgctxt "měsíc"
 msgid "čvc"
 msgstr "Jul"
 
-#: lab_scheduler/i18n.py:70
+#: lab_scheduler/i18n.py:76
 msgctxt "měsíc"
 msgid "čvn"
 msgstr "Jun"
 
-#: lab_scheduler/i18n.py:71
+#: lab_scheduler/i18n.py:77
 msgctxt "měsíc"
 msgid "říj"
 msgstr "Oct"
 
-#: lab_scheduler/i18n.py:65
+#: lab_scheduler/i18n.py:71
 msgid "říjen"
 msgstr "October"
+
+#: lab_scheduler/ui/block_menu.py:43
+msgid "Životní cyklus"
+msgstr "Lifecycle"
 
 #: lab_scheduler/ui/main_window.py:493
 msgid "žádná data"
 msgstr "no data"
 
+#: lab_scheduler/ui/history.py:75
+#, python-brace-format
+msgid "„{label}“ už nejde vrátit – záznam byl mezitím archivován nebo smazán."
+msgstr "“{label}” can no longer be undone – the record has been archived or deleted."
+
+#: lab_scheduler/ui/history.py:74
+#, python-brace-format
+msgid "„{label}“ už nejde zopakovat – záznam byl mezitím archivován nebo smazán."
+msgstr "“{label}” can no longer be redone – the record has been archived or deleted."
+
 #: lab_scheduler/ui/main_window.py:494
 #, python-brace-format
 msgid "⚠ Offline – sdílená složka není dostupná, zobrazena {since}; úpravy se teď neuloží."
 msgstr "⚠ Offline – the shared folder is not available, showing {since}; changes cannot be saved now."
+
+#: lab_scheduler/ui/gantt_view.py:213
+#, python-brace-format
+msgid "⟲ Dnes {date}"
+msgstr "⟲ Today {date}"
 

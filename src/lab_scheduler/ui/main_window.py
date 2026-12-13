@@ -310,7 +310,7 @@ class MainWindow(QMainWindow):
             action.setCheckable(True)
             action.setChecked(equipment.status is status)
             if equipment.status is not status:
-                action.triggered.connect(lambda _=False, s=status: self._set_equipment_status(equipment, s))
+                action.triggered.connect(lambda _checked=False, s=status: self._set_equipment_status(equipment, s))
         menu.addSeparator()
         menu.addAction(_("Přidat nedostupnost…"),
                        lambda: self.open_downtime(None, [equipment_id], date.today(), date.today()))

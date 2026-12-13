@@ -17,6 +17,7 @@ from PySide6.QtWidgets import QApplication, QGraphicsScene, QGraphicsView, QTool
 from lab_scheduler import config
 from lab_scheduler.config import ViewConfig
 from lab_scheduler.capacity import conflict_days
+from lab_scheduler.i18n import _, fmt_date, fmt_range, month_name, week_label, weekday_short
 from lab_scheduler.lab_calendar import HolidayCalendar
 from lab_scheduler.models import Downtime, DowntimeKind, Equipment, Reservation
 from lab_scheduler.storage import Snapshot
@@ -25,9 +26,6 @@ from lab_scheduler.ui.layout import RowLayout, build_rows, total_lanes
 from lab_scheduler.ui.popup_card import PopupCard
 from lab_scheduler.ui.reservation_item import ReservationItem
 
-WEEKDAYS = ["Po", "Út", "St", "Čt", "Pá", "So", "Ne"]
-MONTHS = ["leden", "únor", "březen", "duben", "květen", "červen",
-          "červenec", "srpen", "září", "říjen", "listopad", "prosinec"]
 ZOOM_STEP = 1.15  # násobek šířky dne na jeden krok kolečka
 
 
@@ -212,8 +210,8 @@ class GanttView(QGraphicsView):
         self.font_header = QFont("Segoe UI", max(self.cfg.font_pt - 1, 7), weight)
         self.card.set_style(self.cfg.font_pt, self.cfg.card_width)
         self.today_button.setFont(self.font_label)
-        self.today_button.setText(f"⟲ Dnes {self.today:%d.%m.}")
-        self.today_button.setToolTip("Posunout plán na dnešek")
+        self.today_button.setText(_("⟲ Dnes {date}").format(date=fmt_date(self.today, "short")))
+        self.today_button.setToolTip(_("Posunout plán na dnešek"))
         self.today_button.setVisible(self.cfg.today_button)
         self._place_today_button()
 
@@ -528,7 +526,7 @@ class GanttView(QGraphicsView):
                 and event.pos().x() > self.cfg.label_width:
             scene_x = self.horizontalScrollBar().value() + event.pos().x()
             day = self.origin + timedelta(days=int((scene_x - self.cfg.label_width) // self.cfg.day_width))
-            text = f"{WEEKDAYS[day.weekday()]} {day:%d.%m.%Y} · KW {day.isocalendar().week}"
+            text = f"{weekday_short(day)} {fmt_date(day)} · {week_label(day.isocalendar().week)}"
             if name := self.calendar.name(day):
                 text += f"\n{name}"
             QToolTip.showText(event.globalPos(), text, self.viewport())
@@ -631,12 +629,12 @@ class GanttView(QGraphicsView):
         if downtime is None:
             return ""
         kind = self._downtime_kinds.get(downtime.kind_id)
-        lines = [f"{kind.name if kind else 'Nedostupnost'}: {downtime.start_date:%d.%m.} – {downtime.end_date:%d.%m.%Y}"]
+        lines = [f"{kind.name if kind else _('Nedostupnost')}: {fmt_range(downtime.start_date, downtime.end_date)}"]
         if downtime.note:
             lines.append(downtime.note)
         if len(downtime.equipment_ids) > 1:
-            lines.append(f"Týká se {len(downtime.equipment_ids)} zařízení")
-        lines.append(f"Zadal: {downtime.updated_by or downtime.owner}")
+            lines.append(_("Týká se {n} zařízení").format(n=len(downtime.equipment_ids)))
+        lines.append(_("Zadal: {who}").format(who=downtime.updated_by or downtime.owner))
         return "\n".join(lines)
 
     def drawForeground(self, painter: QPainter, rect: QRectF) -> None:  # noqa: N802 – Qt API
@@ -703,8 +701,8 @@ class GanttView(QGraphicsView):
         painter.fillRect(rect, fill)
         painter.setPen(QPen(color, 2, Qt.PenStyle.DashLine))
         painter.drawRect(rect)
-        days = f"{(sel.end - sel.start).days + 1} d"
-        text = f"Nedostupnost · {days} · {len(rows)} zař." if sel.for_downtime else days
+        days = _("{n} d").format(n=(sel.end - sel.start).days + 1)
+        text = _("Nedostupnost · {days} · {n} zař.").format(days=days, n=len(rows)) if sel.for_downtime else days
         painter.setFont(self.font_block)
         painter.setPen(QColor(config.LABEL_TEXT) if sel.for_downtime else color)
         painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, text)
@@ -720,9 +718,9 @@ class GanttView(QGraphicsView):
         for day in drag.conflicts:
             painter.fillRect(QRectF(self._x(day), self.cfg.header_height + row.top, self.cfg.day_width, row.height), over)
         days = (drag.end - drag.start).days + 1
-        text = f"{drag.start:%d.%m.} – {drag.end:%d.%m.} ({days} d) · {row.equipment.name}"
+        text = f"{fmt_range(drag.start, drag.end)} ({_('{n} d').format(n=days)}) · {row.equipment.name}"
         if drag.conflicts:
-            text += f" · ⚠ přetížení {len(drag.conflicts)} d"
+            text += " · ⚠ " + _("přetížení {n} d").format(n=len(drag.conflicts))
         metrics = QFontMetrics(self.font_block)
         top_left = drag.item.pos()
         width = metrics.horizontalAdvance(text) + 12
@@ -822,6 +820,11 @@ class GanttView(QGraphicsView):
         painter.fillRect(QRectF(0, 0, vw, cfg.header_height), QColor(config.HEADER_BG))
         painter.setFont(self.font_header)
         metrics = QFontMetrics(self.font_header)
+        # zkratky dnů buď u všech, nebo u žádného – rozhoduje nejširší (liší se podle jazyka a písma TV)
+        sample_week = date(2024, 1, 1)  # libovolné pondělí
+        widest = max(metrics.horizontalAdvance(f"{weekday_short(sample_week + timedelta(days=d))} 30") for d in range(7))
+        show_weekday = widest + 6 <= cfg.day_width
+        show_number = metrics.horizontalAdvance("30") + 4 <= cfg.day_width
 
         days = self._visible_days(scroll_x + cfg.label_width, scroll_x + vw)
         painter.setClipRect(QRectF(cfg.label_width, 0, vw - cfg.label_width, cfg.header_height))
@@ -839,12 +842,7 @@ class GanttView(QGraphicsView):
                 painter.setPen(QColor("white"))
             else:
                 painter.setPen(QColor(config.HOLIDAY_TEXT if is_holiday else config.HEADER_TEXT))
-            if cfg.day_width >= 34:
-                label = f"{WEEKDAYS[day.weekday()]} {day.day}"
-            elif cfg.day_width >= metrics.horizontalAdvance("30") + 4:
-                label = str(day.day)
-            else:
-                label = ""
+            label = f"{weekday_short(day)} {day.day}" if show_weekday else str(day.day) if show_number else ""
             if label:
                 painter.drawText(cell, Qt.AlignmentFlag.AlignCenter, label)
 
@@ -855,9 +853,9 @@ class GanttView(QGraphicsView):
                 painter.setPen(QPen(QColor(config.GRID_WEEK), 1))
                 painter.drawLine(QPointF(week_x, 0), QPointF(week_x, cfg.header_height))
                 iso = monday.isocalendar()
-                text = f"KW {iso.week} · {MONTHS[monday.month - 1]} {monday.year}"
+                text = f"{week_label(iso.week)} · {month_name(monday.month)} {monday.year}"
                 if metrics.horizontalAdvance(text) > week.width() - 8:
-                    text = f"KW {iso.week}"
+                    text = week_label(iso.week)
                 painter.setPen(QColor(config.HEADER_TEXT))
                 # text týdne drží u levého okraje viewportu, dokud je týden vidět
                 text_rect = QRectF(max(week_x, cfg.label_width) + 4, 0, week.right() - max(week_x, cfg.label_width) - 4, half)
@@ -874,5 +872,5 @@ class GanttView(QGraphicsView):
         painter.setPen(QColor(config.HEADER_TEXT))
         if not cfg.today_button:  # jinak roh zabírá tlačítko „Dnes“
             painter.drawText(corner.adjusted(10, 0, -6, 0), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                             f"Zařízení · dnes {self.today:%d.%m.%Y}")
+                             _("Zařízení · dnes {date}").format(date=fmt_date(self.today, "short")))
         painter.drawLine(QPointF(cfg.label_width, 0), QPointF(cfg.label_width, cfg.header_height))

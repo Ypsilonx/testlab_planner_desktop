@@ -22,7 +22,7 @@ PACKAGE = ROOT / "src" / "lab_scheduler"
 LOCALE = PACKAGE / "locale"
 DOMAIN = "lab_scheduler"
 TARGET_LANGUAGES = ("en", "de")
-KEYWORDS = {"_": None, "ngettext": (1, 2), "pgettext": ((1, "c"), 2)}
+KEYWORDS = {"_": None, "pgettext": ((1, "c"), 2)}
 
 
 def po_path(language: str) -> Path:
@@ -31,7 +31,7 @@ def po_path(language: str) -> Path:
 
 
 def extract_template() -> Catalog:
-    """Vytáhne všechny texty `_()` / `ngettext()` z kódu aplikace (docstringy a komentáře ne)."""
+    """Vytáhne všechny texty `_()` / `pgettext()` z kódu aplikace (docstringy a komentáře ne)."""
     template = Catalog(project="Lab Scheduler", charset="utf-8")
     for filename, lineno, message, _comments, context in extract_from_dir(
             PACKAGE, method_map=[("**.py", "python")], keywords=KEYWORDS):

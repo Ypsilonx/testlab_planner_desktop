@@ -15,6 +15,7 @@ from PySide6.QtGui import QFont, QGuiApplication
 from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout
 
 from lab_scheduler import config
+from lab_scheduler.i18n import _, fmt_date, fmt_range, plural
 from lab_scheduler.models import TEST_FIELD_LABELS, ReservationStatus
 from lab_scheduler.ui.block_info import BlockInfo
 from lab_scheduler.ui.block_style import STATUS_LABELS
@@ -152,23 +153,23 @@ def card_html(info: BlockInfo, link: bool) -> str:
     res, test, project = info.res, info.test, info.project
     days = (res.end_date - res.start_date).days + 1
     color = project.color if project else config.NO_PROJECT_FILL
-    project_name = escape(project.name) if project else "(bez projektu)"
+    project_name = escape(project.name) if project else _("(bez projektu)")
     status = STATUS_LABELS[res.status]
     if info.state:
         status += f" · {escape(info.state.icon)} {escape(info.state.name)}"
-    slots = f"{res.slots_used} slot{'y' if 1 < res.slots_used < 5 else 'ů' if res.slots_used >= 5 else ''}"
+    slots = plural(res.slots_used, _("{n} slot"), _("{n} sloty"), _("{n} slotů"))
 
     rows: list[tuple[str, str]] = [
-        ("Projekt", f"<span style='color:{color}; font-size:120%'>■</span> {project_name}"),
-        ("Účel", escape(info.purpose) or "–"),
-        ("Zařízení", f"{escape(info.equipment_name)} · {slots}"),
-        ("Termín", f"{res.start_date:%d.%m.} – {res.end_date:%d.%m.%Y} ({days} d)"),
-        ("Stav", status),
+        (_("Projekt"), f"<span style='color:{color}; font-size:120%'>■</span> {project_name}"),
+        (_("Účel"), escape(info.purpose) or "–"),
+        (_("Zařízení"), f"{escape(info.equipment_name)} · {slots}"),
+        (_("Termín"), f"{fmt_range(res.start_date, res.end_date)} ({_('{n} d').format(n=days)})"),
+        (_("Stav"), status),
     ]
     if res.responsible:
-        rows.append(("Odpovědná osoba", escape(info.person(res.responsible))))
+        rows.append((_("Odpovědná osoba"), escape(info.person(res.responsible))))
     if res.note:
-        rows.append(("Poznámka k rezervaci", _multiline(res.note)))
+        rows.append((_("Poznámka k rezervaci"), _multiline(res.note)))
     if test:
         for field in ("requester", "processor"):
             if getattr(test, field):
@@ -189,17 +190,19 @@ def card_html(info: BlockInfo, link: bool) -> str:
     if len(info.siblings) > 1:
         parts.append(_siblings_html(info))
     if info.missing:
-        parts.append(f"<div style='color:{config.CARD_WARN}'>⚠ Chybí: " + ", ".join(info.missing) + "</div>")
+        parts.append(f"<div style='color:{config.CARD_WARN}'>⚠ "
+                     + escape(_("Chybí: {list}").format(list=", ".join(info.missing))) + "</div>")
     if test and test.comments:
         last = test.comments[-1]
         parts.append(
-            f"<div style='color:{config.CARD_MUTED}'><i>💬 {escape(last.author)} ({last.time:%d.%m. %H:%M}): "
+            f"<div style='color:{config.CARD_MUTED}'><i>💬 {escape(last.author)} ({fmt_date(last.time, 'short')} {last.time:%H:%M}): "
             f"{escape(last.text)}</i></div>"
         )
     who = escape(res.updated_by or res.owner)
-    when = f"{res.updated_at:%d.%m.%Y %H:%M}" if res.updated_at else ""
+    when = f"{fmt_date(res.updated_at)} {res.updated_at:%H:%M}" if res.updated_at else ""
     if who or when:
-        parts.append(f"<div style='color:{config.CARD_MUTED}; font-size:85%'>Změnil: {who} {when}</div>")
+        parts.append(f"<div style='color:{config.CARD_MUTED}; font-size:85%'>"
+                     + _("Změnil: {who} {when}").format(who=who, when=when) + "</div>")
     return "".join(parts)
 
 
@@ -211,7 +214,7 @@ def _siblings_html(info: BlockInfo) -> str:
         state = index.states.get(res.state_id)
         cells = (
             "▸" if res.id == info.res.id else "",
-            f"{res.start_date:%d.%m.}–{res.end_date:%d.%m.}",
+            f"{fmt_date(res.start_date, 'short')}–{fmt_date(res.end_date, 'short')}",
             escape(index.purposes.get(res.purpose_id, "–")),
             escape(index.equipment.get(res.equipment_id, res.equipment_id)),
             escape(state.icon) if state else "",
@@ -220,7 +223,7 @@ def _siblings_html(info: BlockInfo) -> str:
         if res.status is ReservationStatus.CANCELLED:
             style += "; text-decoration:line-through"  # v Ganttu se nezobrazuje, tady je vidět, že byla zrušena
         rows.append(f"<tr style='{style}'>" + "".join(f"<td style='padding-right:6px'>{c}</td>" for c in cells) + "</tr>")
-    return (f"<div style='margin-top:4px'><b>Rezervace testu ({len(info.siblings)})</b></div>"
+    return (f"<div style='margin-top:4px'><b>{_('Rezervace testu ({n})').format(n=len(info.siblings))}</b></div>"
             f"<table cellspacing='1'>{''.join(rows)}</table>")
 
 

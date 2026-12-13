@@ -9,6 +9,7 @@ from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QGridLayout, QLabel, QVBoxLayout, QWidget
 
 from lab_scheduler import config
+from lab_scheduler.i18n import _
 from lab_scheduler.models import DowntimeKind, Project, ReservationStatus, TestState
 from lab_scheduler.ui.block_style import STATUS_LABELS, paint_block
 
@@ -63,21 +64,21 @@ class LegendWidget(QWidget):
         swatch = QSize(self._font_pt * 4, int(self._font_pt * 1.9))
         shown = [p for p in projects if p.active or p.id in used_project_ids]
         self._boxes = [
-            self._section("Projekty", [(_block(p.color, ReservationStatus.PLANNED), p.name) for p in shown], swatch),
-            self._section("Plánování", [
+            self._section(_("Projekty"), [(_block(p.color, ReservationStatus.PLANNED), p.name) for p in shown], swatch),
+            self._section(_("Plánování"), [
                 (_block(_SAMPLE_COLOR, status), STATUS_LABELS[status]) for status in _LIFECYCLE
             ], swatch),
-            self._section("Stav provozu", [
+            self._section(_("Stav provozu"), [
                 (_icon(s.icon), s.name) for s in states if s.active
             ], swatch),
-            self._section("Nedostupnost", [
+            self._section(_("Nedostupnost"), [
                 (_downtime(k.color), k.name) for k in downtime_kinds if k.active
             ], swatch),
-            self._section("Značky", [
-                (_block(_SAMPLE_COLOR, ReservationStatus.PLANNED, badge=True), "Chybí doporučené údaje"),
-                (_overload, "Přetížená kapacita"),
-                (_today, "Dnes"),
-                (_holiday, "Státní svátek"),
+            self._section(_("Značky"), [
+                (_block(_SAMPLE_COLOR, ReservationStatus.PLANNED, badge=True), _("Chybí doporučené údaje")),
+                (_overload, _("Přetížená kapacita")),
+                (_today, _("Dnes")),
+                (_holiday, _("Státní svátek")),
             ], swatch),
         ]
         for box in self._boxes:

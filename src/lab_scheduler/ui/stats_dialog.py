@@ -258,7 +258,7 @@ def _pick_buttons(widget: QListWidget) -> QHBoxLayout:
     row = QHBoxLayout()
     for text, state in (("Vše", Qt.CheckState.Checked), ("Nic", Qt.CheckState.Unchecked)):
         button = QPushButton(text)
-        button.clicked.connect(lambda _=False, s=state: [widget.item(i).setCheckState(s)
+        button.clicked.connect(lambda _checked=False, s=state: [widget.item(i).setCheckState(s)
                                                          for i in range(widget.count())])
         row.addWidget(button)
     row.addStretch(1)

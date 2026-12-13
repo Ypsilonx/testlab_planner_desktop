@@ -162,7 +162,7 @@ class ListEditor(QWidget):
         for status, label in EQUIPMENT_STATUS_LABELS.items():
             combo.addItem(label, status)
         combo.setCurrentIndex(combo.findData(value))
-        combo.currentIndexChanged.connect(lambda _: self._set(row, field, EquipmentStatus(combo.currentData())))
+        combo.currentIndexChanged.connect(lambda _checked: self._set(row, field, EquipmentStatus(combo.currentData())))
         return combo
 
     def _pick_color(self, row: int, field: str, button: QPushButton) -> None:

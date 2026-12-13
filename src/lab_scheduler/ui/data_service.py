@@ -18,6 +18,7 @@ from PySide6.QtCore import QObject, QThread, Signal, Slot
 
 from lab_scheduler import stats
 from lab_scheduler.fsio import LockTimeoutError
+from lab_scheduler.i18n import _
 from lab_scheduler.storage import ConflictError, NotFoundError, Storage
 from lab_scheduler.sync import DirectoryScanner
 
@@ -109,10 +110,10 @@ class _Worker(QObject):
             self.poll()
             return
         except LockTimeoutError as exc:
-            self.save_failed.emit(request_id, LOCKED, exc.owner or "jiný uživatel", None)  # zpráva = kdo drží zámek
+            self.save_failed.emit(request_id, LOCKED, exc.owner or _("jiný uživatel"), None)  # zpráva = kdo drží zámek
             return
         except NotFoundError:
-            self.save_failed.emit(request_id, NOT_FOUND, "Záznam mezitím zmizel (archivován nebo smazán)", None)
+            self.save_failed.emit(request_id, NOT_FOUND, _("Záznam mezitím zmizel (archivován nebo smazán)"), None)
             self._dirty = True
             self.poll()
             return

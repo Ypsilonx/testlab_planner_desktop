@@ -21,11 +21,12 @@ from lab_scheduler.models import (
     TestState,
     missing_fields,
 )
+from lab_scheduler.i18n import _
 from lab_scheduler.storage import Snapshot
 
 # U hotových a zrušených rezervací už chybějící údaje nikoho nezajímají
 _NO_BADGE = {ReservationStatus.DONE, ReservationStatus.CANCELLED}
-UNKNOWN_TEST = "(neznámý test)"
+UNKNOWN_TEST = _("(neznámý test)")
 
 
 class InfoIndex:
