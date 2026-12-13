@@ -1,7 +1,8 @@
 """Dialog Nastavení: správa zařízení, projektů, stavů provozu, účelů, osob a druhů nedostupnosti (záložky).
 
-Každá záložka edituje kopii seznamu; „Uložit“ pošle jen změněné seznamy přes `ConfigSaver`
+Každá záložka seznamu edituje kopii seznamu; „Uložit“ pošle jen změněné seznamy přes `ConfigSaver`
 (souběžná cizí změna se sloučí po položkách). Položky se nemažou, jen vyřazují.
+Poslední záložka „Nedostupnost“ (`DowntimeList`) ukládá každou změnu hned, mimo tlačítko Uložit.
 """
 
 from __future__ import annotations
@@ -38,6 +39,7 @@ from lab_scheduler.ui import data_service as ds
 from lab_scheduler.ui.block_style import text_color
 from lab_scheduler.ui.combos import EQUIPMENT_STATUS_LABELS
 from lab_scheduler.ui.config_lists import LISTS, ConfigSaver, ListSpec
+from lab_scheduler.ui.downtime_list import DowntimeList
 
 _ITEM_CLASSES = {"equipment": Equipment, "projects": Project, "test_states": TestState, "purposes": Purpose,
                  "people": Person, "downtime_kinds": DowntimeKind}
@@ -205,7 +207,10 @@ class ListEditor(QWidget):
 
 
 class AdminDialog(QDialog):
-    """Nastavení: záložka na každý seznam, uložení změněných seznamů najednou."""
+    """Nastavení: záložka na každý seznam (uložení změněných najednou) + seznam nedostupností.
+
+    `tab` = název seznamu (`LISTS`) nebo "downtimes"; `select_id` = položka seznamu k vybrání.
+    """
 
     def __init__(self, data: ds.DataService, snapshot: Snapshot, tab: str = "equipment", select_id: str = "",
                  parent: QWidget | None = None) -> None:
@@ -222,8 +227,10 @@ class AdminDialog(QDialog):
             editor = ListEditor(spec, getattr(snapshot, spec.name), self._refresh)
             self.editors[spec.name] = editor
             self.tabs.addTab(editor, spec.title)
-        self.tabs.setCurrentWidget(self.editors[tab])
-        if select_id:
+        self.downtimes = DowntimeList(data, snapshot)
+        self.tabs.addTab(self.downtimes, "Nedostupnost")
+        self.tabs.setCurrentWidget(self.editors.get(tab, self.downtimes))
+        if select_id and tab in self.editors:
             self.editors[tab].select(select_id)
 
         self.errors_label = QLabel()
