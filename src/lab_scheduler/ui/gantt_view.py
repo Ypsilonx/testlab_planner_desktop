@@ -62,6 +62,7 @@ class GanttView(QGraphicsView):
     menu_requested = Signal(str, QPoint)  # id rezervace, kde otevřít kontextové menu (globální souřadnice)
     equipment_menu_requested = Signal(str, QPoint)  # id zařízení (pravé tlačítko v levém sloupci)
     equipment_edit_requested = Signal(str)  # id zařízení (dvojklik v levém sloupci)
+    downtime_menu_requested = Signal(str, QPoint)  # id nedostupnosti (pravé tlačítko na jejím volném dni)
 
     def __init__(self, cfg: ViewConfig, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -340,7 +341,7 @@ class GanttView(QGraphicsView):
             self.create_requested.emit(row.equipment.id, day, day)
 
     def contextMenuEvent(self, event) -> None:  # noqa: N802 – Qt API
-        """Pravé tlačítko na bloku / názvu zařízení = kontextové menu (jen při editaci; ne uprostřed tažení)."""
+        """Pravé tlačítko na bloku / názvu zařízení / nedostupném dni = kontextové menu (jen při editaci)."""
         if not self.cfg.editable or self._drag is not None or self._anchor is not None:
             return
         self.card.hide_now()
@@ -348,6 +349,8 @@ class GanttView(QGraphicsView):
             self.menu_requested.emit(item.res.id, event.globalPos())
         elif row := self._label_row_at(event.pos()):
             self.equipment_menu_requested.emit(row.equipment.id, event.globalPos())
+        elif (cell := self._cell_at(event.pos())) and (downtime := cell[0].downtime.get(cell[1])):
+            self.downtime_menu_requested.emit(downtime.id, event.globalPos())
 
     def _label_row_at(self, pos: QPoint) -> RowLayout | None:
         """Řádek zařízení pod bodem v připnutém levém sloupci s názvy."""

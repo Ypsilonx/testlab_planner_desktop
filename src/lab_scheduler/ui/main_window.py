@@ -18,6 +18,7 @@ from lab_scheduler.editing import RESERVATION_FIELDS, TEST_FIELDS, changed_field
 from lab_scheduler.models import (
     RESERVATION_FIELD_LABELS,
     TEST_FIELD_LABELS,
+    Downtime,
     Equipment,
     EquipmentStatus,
     Reservation,
@@ -30,6 +31,8 @@ from lab_scheduler.ui.block_menu import build_block_menu
 from lab_scheduler.ui.combos import EQUIPMENT_STATUS_LABELS
 from lab_scheduler.ui.config_lists import ConfigSaver
 from lab_scheduler.ui.data_service import DataService
+from lab_scheduler.ui.downtime_dialog import DowntimeDialog, DowntimeSaver, confirm_delete
+from lab_scheduler.ui.downtime_dialog import describe as describe_downtime
 from lab_scheduler.ui.explorer import FolderOpener
 from lab_scheduler.ui.gantt_view import GanttView
 from lab_scheduler.ui.history import History
@@ -80,6 +83,7 @@ class MainWindow(QMainWindow):
         self.gantt.menu_requested.connect(self._show_block_menu)
         self.gantt.equipment_menu_requested.connect(self._show_equipment_menu)
         self.gantt.equipment_edit_requested.connect(lambda eq_id: self.open_admin("equipment", eq_id))
+        self.gantt.downtime_menu_requested.connect(self._show_downtime_menu)
         self.gantt.reschedule_requested.connect(self._reschedule_test)
         # zápisy mimo dialog (přetažení, Zpět/Znovu): request_id → _QuickOp
         self._quick: dict[str, _QuickOp] = {}
@@ -87,6 +91,7 @@ class MainWindow(QMainWindow):
         self.data.save_failed.connect(self._on_quick_failed)
         self.history = History(self)
         self._config_saver = ConfigSaver(self.data, self)
+        self._downtime_saver = DowntimeSaver(self.data, self)
         history_actions = [self.history.undo_action, self.history.redo_action]
         self.toolbar.insertActions(self.toolbar.actions()[1], history_actions)  # hned za „Nový test“
         self.addActions(history_actions)
@@ -244,8 +249,37 @@ class MainWindow(QMainWindow):
             if equipment.status is not status:
                 action.triggered.connect(lambda _=False, s=status: self._set_equipment_status(equipment, s))
         menu.addSeparator()
+        menu.addAction("Přidat nedostupnost…",
+                       lambda: self.open_downtime(None, [equipment_id], date.today(), date.today()))
         menu.addAction("Upravit zařízení…", lambda: self.open_admin("equipment", equipment_id))
         menu.exec(global_pos)
+
+    def _show_downtime_menu(self, downtime_id: str, global_pos: QPoint) -> None:
+        """Pravé tlačítko na nedostupném dni → úprava / smazání nedostupnosti."""
+        snapshot = self.last_snapshot
+        downtime = snapshot.downtimes.get(downtime_id) if snapshot else None
+        if downtime is None:
+            return
+        what = describe_downtime(snapshot, downtime)
+        menu = QMenu(self)
+        menu.addSection(what)
+        menu.addAction("Upravit nedostupnost…", lambda: self.open_downtime(downtime))
+        menu.addAction("Smazat nedostupnost", lambda: self._delete_downtime(downtime, what))
+        menu.exec(global_pos)
+
+    def _delete_downtime(self, downtime: Downtime, what: str) -> None:
+        """Smaže nedostupnost (příznak `cancelled`) po potvrzení."""
+        if confirm_delete(self, what):
+            self._downtime_saver.save(downtime, dataclasses.replace(downtime, cancelled=True), what,
+                                      lambda ok: ok and self.statusBar().showMessage(f"Smazáno: {what}", 4000))
+
+    def open_downtime(self, downtime: Downtime | None, equipment_ids: list[str] | None = None,
+                      start: date | None = None, end: date | None = None) -> None:
+        """Dialog nové nedostupnosti (zařízení a interval předvyplněné) nebo úpravy existující."""
+        if self.gantt.cfg.editable and self.last_snapshot:
+            today = date.today()
+            DowntimeDialog(self.data, self.last_snapshot, downtime, equipment_ids or [], start or today,
+                           end or today, self).exec()
 
     def _set_equipment_status(self, equipment: Equipment, status: EquipmentStatus) -> None:
         """Uloží nový stav jednoho zařízení (souběžné změny seznamu se sloučí)."""
