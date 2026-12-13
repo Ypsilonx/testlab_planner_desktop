@@ -8,7 +8,8 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from lab_scheduler.capacity import assign_lanes, daily_load, lane_count, overbooked_days
-from lab_scheduler.models import Equipment, EquipmentStatus, Reservation, ReservationStatus
+from lab_scheduler.downtime import downtime_days
+from lab_scheduler.models import Downtime, Equipment, EquipmentStatus, Reservation, ReservationStatus
 
 
 @dataclass
@@ -22,6 +23,7 @@ class RowLayout:
     lanes: dict[str, int] = field(default_factory=dict)
     reservations: list[Reservation] = field(default_factory=list)
     overbooked: set[date] = field(default_factory=set)
+    downtime: dict[date, Downtime] = field(default_factory=dict)  # nedostupné dny zařízení
     load_today: int = 0
 
 
@@ -31,11 +33,13 @@ def build_rows(
     today: date,
     slot_height: float,
     row_padding: float,
+    downtimes: Iterable[Downtime] = (),
 ) -> tuple[list[RowLayout], list[Reservation]]:
     """Sestaví řádky zařízení v pořadí z konfigurace (bez vyřazených) a rezervace bez zařízení.
 
-    Zrušené rezervace se nezobrazují.
+    Zrušené rezervace a smazané nedostupnosti se nezobrazují.
     """
+    downtimes = list(downtimes)
     by_equipment: dict[str, list[Reservation]] = defaultdict(list)
     for res in reservations:
         if res.status is not ReservationStatus.CANCELLED:
@@ -62,6 +66,7 @@ def build_rows(
                 reservations=items,
                 overbooked=overbooked_days(items, eq.capacity),
                 load_today=daily_load(items).get(today, 0),
+                downtime=downtime_days(downtimes, eq.id),
             )
         )
         top += height

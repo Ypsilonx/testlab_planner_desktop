@@ -184,9 +184,9 @@ class MainWindow(QMainWindow):
         self.status.setText(" · ".join(parts))
 
     def _update_legend(self, snapshot: Snapshot) -> None:
-        """Naplní legendu projekty a stavy provozu z aktuálních dat."""
+        """Naplní legendu projekty, stavy provozu a druhy nedostupnosti z aktuálních dat."""
         used = {t.project_id for t in snapshot.tests.values()}
-        self.legend.set_data(snapshot.projects.items, snapshot.test_states.items, used)
+        self.legend.set_data(snapshot.projects.items, snapshot.test_states.items, used, snapshot.downtime_kinds.items)
         # nové prvky legendy Qt rozvrhne až v další smyčce událostí – do té doby je sizeHint mylný
         QTimer.singleShot(0, self._fit_legend)
 

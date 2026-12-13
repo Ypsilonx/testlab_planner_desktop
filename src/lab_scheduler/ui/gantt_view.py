@@ -18,7 +18,7 @@ from lab_scheduler import config
 from lab_scheduler.config import ViewConfig
 from lab_scheduler.capacity import conflict_days
 from lab_scheduler.holidays import holiday_name
-from lab_scheduler.models import Equipment, Reservation
+from lab_scheduler.models import Downtime, DowntimeKind, Equipment, Reservation
 from lab_scheduler.storage import Snapshot
 from lab_scheduler.ui.block_info import InfoIndex
 from lab_scheduler.ui.layout import RowLayout, build_rows, total_lanes
@@ -79,6 +79,8 @@ class GanttView(QGraphicsView):
         self.cfg = cfg
         self._equipment: list[Equipment] = []
         self._reservations: list[Reservation] = []
+        self._downtimes: list[Downtime] = []
+        self._downtime_kinds: dict[str, DowntimeKind] = {}
         self._index: InfoIndex | None = None
         self._hover_test: str | None = None  # test, jehož bloky jsou zvýrazněné
         self.rows: list[RowLayout] = []
@@ -114,6 +116,8 @@ class GanttView(QGraphicsView):
             return
         self._equipment = snapshot.equipment.items
         self._reservations = list(snapshot.reservations.values())
+        self._downtimes = list(snapshot.downtimes.values())
+        self._downtime_kinds = {k.id: k for k in snapshot.downtime_kinds.items}
         self._index = InfoIndex(snapshot)
         self._rebuild()
 
@@ -197,7 +201,7 @@ class GanttView(QGraphicsView):
             self._fit_to_viewport()
         cfg = self.cfg
         self.rows, self.orphans = build_rows(
-            self._equipment, self._reservations, self.today, cfg.slot_height, cfg.row_padding
+            self._equipment, self._reservations, self.today, cfg.slot_height, cfg.row_padding, self._downtimes
         )
         scene = self.scene()
         scene.clear()
@@ -466,6 +470,9 @@ class GanttView(QGraphicsView):
                 text += f"\n{name}"
             QToolTip.showText(event.globalPos(), text, self.viewport())
             return True
+        if event.type() == QEvent.Type.ToolTip and (text := self._downtime_tooltip(event.pos())):
+            QToolTip.showText(event.globalPos(), text, self.viewport())
+            return True
         if event.type() == QEvent.Type.Leave:
             self.card.unhover()  # myš opustila plán (třeba přes okraj okna)
             self._highlight_test(None)
@@ -514,6 +521,13 @@ class GanttView(QGraphicsView):
             elif day.weekday() >= 5:
                 painter.fillRect(QRectF(self._x(day), top, cfg.day_width, bottom - top), weekend)
 
+        for row in self.rows:
+            for day, downtime in row.downtime.items():
+                fill = self._downtime_color(downtime)
+                fill.setAlpha(config.DOWNTIME_ALPHA)
+                painter.fillRect(QRectF(self._x(day), top + row.top, cfg.day_width, row.height), fill)
+
+        # přetížení se kreslí až po nedostupnosti – při souběhu má přednost
         over = QColor(config.OVERBOOKED_BG)
         for row in self.rows:
             for day in row.overbooked:
@@ -536,6 +550,29 @@ class GanttView(QGraphicsView):
             y = top + row.top + row.height
             painter.drawLine(QPointF(rect.left(), y), QPointF(rect.right(), y))
 
+    def _downtime_color(self, downtime: Downtime) -> QColor:
+        """Barva druhu nedostupnosti (neznámý druh = neutrální šedá)."""
+        kind = self._downtime_kinds.get(downtime.kind_id)
+        return QColor(kind.color if kind else config.DOWNTIME_UNKNOWN)
+
+    def _downtime_tooltip(self, pos: QPoint) -> str:
+        """Text tooltipu nad nedostupným dnem mimo bloky testů; jinak prázdný."""
+        cell = self._cell_at(pos)
+        if cell is None or self._item_at(pos) is not None:
+            return ""
+        row, day = cell
+        downtime = row.downtime.get(day)
+        if downtime is None:
+            return ""
+        kind = self._downtime_kinds.get(downtime.kind_id)
+        lines = [f"{kind.name if kind else 'Nedostupnost'}: {downtime.start_date:%d.%m.} – {downtime.end_date:%d.%m.%Y}"]
+        if downtime.note:
+            lines.append(downtime.note)
+        if len(downtime.equipment_ids) > 1:
+            lines.append(f"Týká se {len(downtime.equipment_ids)} zařízení")
+        lines.append(f"Zadal: {downtime.updated_by or downtime.owner}")
+        return "\n".join(lines)
+
     def drawForeground(self, painter: QPainter, rect: QRectF) -> None:  # noqa: N802 – Qt API
         """Čára „dnes“ (scéna) a připnutá hlavička + levý sloupec (viewport)."""
         cfg = self.cfg
@@ -546,6 +583,11 @@ class GanttView(QGraphicsView):
         # Přetížené dny: výrazný pruh u horního okraje řádku – podbarvení pozadí bývá zakryté bloky
         over = QColor(config.OVERLOAD_TEXT)
         for row in self.rows:
+            for day, downtime in row.downtime.items():
+                # při souběhu s přetížením pruh nedostupnosti pod červeným, ať jsou vidět oba
+                y = cfg.header_height + row.top + (4 if day in row.overbooked else 0)
+                painter.fillRect(QRectF(self._x(day), y, cfg.day_width, config.DOWNTIME_BAR_HEIGHT),
+                                 self._downtime_color(downtime))
             for day in row.overbooked:
                 painter.fillRect(QRectF(self._x(day), cfg.header_height + row.top, cfg.day_width, 4), over)
 

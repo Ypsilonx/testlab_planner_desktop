@@ -1,4 +1,4 @@
-"""Legenda Ganttu: projekty (barvy), životní cyklus (styly), stavy provozu (pruhy) a značky."""
+"""Legenda Ganttu: projekty (barvy), životní cyklus (styly), stavy provozu, nedostupnost a značky."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QGridLayout, QLabel, QVBoxLayout, QWidget
 
 from lab_scheduler import config
-from lab_scheduler.models import Project, ReservationStatus, TestState
+from lab_scheduler.models import DowntimeKind, Project, ReservationStatus, TestState
 from lab_scheduler.ui.block_style import STATUS_LABELS, paint_block
 
 # Neutrální barva vzorků životního cyklu (projektová barva by sváděla k záměně s projektem)
@@ -52,7 +52,8 @@ class LegendWidget(QWidget):
         """Velikost písma (Desktop / TV); projeví se při dalším `set_data`."""
         self._font_pt = font_pt
 
-    def set_data(self, projects: list[Project], states: list[TestState], used_project_ids: set[str]) -> None:
+    def set_data(self, projects: list[Project], states: list[TestState], used_project_ids: set[str],
+                 downtime_kinds: list[DowntimeKind]) -> None:
         """Znovu sestaví obsah; projekty jen aktivní nebo použité ve viditelných testech."""
         for box in self._boxes:
             self._layout.removeWidget(box)
@@ -68,6 +69,9 @@ class LegendWidget(QWidget):
             ], swatch),
             self._section("Stav provozu", [
                 (_icon(s.icon), s.name) for s in states if s.active
+            ], swatch),
+            self._section("Nedostupnost", [
+                (_downtime(k.color), k.name) for k in downtime_kinds if k.active
             ], swatch),
             self._section("Značky", [
                 (_block(_SAMPLE_COLOR, ReservationStatus.PLANNED, badge=True), "Chybí doporučené údaje"),
@@ -121,6 +125,18 @@ def _overload(painter: QPainter, rect: QRectF) -> None:
     """Vzorek přetížení: červený pruh u horního okraje buňky."""
     painter.fillRect(rect, QColor(config.OVERBOOKED_BG))
     painter.fillRect(QRectF(rect.left(), rect.top(), rect.width(), 4), QColor(config.OVERLOAD_TEXT))
+
+
+def _downtime(color: str):
+    """Vrátí kreslicí funkci vzorku nedostupnosti: podbarvení a pruh barvou druhu (jako v Ganttu)."""
+
+    def draw(painter: QPainter, rect: QRectF) -> None:
+        fill = QColor(color)
+        fill.setAlpha(config.DOWNTIME_ALPHA)
+        painter.fillRect(rect, fill)
+        painter.fillRect(QRectF(rect.left(), rect.top(), rect.width(), config.DOWNTIME_BAR_HEIGHT), QColor(color))
+
+    return draw
 
 
 def _today(painter: QPainter, rect: QRectF) -> None:

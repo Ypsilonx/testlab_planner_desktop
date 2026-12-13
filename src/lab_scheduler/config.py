@@ -100,6 +100,10 @@ HOLIDAY_BG = "#fbeee0"  # státní svátek (jemně teplejší než víkend)
 HOLIDAY_TEXT = "#b4531a"
 ROW_ALT_BG = "#fafbfd"
 OVERBOOKED_BG = "#f8c9c9"
+# Nedostupnost zařízení (dovolená, kalibrace …): barva je z druhu v Nastavení, tady jen síla zvýraznění
+DOWNTIME_ALPHA = 75  # krytí podbarvení dnů (0–255)
+DOWNTIME_BAR_HEIGHT = 4  # px, pruh u horního okraje řádku (jako u přetížení)
+DOWNTIME_UNKNOWN = "#64748b"  # druh, který mezitím zmizel ze seznamu
 TODAY_LINE = "#e02424"
 TODAY_BUTTON_BG = "#e02424"  # tlačítko „Dnes“ v TV (bílý text; barva jako čára dneška)
 HEADER_BG = "#f7f8fa"

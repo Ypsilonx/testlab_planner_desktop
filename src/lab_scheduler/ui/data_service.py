@@ -41,8 +41,10 @@ class _Worker(QObject):
             DirectoryScanner(storage.reservations_dir),
             DirectoryScanner(storage.tests_dir, pattern="test_*.json"),
             DirectoryScanner(storage.config_dir, pattern="*.json"),
+            DirectoryScanner(storage.downtimes_dir, pattern="dt_*.json"),
         ]
         self._dirty = True  # první průchod vždy načte vše
+        self._layout_ok = False  # podsložka downtimes/ ověřena / založena
 
     @Slot()
     def poll(self) -> None:
@@ -52,6 +54,10 @@ class _Worker(QObject):
         a je to odolnější než skládat jednotlivé změny. Optimalizace jen při skutečné potřebě.
         """
         try:
+            if not self._layout_ok:
+                # starší datová složka nemá downtimes/; bez `parents` – špatná cesta / výpadek nic nezaloží
+                self.storage.downtimes_dir.mkdir(exist_ok=True)
+                self._layout_ok = True
             # všechny průchody vždy, aby si každý skener zapamatoval aktuální stav
             changed = [bool(scanner.scan()) for scanner in self._scanners]
             if any(changed):
