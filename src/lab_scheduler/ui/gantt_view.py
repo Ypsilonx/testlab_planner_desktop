@@ -119,6 +119,7 @@ class GanttView(QGraphicsView):
         self.orphans: list[Reservation] = []
         self._items: dict[str, ReservationItem] = {}
         self._selection: _Selection | None = None  # rozběhnutý výběr buněk tažením
+        self._pan: tuple[QPoint, int, int] | None = None  # TV: posun tažením (stisk, posuvník x, posuvník y)
         self._drag: _Drag | None = None  # přetahování bloku
         self._deferred: Snapshot | None = None  # data ze syncu, která přišla během přetahování
         self.card = PopupCard()
@@ -161,6 +162,8 @@ class GanttView(QGraphicsView):
         interrupted = self._drag is not None or self._selection is not None
         self._drag = None
         self._selection = None
+        self._pan = None
+        self.viewport().unsetCursor()
         self.base_cfg = cfg
         self.cfg = cfg
         self._fonts()
@@ -305,8 +308,16 @@ class GanttView(QGraphicsView):
     # --- události ---------------------------------------------------------
 
     def mousePressEvent(self, event) -> None:  # noqa: N802 – Qt API
-        """Stisk na bloku připraví přetažení, na prázdném místě (se Shiftem kdekoli) začne výběr buněk."""
+        """Stisk na bloku připraví přetažení, na prázdném místě (se Shiftem kdekoli) začne výběr buněk.
+
+        V TV režimu (jen pro čtení) levé tlačítko kdekoli začne posun plánu tažením.
+        """
         pos = event.position().toPoint()
+        if not self.cfg.editable and event.button() == Qt.MouseButton.LeftButton:
+            self._pan = (pos, self.horizontalScrollBar().value(), self.verticalScrollBar().value())
+            self.viewport().setCursor(Qt.CursorShape.ClosedHandCursor)
+            self.card.hide_now()
+            return
         cell = self._cell_at(pos)
         item = self._item_at(pos)
         shift = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
@@ -328,6 +339,10 @@ class GanttView(QGraphicsView):
 
     def mouseReleaseEvent(self, event) -> None:  # noqa: N802 – Qt API
         """Konec tažení: blok → přesun; výběr v 1 řádku přes víc dnů → nový test; víc řádků / Shift → nedostupnost."""
+        if self._pan is not None:
+            self._pan = None
+            self.viewport().unsetCursor()
+            return
         if self._drag is not None:
             drag = self._drag
             self._drag = None
@@ -394,7 +409,13 @@ class GanttView(QGraphicsView):
         return next((r for r in self.rows if r.top <= y < r.top + r.height), None)
 
     def mouseMoveEvent(self, event) -> None:  # noqa: N802 – Qt API
-        """Tažení bloku / výběru dnů; jinak najetí na blok → karta s detaily, mimo blok → zavřít."""
+        """Tažení bloku / výběru dnů / posun plánu (TV); jinak najetí na blok → karta s detaily, mimo blok → zavřít."""
+        if self._pan is not None:
+            press, x, y = self._pan
+            delta = event.position().toPoint() - press
+            self.horizontalScrollBar().setValue(x - delta.x())
+            self.verticalScrollBar().setValue(y - delta.y())
+            return
         if self._drag is not None:
             self._drag_to(event.position().toPoint())
             return

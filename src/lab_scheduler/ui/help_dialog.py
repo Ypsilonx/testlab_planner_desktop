@@ -63,6 +63,7 @@ _TV = """
 <p><b>TV režim</b> (F11) je kiosk pro televizi na výšku: větší písmo, plán na 4 týdny, bez lišty.</p>
 <ul>
 <li>Jen pro čtení – tažení, dvojklik ani kontextová menu nic nemění.</li>
+<li><b>Tažení myší kdekoli posouvá plán</b> – v čase i nahoru / dolů.</li>
 <li>Nedostupnosti, přetížení i stavy se zobrazují stejně jako na počítači.</li>
 <li>Tlačítko <b>Dnes</b> vlevo nahoře vrátí plán na dnešek; F11 přepne zpět.</li>
 <li>Na monitoru na výšku se TV režim zapne sám při startu.</li>
