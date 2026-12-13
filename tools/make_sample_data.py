@@ -17,9 +17,12 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from lab_scheduler.models import (
+    DEFAULT_DOWNTIME_KINDS,
     DEFAULT_PURPOSES,
     DEFAULT_TEST_STATES,
     Comment,
+    Downtime,
+    DowntimeKindConfig,
     Equipment,
     EquipmentConfig,
     EquipmentStatus,
@@ -32,6 +35,7 @@ from lab_scheduler.models import (
     ReservationStatus,
     Test,
     TestStateConfig,
+    new_downtime_id,
     new_reservation_id,
     new_test_id,
     now_local,
@@ -85,7 +89,7 @@ def generate(out: Path, seed: int = 42, count: int = 16) -> None:
             raise SystemExit(f"{out} existuje a nebyla vytvořena generátorem – nepřepisuji.")
         shutil.rmtree(out)
     rng = random.Random(seed)
-    for sub in ("config", "tests", "reservations", "archive", "audit_logs"):
+    for sub in ("config", "tests", "reservations", "downtimes", "archive", "audit_logs"):
         (out / sub).mkdir(parents=True)
     (out / MARKER).write_text("vygenerováno tools/make_sample_data.py\n", encoding="utf-8")
 
@@ -99,8 +103,10 @@ def generate(out: Path, seed: int = 42, count: int = 16) -> None:
     people = [Person(i, n) for i, n in PEOPLE]
     _write(out / "config" / "people.json", PeopleConfig(version=1, items=people))
     person_ids = [p.id for p in people]
+    _write(out / "config" / "downtime_kinds.json", DowntimeKindConfig(version=1, items=DEFAULT_DOWNTIME_KINDS))
 
     today = date.today()
+    _write_downtimes(out, today, [e.id for e in items])
     for _ in range(count):
         owner = rng.choice(USERS)
         stamp = now_local()
@@ -162,6 +168,21 @@ def generate(out: Path, seed: int = 42, count: int = 16) -> None:
 
 
 _ACTIVE = {ReservationStatus.RUNNING, ReservationStatus.PAUSED}
+
+
+def _write_downtimes(out: Path, today: date, equipment_ids: list[str]) -> None:
+    """Ukázkové nedostupnosti: vánoční dovolená celé zkušebny, kalibrace komory, servis vibračního stolu."""
+    christmas = date(today.year, 12, 23) if today.month == 12 else today + timedelta(days=30)
+    samples = [
+        (equipment_ids, christmas, christmas + timedelta(days=9), "dk_dovolena", "Celozávodní dovolená"),
+        (["eq_klima_02"], today + timedelta(days=3), today + timedelta(days=5), "dk_kalibrace", "Kalibrace čidel"),
+        (["eq_vib_01", "eq_stav_01"], today - timedelta(days=2), today + timedelta(days=1), "dk_servis", ""),
+    ]
+    stamp = now_local()
+    for ids, start, end, kind, note in samples:
+        dt = Downtime(new_downtime_id(), list(ids), start, end, kind, note, version=1, owner="novak",
+                      updated_at=stamp, updated_by="novak")
+        _write(out / "downtimes" / f"{dt.id}.json", dt)
 
 
 def _status_for(start: date, end: date, today: date, rng: random.Random) -> ReservationStatus:

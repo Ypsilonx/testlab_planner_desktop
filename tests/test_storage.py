@@ -8,7 +8,7 @@ from datetime import date
 
 import pytest
 
-from factories import make_equipment, make_reservation, make_test
+from factories import make_downtime, make_equipment, make_reservation, make_test
 from lab_scheduler.models import Comment, EquipmentConfig, Project, ProjectConfig, ReservationStatus, now_local
 from lab_scheduler.storage import ConflictError, NotFoundError, Storage
 
@@ -147,6 +147,20 @@ def test_archive_keeps_tests_when_a_reservation_is_unreadable(clients):
     (novak.reservations_dir / "res_broken.json").write_text("{nedočteno", encoding="utf-8")
     assert novak.archive_finished(today=date(2027, 6, 1)) == []
     assert novak.load("test", "test_old").id == "test_old"
+
+
+def test_downtime_roundtrip_and_archive(clients):
+    novak, dvorak = clients
+    saved = novak.create("downtime", make_downtime(owner="", version=0))
+    assert dvorak.load("downtime", saved.id) == saved and saved.equipment_ids == ["eq_klima_01", "eq_vib_01"]
+    dvorak.save("downtime", dataclasses.replace(saved, cancelled=True))
+    snap = novak.load_snapshot()
+    assert snap.downtimes[saved.id].cancelled and snap.errors == []
+    assert [k.name for k in snap.downtime_kinds.items] == ["Dovolená", "Kalibrace", "Servis"]
+
+    novak.create("downtime", make_downtime(id="dt_future", start_date=date(2027, 6, 1), end_date=date(2027, 6, 5)))
+    assert novak.archive_finished(today=date(2027, 2, 1)) == [saved.id]
+    assert (novak.archive_dir / "2027" / f"{saved.id}.json").exists()
 
 
 def test_config_versioning(clients):

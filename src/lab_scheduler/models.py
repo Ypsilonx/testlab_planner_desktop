@@ -232,6 +232,59 @@ class Reservation:
 
 
 @dataclass
+class DowntimeKind:
+    """Druh nedostupnosti zařízení (Dovolená, Kalibrace, Servis …) – konfigurovatelný seznam s barvou."""
+
+    id: str
+    name: str
+    color: str = "#64748b"  # podbarvení dnů a pruh v Ganttu (#rrggbb)
+    active: bool = True  # neaktivní se nenabízí, staré záznamy ho dál ukazují
+
+
+@dataclass
+class DowntimeKindConfig:
+    """Obsah `config/downtime_kinds.json`."""
+
+    version: int = 0
+    items: list[DowntimeKind] = field(default_factory=list)
+
+
+# Výchozí druhy nedostupnosti, dokud admin neuloží vlastní seznam
+DEFAULT_DOWNTIME_KINDS = [
+    DowntimeKind("dk_dovolena", "Dovolená", "#0ea5e9"),
+    DowntimeKind("dk_kalibrace", "Kalibrace", "#a855f7"),
+    DowntimeKind("dk_servis", "Servis", "#f59e0b"),
+]
+
+
+@dataclass
+class Downtime:
+    """Nedostupnost jednoho nebo více zařízení v intervalu (1 záznam = 1 JSON soubor).
+
+    `end_date` je včetně. Smazání z UI nastaví `cancelled` (soubor zůstane kvůli auditu, později se archivuje).
+    """
+
+    id: str
+    equipment_ids: list[str]
+    start_date: date
+    end_date: date
+    kind_id: str = ""
+    note: str = ""
+    cancelled: bool = False
+    version: int = 0
+    owner: str = ""
+    updated_at: datetime | None = None
+    updated_by: str = ""
+
+    def __post_init__(self) -> None:
+        """Kontrola invariantů nedostupnosti."""
+        if not self.id:
+            raise ModelError("id nesmí být prázdné")
+        if self.end_date < self.start_date:
+            raise ModelError(f"end_date {self.end_date} je před start_date {self.start_date}")
+
+
+@dataclass
 class AuditEntry:
     """Jeden řádek audit logu.
 
@@ -289,6 +342,11 @@ def new_test_id() -> str:
 def new_reservation_id() -> str:
     """Vygeneruje nové unikátní id rezervace (zároveň základ názvu souboru)."""
     return f"res_{uuid.uuid4().hex[:12]}"
+
+
+def new_downtime_id() -> str:
+    """Vygeneruje nové unikátní id nedostupnosti (zároveň základ názvu souboru)."""
+    return f"dt_{uuid.uuid4().hex[:12]}"
 
 
 def now_local() -> datetime:

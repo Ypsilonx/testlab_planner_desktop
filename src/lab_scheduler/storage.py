@@ -17,9 +17,12 @@ from typing import Any
 from lab_scheduler.audit import AuditLog
 from lab_scheduler.fsio import atomic_write_json, file_lock, read_json, retry_io, safe_tag
 from lab_scheduler.models import (
+    DEFAULT_DOWNTIME_KINDS,
     DEFAULT_PURPOSES,
     DEFAULT_TEST_STATES,
     AuditEntry,
+    Downtime,
+    DowntimeKindConfig,
     EquipmentConfig,
     PeopleConfig,
     ProjectConfig,
@@ -43,12 +46,14 @@ CONFIGS: dict[str, tuple[type, list[Any]]] = {
     "test_states": (TestStateConfig, DEFAULT_TEST_STATES),
     "purposes": (PurposeConfig, DEFAULT_PURPOSES),
     "people": (PeopleConfig, []),
+    "downtime_kinds": (DowntimeKindConfig, DEFAULT_DOWNTIME_KINDS),
 }
 
 # Záznamy „1 záznam = 1 soubor“: druh → (třída, podsložka, předpona souboru)
 _RECORDS: dict[str, tuple[type, str, str]] = {
     "reservation": (Reservation, "reservations", "res_"),
     "test": (Test, "tests", "test_"),
+    "downtime": (Downtime, "downtimes", "dt_"),
 }
 
 
@@ -61,8 +66,10 @@ class Snapshot:
     test_states: TestStateConfig
     purposes: PurposeConfig
     people: PeopleConfig
+    downtime_kinds: DowntimeKindConfig
     tests: dict[str, Test]
     reservations: dict[str, Reservation]
+    downtimes: dict[str, Downtime]
     errors: list[str]
 
 
@@ -94,13 +101,14 @@ class Storage:
         self.config_dir = root / "config"
         self.reservations_dir = root / "reservations"
         self.tests_dir = root / "tests"
+        self.downtimes_dir = root / "downtimes"
         self.archive_dir = root / "archive"
         self.audit = AuditLog(root / "audit_logs", user, pc)
 
     def ensure_layout(self) -> None:
         """Vytvoří chybějící podsložky datové struktury."""
-        for directory in (self.config_dir, self.reservations_dir, self.tests_dir, self.archive_dir,
-                          self.audit.directory):
+        for directory in (self.config_dir, self.reservations_dir, self.tests_dir, self.downtimes_dir,
+                          self.archive_dir, self.audit.directory):
             directory.mkdir(parents=True, exist_ok=True)
 
     # --- konfigurační seznamy (zařízení, projekty, stavy provozu) ----------
@@ -128,18 +136,21 @@ class Storage:
         return saved
 
     def load_snapshot(self) -> Snapshot:
-        """Načte vše, co potřebuje zobrazení: konfigurační seznamy, aktivní testy a rezervace."""
+        """Načte vše, co potřebuje zobrazení: konfigurační seznamy, aktivní testy, rezervace a nedostupnosti."""
         tests, test_errors = self.load_all("test")
         reservations, res_errors = self.load_all("reservation")
+        downtimes, dt_errors = self.load_all("downtime")
         return Snapshot(
             equipment=self.load_config("equipment"),
             projects=self.load_config("projects"),
             test_states=self.load_config("test_states"),
             purposes=self.load_config("purposes"),
             people=self.load_config("people"),
+            downtime_kinds=self.load_config("downtime_kinds"),
             tests=tests,
             reservations=reservations,
-            errors=test_errors + res_errors,
+            downtimes=downtimes,
+            errors=test_errors + res_errors + dt_errors,
         )
 
     # --- záznamy (testy, rezervace): 1 záznam = 1 soubor s verzí --------------
@@ -154,7 +165,7 @@ class Storage:
         return self._dir(kind) / f"{record_id}.lock"
 
     def load(self, kind: str, record_id: str) -> Any:
-        """Načte jeden záznam druhu `kind` ("test" / "reservation"); vyhodí `NotFoundError`."""
+        """Načte jeden záznam druhu `kind` ("test" / "reservation" / "downtime"); vyhodí `NotFoundError`."""
         try:
             return from_dict(_RECORDS[kind][0], read_json(self._path(kind, record_id)))
         except FileNotFoundError:
@@ -249,15 +260,16 @@ class Storage:
         return self.update("reservation", res_id, mutate, retries)
 
     def archive_finished(self, today: date, after_days: int = 14) -> list[str]:
-        """Přesune do `archive/YYYY/` hotové/zrušené rezervace s `end_date` starším než `after_days`
-        a potom testy, které už nemají žádnou aktivní rezervaci a `after_days` se neměnily.
+        """Přesune do `archive/YYYY/` hotové/zrušené rezervace s `end_date` starším než `after_days`,
+        potom testy, které už nemají žádnou aktivní rezervaci a `after_days` se neměnily,
+        a nedostupnosti skončené (nebo smazané) před víc než `after_days` dny.
 
         Může běžet u více klientů současně: přesun je pod zámkem a přes `os.rename`
         (cíl nesmí existovat), takže každý záznam archivuje právě jeden klient.
         """
         cutoff = today - timedelta(days=after_days)
+        archived = self._archive_downtimes(cutoff)
         reservations, _ = self.load_all("reservation")
-        archived = []
         for res in reservations.values():
             if res.status not in _FINISHED or res.end_date >= cutoff:
                 continue
@@ -283,6 +295,18 @@ class Storage:
             if self._archive("test", test.id, still_ok, year):
                 archived.append(test.id)
         return archived
+
+    def _archive_downtimes(self, cutoff: date) -> list[str]:
+        """Archivuje nedostupnosti skončené před `cutoff` a smazané, které se od `cutoff` neměnily."""
+
+        def old(d: Downtime) -> bool:
+            """Nedostupnost už do plánu nepatří (skončila / byla dávno smazána)."""
+            changed = d.updated_at.date() if d.updated_at else date.min
+            return d.end_date < cutoff or (d.cancelled and changed < cutoff)
+
+        downtimes, _ = self.load_all("downtime")
+        return [d.id for d in downtimes.values()
+                if old(d) and self._archive("downtime", d.id, old, d.end_date.year)]
 
     def _referenced_tests(self) -> set[str] | None:
         """Id testů, na které odkazuje některá aktivní rezervace; `None`, když nejde načíst všechny."""

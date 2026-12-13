@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
 
-from lab_scheduler.models import Comment, Equipment, Reservation, ReservationStatus, Test
+from lab_scheduler.models import Comment, Downtime, Equipment, Reservation, ReservationStatus, Test
 
 FIXED_TIME = datetime(2026, 12, 10, 18, 15, tzinfo=timezone(timedelta(hours=1)))
 
@@ -54,3 +54,20 @@ def make_reservation(**overrides) -> Reservation:
     )
     values.update(overrides)
     return Reservation(**values)
+
+
+def make_downtime(**overrides) -> Downtime:
+    """Vytvoří nedostupnost (dovolená dvou zařízení) s rozumnými výchozími hodnotami."""
+    values = dict(
+        id="dt_test00000001",
+        equipment_ids=["eq_klima_01", "eq_vib_01"],
+        start_date=date(2026, 12, 23),
+        end_date=date(2027, 1, 1),
+        kind_id="dk_dovolena",
+        version=1,
+        owner="novak",
+        updated_at=FIXED_TIME,
+        updated_by="novak",
+    )
+    values.update(overrides)
+    return Downtime(**values)
