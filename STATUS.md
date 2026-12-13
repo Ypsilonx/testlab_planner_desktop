@@ -15,12 +15,13 @@ Prototyp hotový (fáze 1, 2, doladění, statistiky). Další: hodinový režim
 
 ## Rozpracováno
 
-- Nic – plán statistik dokončen a smazán. Před dalším podprojektem jedna revize kódu statistik (`/code-review`).
+- Nic – statistiky dokončeny, revidovány a opraveny.
 
 ## Další krok
 
-1. Vyzkoušet statistiky v reálném okně (výběr složky, Otevřít složku, Excel a PDF v Office) a revize kódu.
-2. **Hodinový režim (varianta A)** – samostatná fáze: v Nastavení příznak zařízení „plánovat po hodinách“; jeho rezervace dostanou volitelný čas od–do (výchozí celý den); pohled „Den“ s osou po 15 min pro dnešek a další dny, tažení po čtvrthodinách, konflikty podle překryvu časů; ostatní zařízení beze změny. Předtím spec (otázky: pracovní doba osy, krok rastru, zobrazení v Ganttu po dnech a v TV, nedostupnost po hodinách, statistiky v hodinách?).
+1. **Vícejazyčnost CZ/EN/DE + svátky podle země laboratoře** – spec `docs/specs/vicejazycnost.md` (čeká na schválení), pak plán.
+1b. Doladit statistiky podle zkoušení v reálném okně.
+2. **Hodinový režim (varianta A)** – po vícejazyčnosti (nové texty rovnou přes `_()`): v Nastavení příznak zařízení „plánovat po hodinách“; jeho rezervace dostanou volitelný čas od–do (výchozí celý den); pohled „Den“ s osou po 15 min pro dnešek a další dny, tažení po čtvrthodinách, konflikty podle překryvu časů; ostatní zařízení beze změny. Předtím spec (otázky: pracovní doba osy, krok rastru, zobrazení v Ganttu po dnech a v TV, nedostupnost po hodinách, statistiky v hodinách?).
 3. Přejmenování popisků pro ostrý provoz (TMA apod.) – jen texty v `models.py` (viz CLAUDE.md); natvrdo navíc jen placeholder `ui/test_picker.py`.
 4. Vyzkoušet prototyp jako v provozu (2 instance, souběh); dodat ukázku Excelu pro import (fáze 4).
 
