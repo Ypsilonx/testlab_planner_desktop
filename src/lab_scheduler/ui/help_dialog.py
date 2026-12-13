@@ -62,12 +62,13 @@ _COLORS = _("""
 """)
 
 _TV = _("""
-<p><b>TV režim</b> (F11) je kiosk pro televizi na výšku: větší písmo, plán na 4 týdny, bez lišty.</p>
+<p><b>TV režim</b> (F11) je kiosk pro televizi na výšku: větší písmo, plán na 12 dní, bez lišty.</p>
 <ul>
 <li>Jen pro čtení – tažení, dvojklik ani kontextová menu nic nemění.</li>
 <li><b>Tažení myší kdekoli posouvá plán</b> – v čase i nahoru / dolů.</li>
 <li>Nedostupnosti, přetížení i stavy se zobrazují stejně jako na počítači.</li>
 <li>Tlačítko <b>Dnes</b> vlevo nahoře vrátí plán na dnešek; F11 přepne zpět.</li>
+<li>Tlačítka <b>− / +</b> vedle něj (nebo Ctrl + kolečko) ukážou víc / méně dní (7 až 42).</li>
 <li>Plán se obnovuje sám každých pár sekund; <b>„Aktuální k …“</b> dole ukazuje čas poslední kontroly
 (změna od kolegy se kvůli síťovému disku projeví do ~15 s), při výpadku sítě je tam červeně <b>Offline</b>.
 F5 načte data hned.</li>

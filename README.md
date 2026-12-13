@@ -32,7 +32,7 @@ Bez `--data-dir` se cesta ke sdílené složce bere z `%APPDATA%\LabScheduler\se
 | Zoom časové osy | `Ctrl` + kolečko, `Ctrl` + `+` / `-` |
 | Skok na dnešek | `Home` |
 | Načíst data hned (jinak se kontroluje každých 5 s; čas poslední kontroly ve stavovém řádku) | `F5` |
-| TV režim (celá obrazovka, velké písmo, jen pro čtení) | `F11`; posun plánu tažením myší kdekoli |
+| TV režim (celá obrazovka, velké písmo, jen pro čtení) | `F11`; posun plánu tažením myší kdekoli; víc / méně dní tlačítky `−` / `+` vlevo nahoře nebo `Ctrl` + kolečko |
 | Detail testu | najetí myší na blok |
 | Nový test / rezervace | `Ctrl+N`, dvojklik nebo tažení přes prázdné dny v řádku zařízení |
 | Úprava testu | dvojklik na blok |

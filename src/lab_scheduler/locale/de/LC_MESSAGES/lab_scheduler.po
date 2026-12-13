@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Lab Scheduler VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-13 16:59+0100\n"
+"POT-Creation-Date: 2026-12-13 17:11+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: de\n"
@@ -72,7 +72,7 @@ msgstr ""
 "</ul>\n"
 "<p>Die vollständige Farbübersicht steht in der <b>Legende</b> (F2 oder mit der Maus an den rechten Fensterrand).</p>\n"
 
-#: lab_scheduler/ui/help_dialog.py:78
+#: lab_scheduler/ui/help_dialog.py:79
 msgid ""
 "\n"
 "<p><b>Statistiky…</b> v liště: zvolte období, zařízení a projekty a uložte přehled do Excelu nebo PDF\n"
@@ -111,12 +111,13 @@ msgstr ""
 #: lab_scheduler/ui/help_dialog.py:64
 msgid ""
 "\n"
-"<p><b>TV režim</b> (F11) je kiosk pro televizi na výšku: větší písmo, plán na 4 týdny, bez lišty.</p>\n"
+"<p><b>TV režim</b> (F11) je kiosk pro televizi na výšku: větší písmo, plán na 12 dní, bez lišty.</p>\n"
 "<ul>\n"
 "<li>Jen pro čtení – tažení, dvojklik ani kontextová menu nic nemění.</li>\n"
 "<li><b>Tažení myší kdekoli posouvá plán</b> – v čase i nahoru / dolů.</li>\n"
 "<li>Nedostupnosti, přetížení i stavy se zobrazují stejně jako na počítači.</li>\n"
 "<li>Tlačítko <b>Dnes</b> vlevo nahoře vrátí plán na dnešek; F11 přepne zpět.</li>\n"
+"<li>Tlačítka <b>− / +</b> vedle něj (nebo Ctrl + kolečko) ukážou víc / méně dní (7 až 42).</li>\n"
 "<li>Plán se obnovuje sám každých pár sekund; <b>„Aktuální k …“</b> dole ukazuje čas poslední kontroly\n"
 "(změna od kolegy se kvůli síťovému disku projeví do ~15 s), při výpadku sítě je tam červeně <b>Offline</b>.\n"
 "F5 načte data hned.</li>\n"
@@ -124,13 +125,14 @@ msgid ""
 "</ul>\n"
 msgstr ""
 "\n"
-"<p>Der <b>TV-Modus</b> (F11) ist ein Kiosk für einen Fernseher im Hochformat: größere Schrift, Plan für 4 Wochen, "
-"ohne Leiste.</p>\n"
+"<p>Der <b>TV-Modus</b> (F11) ist ein Kiosk für einen Fernseher im Hochformat: größere Schrift, Plan für 12 Tage, ohne"
+" Leiste.</p>\n"
 "<ul>\n"
 "<li>Nur lesen – Ziehen, Doppelklick und Kontextmenüs ändern nichts.</li>\n"
 "<li><b>Ziehen mit der Maus an beliebiger Stelle verschiebt den Plan</b> – zeitlich und nach oben / unten.</li>\n"
 "<li>Nichtverfügbarkeiten, Überlastungen und Zustände werden wie am Computer angezeigt.</li>\n"
 "<li>Die Schaltfläche <b>Heute</b> oben links bringt den Plan auf heute zurück; F11 schaltet zurück.</li>\n"
+"<li>Die Schaltflächen <b>− / +</b> daneben (oder Strg + Mausrad) zeigen mehr / weniger Tage (7 bis 42).</li>\n"
 "<li>Der Plan aktualisiert sich alle paar Sekunden selbst; <b>„Aktuell um …“</b> unten zeigt die Zeit der letzten "
 "Prüfung\n"
 "(die Änderung eines Kollegen erscheint wegen des Netzlaufwerks nach ~15 s), bei Netzausfall steht dort rot "
@@ -207,7 +209,7 @@ msgstr "Aktuell um {time}"
 msgid "Barva"
 msgstr "Farbe"
 
-#: lab_scheduler/ui/help_dialog.py:123
+#: lab_scheduler/ui/help_dialog.py:124
 msgid "Barvy a značky"
 msgstr "Farben und Markierungen"
 
@@ -232,7 +234,7 @@ msgstr "Fehlt: {list}"
 msgid "Ctrl + kolečko"
 msgstr "Strg + Mausrad"
 
-#: lab_scheduler/ui/day_view.py:326 lab_scheduler/ui/legend.py:80 lab_scheduler/ui/main_window.py:141
+#: lab_scheduler/ui/day_view.py:328 lab_scheduler/ui/legend.py:80 lab_scheduler/ui/main_window.py:141
 msgid "Dnes"
 msgstr "Heute"
 
@@ -365,7 +367,7 @@ msgstr "Klicken Sie im Zeitplan auf einen Test – hier erscheinen seine Details
 msgid "Klima"
 msgstr "Klima"
 
-#: lab_scheduler/ui/help_dialog.py:122
+#: lab_scheduler/ui/help_dialog.py:123
 msgid "Klávesové zkratky"
 msgstr "Tastenkürzel"
 
@@ -471,7 +473,7 @@ msgid "Ne"
 msgstr "So"
 
 #: lab_scheduler/downtime.py:41 lab_scheduler/stats.py:326 lab_scheduler/stats.py:335 lab_scheduler/ui/admin_dialog.py:233
-#: lab_scheduler/ui/downtime_dialog.py:38 lab_scheduler/ui/gantt_view.py:658 lab_scheduler/ui/legend.py:74
+#: lab_scheduler/ui/downtime_dialog.py:38 lab_scheduler/ui/gantt_view.py:706 lab_scheduler/ui/legend.py:74
 msgid "Nedostupnost"
 msgstr "Nichtverfügbarkeit"
 
@@ -479,7 +481,7 @@ msgstr "Nichtverfügbarkeit"
 msgid "Nedostupnost mezitím změnil někdo jiný"
 msgstr "Jemand anderes hat die Nichtverfügbarkeit geändert"
 
-#: lab_scheduler/ui/gantt_view.py:731
+#: lab_scheduler/ui/gantt_view.py:779
 #, python-brace-format
 msgid "Nedostupnost · {days} · {n} zař."
 msgstr "Nichtverfügbarkeit · {days} · {n} Ger."
@@ -520,7 +522,7 @@ msgstr ""
 "Verwenden Sie --data-dir oder \"data_dir\" in der Datei\n"
 "{path}"
 
-#: lab_scheduler/ui/day_view.py:215
+#: lab_scheduler/ui/day_view.py:217
 msgid "Nerozvrženo"
 msgstr "Nicht eingeplant"
 
@@ -594,7 +596,7 @@ msgstr "Neuer Test an den gewählten Tagen und Geräten"
 msgid "Nápověda"
 msgstr "Hilfe"
 
-#: lab_scheduler/ui/help_dialog.py:117
+#: lab_scheduler/ui/help_dialog.py:118
 msgid "Nápověda – Plánovač zkušebny"
 msgstr "Hilfe – Prüflabor-Planer"
 
@@ -620,7 +622,7 @@ msgstr "Aktualisieren"
 msgid "Od"
 msgstr "Von"
 
-#: lab_scheduler/ui/main_window.py:145
+#: lab_scheduler/ui/gantt_view.py:140 lab_scheduler/ui/main_window.py:145
 msgid "Oddálit"
 msgstr "Verkleinern"
 
@@ -660,7 +662,7 @@ msgstr "Ordner öffnen"
 msgid "Otevřít složku s daty"
 msgstr "Datenordner öffnen"
 
-#: lab_scheduler/ui/help_dialog.py:121
+#: lab_scheduler/ui/help_dialog.py:122
 msgid "Ovládání myší"
 msgstr "Maus"
 
@@ -706,7 +708,7 @@ msgstr "Störung"
 msgid "Posun časové osy vodorovně"
 msgstr "Zeitachse waagerecht verschieben"
 
-#: lab_scheduler/ui/gantt_view.py:216
+#: lab_scheduler/ui/gantt_view.py:254
 msgid "Posunout plán na dnešek"
 msgstr "Plan auf heute verschieben"
 
@@ -723,7 +725,7 @@ msgstr "Notiz"
 msgid "Poznámka k rezervaci"
 msgstr "Notiz zur Reservierung"
 
-#: lab_scheduler/ui/day_view.py:326
+#: lab_scheduler/ui/day_view.py:328
 msgid "Pozítří"
 msgstr "Übermorgen"
 
@@ -793,7 +795,7 @@ msgstr "Kapazität überschritten"
 msgid "Převzít jejich"
 msgstr "Ihre übernehmen"
 
-#: lab_scheduler/ui/main_window.py:143
+#: lab_scheduler/ui/gantt_view.py:140 lab_scheduler/ui/main_window.py:143
 msgid "Přiblížit"
 msgstr "Vergrößern"
 
@@ -851,7 +853,11 @@ msgstr "Gerätereservierungen"
 msgid "Rezervace {name}"
 msgstr "Reservierung {name}"
 
-#: lab_scheduler/ui/gantt_view.py:460
+#: lab_scheduler/ui/equipment_card.py:74
+msgid "Rozvrh dne"
+msgstr "Tageszeitplan"
+
+#: lab_scheduler/ui/gantt_view.py:508
 msgid "Rozvrh dne po hodinách"
 msgstr "Tageszeitplan nach Stunden"
 
@@ -956,7 +962,7 @@ msgctxt "den"
 msgid "St"
 msgstr "Mi"
 
-#: lab_scheduler/ui/help_dialog.py:125 lab_scheduler/ui/stats_dialog.py:66
+#: lab_scheduler/ui/help_dialog.py:126 lab_scheduler/ui/stats_dialog.py:66
 msgid "Statistiky"
 msgstr "Statistik"
 
@@ -1034,7 +1040,7 @@ msgstr ""
 "Feiertage werden im Plan hervorgehoben und in der Statistik nicht als Arbeitstage gezählt. Das gilt für alle Benutzer"
 " dieses Datenordners; die Sprache der Oberfläche wählt jeder selbst."
 
-#: lab_scheduler/ui/help_dialog.py:124 lab_scheduler/ui/main_window.py:147
+#: lab_scheduler/ui/help_dialog.py:125 lab_scheduler/ui/main_window.py:147
 msgid "TV režim"
 msgstr "TV-Modus"
 
@@ -1100,7 +1106,7 @@ msgstr "Tests"
 msgid "Tooltip s nedostupností / datem, týdnem a svátkem"
 msgstr "Tooltip mit Nichtverfügbarkeit / Datum, Woche und Feiertag"
 
-#: lab_scheduler/ui/gantt_view.py:662
+#: lab_scheduler/ui/gantt_view.py:710
 #, python-brace-format
 msgid "Týká se {n} zařízení"
 msgstr "Betrifft {n} Geräte"
@@ -1259,7 +1265,7 @@ msgstr "Ausgemustert"
 msgid "Vzorky"
 msgstr "Proben"
 
-#: lab_scheduler/ui/day_view.py:326
+#: lab_scheduler/ui/day_view.py:328
 msgid "Včera"
 msgstr "Gestern"
 
@@ -1275,7 +1281,7 @@ msgstr "Alle Geräte"
 msgid "Zadal"
 msgstr "Eingetragen von"
 
-#: lab_scheduler/ui/gantt_view.py:663
+#: lab_scheduler/ui/gantt_view.py:711
 #, python-brace-format
 msgid "Zadal: {who}"
 msgstr "Eingetragen von: {who}"
@@ -1296,7 +1302,7 @@ msgstr "Angehalten"
 msgid "Zatím bez komentářů."
 msgstr "Noch keine Kommentare."
 
-#: lab_scheduler/ui/admin_dialog.py:244 lab_scheduler/ui/help_dialog.py:132 lab_scheduler/ui/stats_dialog.py:103
+#: lab_scheduler/ui/admin_dialog.py:244 lab_scheduler/ui/help_dialog.py:133 lab_scheduler/ui/stats_dialog.py:103
 #: lab_scheduler/ui/test_dialog.py:158
 msgid "Zavřít"
 msgstr "Schließen"
@@ -1337,7 +1343,7 @@ msgstr ""
 "Geräte werden nicht gelöscht – Status „Ausgemustert“ setzen (verschwindet aus dem Plan, bestehende Reservierungen "
 "bleiben)."
 
-#: lab_scheduler/ui/gantt_view.py:849
+#: lab_scheduler/ui/gantt_view.py:897
 #, python-brace-format
 msgid "Zařízení · dnes {date}"
 msgstr "Geräte · heute {date}"
@@ -1413,7 +1419,7 @@ msgstr "Rückgängig"
 msgid "Zpět k úpravám"
 msgstr "Zurück zur Bearbeitung"
 
-#: lab_scheduler/ui/day_view.py:317
+#: lab_scheduler/ui/day_view.py:319
 msgid "Zpět na plán (Esc)"
 msgstr "Zurück zum Plan (Esc)"
 
@@ -1466,7 +1472,7 @@ msgstr "Der Datensatz ist inzwischen verschwunden (archiviert oder gelöscht)"
 msgid "Záznam mezitím změnil někdo jiný"
 msgstr "Jemand anderes hat den Eintrag inzwischen geändert"
 
-#: lab_scheduler/ui/day_view.py:326
+#: lab_scheduler/ui/day_view.py:328
 msgid "Zítra"
 msgstr "Morgen"
 
@@ -1578,7 +1584,7 @@ msgstr "überschreitet die Kapazität von {name} ({days} T)"
 msgid "přesun: {title}"
 msgstr "Verschieben: {title}"
 
-#: lab_scheduler/ui/gantt_view.py:749
+#: lab_scheduler/ui/gantt_view.py:797
 #, python-brace-format
 msgid "přetížení {n} d"
 msgstr "Überlastung {n} T"
@@ -1662,7 +1668,7 @@ msgstr "{id} (unbekannt)"
 msgid "{list}, řádek {n}: vyplňte název"
 msgstr "{list}, Zeile {n}: Name ausfüllen"
 
-#: lab_scheduler/ui/gantt_view.py:730 lab_scheduler/ui/gantt_view.py:747 lab_scheduler/ui/popup_card.py:166
+#: lab_scheduler/ui/gantt_view.py:778 lab_scheduler/ui/gantt_view.py:795 lab_scheduler/ui/popup_card.py:166
 #: lab_scheduler/ui/reservation_table.py:106
 #, python-brace-format
 msgid "{n} d"
@@ -1937,7 +1943,7 @@ msgstr "„{label}“ kann nicht mehr rückgängig gemacht werden – der Datens
 msgid "„{label}“ už nejde zopakovat – záznam byl mezitím archivován nebo smazán."
 msgstr "„{label}“ kann nicht mehr wiederholt werden – der Datensatz wurde inzwischen archiviert oder gelöscht."
 
-#: lab_scheduler/ui/day_view.py:316
+#: lab_scheduler/ui/day_view.py:318
 msgid "← Plán"
 msgstr "← Plan"
 
@@ -1956,7 +1962,7 @@ msgstr ""
 "⚠ Offline – der freigegebene Ordner ist nicht erreichbar, angezeigt: {since}; Änderungen werden jetzt nicht "
 "gespeichert."
 
-#: lab_scheduler/ui/gantt_view.py:215
+#: lab_scheduler/ui/gantt_view.py:253
 #, python-brace-format
 msgid "⟲ Dnes {date}"
 msgstr "⟲ Heute {date}"

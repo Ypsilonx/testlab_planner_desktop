@@ -22,7 +22,7 @@ from lab_scheduler.lab_calendar import HolidayCalendar
 from lab_scheduler.models import Downtime, DowntimeKind, Equipment, Reservation
 from lab_scheduler.storage import Snapshot
 from lab_scheduler.ui.block_info import InfoIndex
-from lab_scheduler.ui.equipment_card import paint_equipment_card, schedule_icon_rect
+from lab_scheduler.ui.equipment_card import paint_equipment_card, schedule_button_rect
 from lab_scheduler.ui.layout import RowLayout, build_rows, total_lanes
 from lab_scheduler.ui.popup_card import PopupCard
 from lab_scheduler.ui.reservation_item import ReservationItem
@@ -135,6 +135,14 @@ class GanttView(QGraphicsView):
             f" QToolButton:hover {{ background: {config.TODAY_LINE}cc; }}"
         )
         self.today_button.clicked.connect(self.scroll_to_today)
+        # TV: přiblížení / oddálení (méně / víc dní na šířku) vedle „Dnes“ – lišta se zoomem tam není
+        self.zoom_buttons: list[QToolButton] = []
+        for text, tip, factor in (("−", _("Oddálit"), 1 / ZOOM_STEP), ("+", _("Přiblížit"), ZOOM_STEP)):
+            button = QToolButton(self.viewport(), text=text, toolTip=tip)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.setStyleSheet(self.today_button.styleSheet())
+            button.clicked.connect(lambda _checked=False, f=factor: self.zoom(f))
+            self.zoom_buttons.append(button)
         self._fonts()
 
     # --- veřejné API ------------------------------------------------------
@@ -177,14 +185,18 @@ class GanttView(QGraphicsView):
         self.scroll_to_today()
 
     def scroll_to_today(self) -> None:
-        """Posune osu tak, aby vlevo bylo `weeks_before` týdnů před dneškem (od pondělí)."""
-        monday = self.today - timedelta(days=self.today.weekday()) - timedelta(weeks=self.cfg.weeks_before)
-        self.horizontalScrollBar().setValue(int(self._x(monday) - self.cfg.label_width))
+        """Posune osu tak, aby vlevo bylo `days_before` dní, jinak `weeks_before` týdnů (od pondělí) před dneškem."""
+        if self.cfg.days_before is not None:
+            first = self.today - timedelta(days=self.cfg.days_before)
+        else:
+            first = self.today - timedelta(days=self.today.weekday()) - timedelta(weeks=self.cfg.weeks_before)
+        self.horizontalScrollBar().setValue(int(self._x(first) - self.cfg.label_width))
 
     def zoom(self, factor: float, anchor_viewport_x: float | None = None) -> None:
         """Změní šířku dne; den pod `anchor_viewport_x` (výchozí střed) zůstane na místě."""
-        if self.cfg.fit_days:
-            return  # v TV režimu se šířka dne dopočítává
+        if self.base_cfg.fit_days:
+            self._zoom_fit_days(zoom_in=factor > 1)  # TV: šířka dne se dopočítává z počtu dní
+            return
         new_width = min(max(self.cfg.day_width * factor, self.cfg.min_day_width), self.cfg.max_day_width)
         if anchor_viewport_x is None:
             anchor_viewport_x = self.viewport().width() / 2
@@ -194,6 +206,32 @@ class GanttView(QGraphicsView):
         self.cfg = replace(self.cfg, day_width=new_width)
         self._rebuild()
         bar.setValue(int(self.cfg.label_width + day_pos * new_width - anchor_viewport_x))
+
+    def _zoom_fit_days(self, zoom_in: bool) -> None:
+        """TV: další krok z `config.TV_ZOOM_DAYS` (přiblížit = méně dní); první viditelný den zůstane vlevo.
+
+        Dnešek tak zůstane na svém místě (TV ukazuje vlevo jen `days_before` dní minulosti).
+        """
+        current = self.base_cfg.fit_days
+        steps = sorted(config.TV_ZOOM_DAYS)
+        candidates = [n for n in steps if n < current] if zoom_in else [n for n in steps if n > current]
+        if not candidates:
+            return
+        new = candidates[-1] if zoom_in else candidates[0]
+        bar = self.horizontalScrollBar()
+        first_day = self._day_at_scene_x(bar.value() + self.cfg.label_width + 1)
+        self.base_cfg = replace(self.base_cfg, fit_days=new)
+        self._rebuild()
+        bar.setValue(int(self._x(first_day) - self.cfg.label_width))
+        self._update_zoom_buttons()
+
+    def _update_zoom_buttons(self) -> None:
+        """Tlačítka ＋/− jen v TV; na krajním kroku je příslušné tlačítko vypnuté."""
+        days = self.base_cfg.fit_days
+        for button, enabled in zip(self.zoom_buttons, (days is not None and days < max(config.TV_ZOOM_DAYS),
+                                                       days is not None and days > min(config.TV_ZOOM_DAYS))):
+            button.setVisible(self.cfg.today_button)
+            button.setEnabled(enabled)
 
     # --- geometrie --------------------------------------------------------
 
@@ -215,6 +253,9 @@ class GanttView(QGraphicsView):
         self.today_button.setText(_("⟲ Dnes {date}").format(date=fmt_date(self.today, "short")))
         self.today_button.setToolTip(_("Posunout plán na dnešek"))
         self.today_button.setVisible(self.cfg.today_button)
+        for button in self.zoom_buttons:
+            button.setFont(self.font_label)
+        self._update_zoom_buttons()
         self._place_today_button()
 
     def _fit_to_viewport(self) -> None:
@@ -268,10 +309,16 @@ class GanttView(QGraphicsView):
         self.viewport().update()
 
     def _place_today_button(self) -> None:
-        """Tlačítko „Dnes“ vyplní levý horní roh hlavičky."""
+        """Levý horní roh hlavičky: tlačítko „Dnes“ a za ním − / + (přiblížení v TV)."""
         margin = 6
-        self.today_button.setGeometry(margin, margin, int(self.cfg.label_width) - 2 * margin,
-                                      int(self.cfg.header_height) - 2 * margin)
+        height = int(self.cfg.header_height) - 2 * margin
+        zoom_width = int(height * 0.7)
+        right = int(self.cfg.label_width) - margin
+        for button in reversed(self.zoom_buttons):
+            right -= zoom_width
+            button.setGeometry(right, margin, zoom_width, height)
+            right -= 4
+        self.today_button.setGeometry(margin, margin, right - margin, height)
 
     def _cell_at(self, pos: QPoint) -> tuple[RowLayout, date] | None:
         """Řádek zařízení a den pod bodem viewportu (mimo připnutou hlavičku a sloupec)."""
@@ -424,7 +471,8 @@ class GanttView(QGraphicsView):
         row = self._label_row_at(pos)
         if row is None or not self._shows_schedule_icon(row):
             return None
-        return row if schedule_icon_rect(self._label_card_rect(row), self.font_eq_small).contains(QPointF(pos)) else None
+        button = schedule_button_rect(self._label_card_rect(row), self.font_eq_name, self.font_eq_small)
+        return row if button.contains(QPointF(pos)) else None
 
     def _label_row_at(self, pos: QPoint) -> RowLayout | None:
         """Řádek zařízení pod bodem v připnutém levém sloupci s názvy."""

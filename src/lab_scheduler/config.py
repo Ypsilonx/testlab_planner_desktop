@@ -27,7 +27,8 @@ class ViewConfig:
     font_pt: int = 9
     status_font_pt: int = 9  # stavový řádek („Aktuální k 14:32:05“, offline)
     bold: bool = False
-    weeks_before: int = 1  # kolik týdnů před dneškem ukázat po startu / tlačítkem „Dnes“
+    weeks_before: int = 1  # kolik týdnů před dneškem ukázat po startu / tlačítkem „Dnes“ (od pondělí)
+    days_before: int | None = None  # místo týdnů: přesně tolik dní před dneškem (TV – víc místa pro budoucnost)
     min_day_width: float = 6.0
     max_day_width: float = 160.0
     fit_days: int | None = None  # TV: šířka dne se dopočítá, aby bylo vidět právě tolik dní
@@ -52,8 +53,8 @@ TV = ViewConfig(
     font_pt=15,
     status_font_pt=13,  # čas aktualizace musí být čitelný z dálky
     bold=True,
-    weeks_before=0,
-    fit_days=28,
+    days_before=2,  # předevčírem a včera, pak dnešek a budoucnost
+    fit_days=12,  # výchozí počet dní na šířku; přiblížení v TV přepíná mezi `TV_ZOOM_DAYS`
     fit_height=True,
     min_slot_height=34.0,  # aby se vešlo tučné písmo; když se zařízení nevejdou, objeví se svislý posuvník
     card_width=620,
@@ -90,6 +91,8 @@ DAY_VIEW = DayViewConfig()
 DAY_OFF_HOURS_BG = "#f1f3f7"  # pohled Den: hodiny mimo pracovní dobu
 DAY_UNSCHEDULED_BG = "#fff8e6"  # pohled Den: pruh nerozvržených rezervací
 NOW_LINE_INTERVAL_MS = 60_000  # jak často se posune čára aktuálního času
+
+TV_ZOOM_DAYS = (7, 12, 21, 28, 42)  # kroky přiblížení v TV: kolik dní se vejde na šířku
 
 RESIZE_EDGE_PX = 6  # jak blízko okraje bloku se tažením mění délka (u úzkých bloků méně)
 CARD_SHOW_DELAY_MS = 800  # zpoždění karty po najetí na blok
@@ -150,6 +153,8 @@ LABEL_CARD_BORDER = "#c3cad8"
 LABEL_CARD_MARGIN = 3.0  # px mezera karty od okrajů řádku
 LABEL_FONT = "Segoe UI Semibold"  # písmo názvu zařízení
 LOAD_PILL_BG = "#ffffff"  # odznak vytížení „1/4“
+SCHEDULE_BUTTON_BG = "#dbeafe"  # tlačítko „⏱ Rozvrh dne“ v kartě hodinového zařízení
+SCHEDULE_BUTTON_BORDER = "#93c5fd"
 LOAD_PILL_FULL_BG = "#fde2e2"  # odznak při přetížení (text OVERLOAD_TEXT)
 OVERLOAD_TEXT = "#d23c3c"
 
