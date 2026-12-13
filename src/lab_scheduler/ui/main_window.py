@@ -9,10 +9,11 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 from PySide6.QtCore import QPoint, QSettings, QTimer
-from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
-from PySide6.QtWidgets import QLabel, QMainWindow, QMenu, QMessageBox, QScrollArea, QToolBar
+from PySide6.QtGui import QAction, QActionGroup, QCloseEvent, QKeySequence
+from PySide6.QtWidgets import QLabel, QMainWindow, QMenu, QMessageBox, QScrollArea, QToolBar, QToolButton
 
-from lab_scheduler import config, undo
+from lab_scheduler import config, i18n, undo
+from lab_scheduler.i18n import _, fmt_range
 from lab_scheduler.capacity import conflict_days
 from lab_scheduler.downtime import overlap_text, overlapping
 from lab_scheduler.editing import RESERVATION_FIELDS, TEST_FIELDS, changed_fields, merge_onto
@@ -62,14 +63,14 @@ class MainWindow(QMainWindow):
 
     def __init__(self, storage: Storage, tv_mode: bool) -> None:
         super().__init__()
-        self.setWindowTitle(f"Plánovač zkušebny – {storage.root}")
+        self.setWindowTitle(_("Plánovač zkušebny – {root}").format(root=storage.root))
         self.resize(1400, 800)
 
         self.gantt = GanttView(config.TV if tv_mode else config.DESKTOP)
         self._settings = QSettings("LabScheduler", "LabScheduler")  # lokální předvolby (registr Windows)
         self._build_legend()
         self._build_toolbar(tv_mode)
-        self.status = QLabel("Načítám…")
+        self.status = QLabel(_("Načítám…"))
         self.gantt.card.folder_failed.connect(lambda msg: self.statusBar().showMessage(msg, 10000))
         self.folder_opener = FolderOpener(self)
         self.folder_opener.failed.connect(lambda msg: self.statusBar().showMessage(msg, 10000))
@@ -113,42 +114,66 @@ class MainWindow(QMainWindow):
 
     def _build_toolbar(self, tv_mode: bool) -> None:
         """Lišta s navigací a přepínačem TV režimu."""
-        self.toolbar = QToolBar("Navigace")
+        self.toolbar = QToolBar(_("Navigace"))
         self.toolbar.setMovable(False)
         self.addToolBar(self.toolbar)
 
-        new_test = QAction("Nový test", self, shortcut=QKeySequence("Ctrl+N"))
-        new_test.setToolTip("Nový test (Ctrl+N); také dvojklik nebo tažení přes prázdné dny v řádku zařízení")
+        new_test = QAction(_("Nový test"), self, shortcut=QKeySequence("Ctrl+N"))
+        new_test.setToolTip(_("Nový test (Ctrl+N); také dvojklik nebo tažení přes prázdné dny v řádku zařízení"))
         new_test.triggered.connect(lambda: self._new_test("", date.today(), date.today() + timedelta(days=6)))
-        today = QAction("Dnes", self, shortcut=QKeySequence("Home"))
+        today = QAction(_("Dnes"), self, shortcut=QKeySequence("Home"))
         today.triggered.connect(self.gantt.scroll_to_today)
-        zoom_in = QAction("Přiblížit", self, shortcut=QKeySequence.StandardKey.ZoomIn)
+        zoom_in = QAction(_("Přiblížit"), self, shortcut=QKeySequence.StandardKey.ZoomIn)
         zoom_in.triggered.connect(lambda: self.gantt.zoom(1.25))
-        zoom_out = QAction("Oddálit", self, shortcut=QKeySequence.StandardKey.ZoomOut)
+        zoom_out = QAction(_("Oddálit"), self, shortcut=QKeySequence.StandardKey.ZoomOut)
         zoom_out.triggered.connect(lambda: self.gantt.zoom(1 / 1.25))
-        self.tv_action = QAction("TV režim", self, shortcut=QKeySequence("F11"), checkable=True)
+        self.tv_action = QAction(_("TV režim"), self, shortcut=QKeySequence("F11"), checkable=True)
         self.tv_action.setChecked(tv_mode)
         self.tv_action.toggled.connect(self._apply_mode)
-        self.legend_action = QAction("Legenda", self, shortcut=QKeySequence("F2"), checkable=True)
-        self.legend_action.setToolTip("Připnout / odepnout legendu (F2); bez připnutí se vysune najetím na pravý okraj")
+        self.legend_action = QAction(_("Legenda"), self, shortcut=QKeySequence("F2"), checkable=True)
+        self.legend_action.setToolTip(_("Připnout / odepnout legendu (F2); bez připnutí se vysune najetím na pravý okraj"))
         self.legend_action.setChecked(self.side.is_pinned())
         self.legend_action.toggled.connect(lambda checked: self.side.set_pinned(checked))
-        refresh = QAction("Obnovit", self, shortcut=QKeySequence("F5"))
-        refresh.setToolTip("Načíst data ze sdílené složky hned (jinak se kontroluje každých pár sekund)")
+        refresh = QAction(_("Obnovit"), self, shortcut=QKeySequence("F5"))
+        refresh.setToolTip(_("Načíst data ze sdílené složky hned (jinak se kontroluje každých pár sekund)"))
         refresh.triggered.connect(self.reload)
-        admin = QAction("Nastavení…", self)
-        admin.setToolTip("Zařízení, projekty, stavy provozu, účely, osoby a nedostupnost (dovolená, kalibrace …)")
+        admin = QAction(_("Nastavení…"), self)
+        admin.setToolTip(_("Zařízení, projekty, stavy provozu, účely, osoby a nedostupnost (dovolená, kalibrace …)"))
         admin.triggered.connect(lambda: self.open_admin())
-        stats_action = QAction("Statistiky…", self)
-        stats_action.setToolTip("Přehled za období (testy, čísla testů, provoz a vytížení zařízení, nedostupnosti) "
-                                "do Excelu nebo PDF")
+        stats_action = QAction(_("Statistiky…"), self)
+        stats_action.setToolTip(_("Přehled za období (testy, čísla testů, provoz a vytížení zařízení, "
+                                  "nedostupnosti) do Excelu nebo PDF"))
         stats_action.triggered.connect(self.open_stats)
-        help_action = QAction("Nápověda", self, shortcut=QKeySequence("F1"))
-        help_action.setToolTip("Ovládání myší, klávesové zkratky, význam barev (F1)")
+        help_action = QAction(_("Nápověda"), self, shortcut=QKeySequence("F1"))
+        help_action.setToolTip(_("Ovládání myší, klávesové zkratky, význam barev (F1)"))
         help_action.triggered.connect(self.show_help)
         for action in (new_test, today, zoom_in, zoom_out, refresh, admin, stats_action, self.legend_action, self.tv_action, help_action):
             self.toolbar.addAction(action)
             self.addAction(action)  # zkratky fungují i při skryté liště (TV režim)
+        self._build_language_menu()
+
+    def _build_language_menu(self) -> None:
+        """Tlačítko „Jazyk“ na konci lišty; volba se uloží a projeví po restartu."""
+        menu = QMenu(_("Jazyk"), self)
+        group = QActionGroup(self)
+        for code, name in i18n.LANGUAGES.items():  # názvy jazyků se nepřekládají (každý ve svém jazyce)
+            action = menu.addAction(name)
+            action.setCheckable(True)
+            action.setChecked(code == i18n.current())
+            group.addAction(action)
+            action.triggered.connect(lambda _checked=False, c=code: self._set_language(c))
+        menu.menuAction().setToolTip(_("Jazyk rozhraní (projeví se po restartu)"))
+        self.toolbar.addAction(menu.menuAction())
+        button = self.toolbar.widgetForAction(menu.menuAction())
+        if isinstance(button, QToolButton):
+            button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+
+    def _set_language(self, code: str) -> None:
+        """Uloží jazyk rozhraní (lokálně) a řekne, že se projeví po restartu."""
+        if code == self._settings.value("language", i18n.current(), type=str):
+            return
+        self._settings.setValue("language", code)
+        QMessageBox.information(self, _("Jazyk"), _("Jazyk se změní po restartu aplikace."))
 
     def show_help(self) -> None:
         """Okno nápovědy (nemodální, i v TV režimu); opakované F1 jen vrátí otevřené okno dopředu."""
@@ -167,7 +192,7 @@ class MainWindow(QMainWindow):
         self._legend_scroll.setFrameShape(QScrollArea.Shape.NoFrame)
 
         pinned = self._settings.value("legend_pinned", False, type=bool)
-        self.side = SlideOutHost(self.gantt, "Legenda", pinned=pinned)
+        self.side = SlideOutHost(self.gantt, _("Legenda"), pinned=pinned)
         self.side.set_content(self._legend_scroll)
         self.side.pinned_changed.connect(self._on_legend_pinned)
         self.setCentralWidget(self.side)
@@ -202,13 +227,13 @@ class MainWindow(QMainWindow):
         if self._first_load:
             self.gantt.scroll_to_today()
             self._first_load = False
-        parts = [f"{len(reservations)} rezervací"]
+        parts = [_("rezervací: {n}").format(n=len(reservations))]
         if self.gantt.orphans:
-            parts.append(f"{len(self.gantt.orphans)} na neznámém zařízení")
+            parts.append(_("na neznámém zařízení: {n}").format(n=len(self.gantt.orphans)))
         if no_test := sum(1 for r in reservations.values() if r.test_id not in snapshot.tests):
-            parts.append(f"{no_test} bez testu")
+            parts.append(_("bez testu: {n}").format(n=no_test))
         if errors:
-            parts.append(f"poškozené soubory: {len(errors)}")
+            parts.append(_("poškozené soubory: {n}").format(n=len(errors)))
             self.status.setToolTip("\n".join(errors))
         else:
             self.status.setToolTip("")  # po návratu z offline nenechat starou chybu
@@ -218,11 +243,11 @@ class MainWindow(QMainWindow):
         """Kontrola složky proběhla (i bez změn) → čas v řádku ukazuje, že data jsou čerstvá."""
         self._checked_at = datetime.now()
         self.status.setStyleSheet("")
-        self.status.setText(" · ".join([f"Aktuální k {self._checked_at:%H:%M:%S}", *self._data_parts]))
+        self.status.setText(" · ".join([_("Aktuální k {time}").format(time=f"{self._checked_at:%H:%M:%S}"), *self._data_parts]))
 
     def reload(self) -> None:
         """F5: načíst data hned (jinak každých `SYNC_INTERVAL_MS`)."""
-        self.status.setText("Načítám…")
+        self.status.setText(_("Načítám…"))
         self.data.reload()
 
     def _update_legend(self, snapshot: Snapshot) -> None:
@@ -245,7 +270,7 @@ class MainWindow(QMainWindow):
             return
         test_id = NEW_TEST
         if equipment_id:  # z Ganttu (Ctrl+N zakládá rovnou nový test)
-            test_id = choose_test(snapshot, f"{self.equipment_name(equipment_id)}, {start:%d.%m.} – {end:%d.%m.%Y}", self)
+            test_id = choose_test(snapshot, f"{self.equipment_name(equipment_id)}, {fmt_range(start, end)}", self)
             if test_id is None:
                 return
         if test_id == NEW_TEST:
@@ -264,7 +289,7 @@ class MainWindow(QMainWindow):
         """Otevře dialog testu; co se v něm uložilo (i při částečném selhání), jde jako celek vrátit."""
         dialog.exec()
         if dialog.history:
-            self.history.record(UndoEntry(f"úprava testu: {dialog.title_for_history()}", tuple(dialog.history)))
+            self.history.record(UndoEntry(_("úprava testu: {title}").format(title=dialog.title_for_history()), tuple(dialog.history)))
         dialog.deleteLater()  # jinak zůstane (dítě okna) připojený k signálům DataService
 
     def _show_block_menu(self, res_id: str, global_pos: QPoint) -> None:
@@ -287,9 +312,9 @@ class MainWindow(QMainWindow):
             if equipment.status is not status:
                 action.triggered.connect(lambda _=False, s=status: self._set_equipment_status(equipment, s))
         menu.addSeparator()
-        menu.addAction("Přidat nedostupnost…",
+        menu.addAction(_("Přidat nedostupnost…"),
                        lambda: self.open_downtime(None, [equipment_id], date.today(), date.today()))
-        menu.addAction("Upravit zařízení…", lambda: self.open_admin("equipment", equipment_id))
+        menu.addAction(_("Upravit zařízení…"), lambda: self.open_admin("equipment", equipment_id))
         menu.exec(global_pos)
 
     def _show_downtime_menu(self, downtime_id: str, global_pos: QPoint) -> None:
@@ -301,15 +326,15 @@ class MainWindow(QMainWindow):
         what = describe_downtime(snapshot, downtime)
         menu = QMenu(self)
         menu.addSection(what)
-        menu.addAction("Upravit nedostupnost…", lambda: self.open_downtime(downtime))
-        menu.addAction("Smazat nedostupnost", lambda: self._delete_downtime(downtime, what))
+        menu.addAction(_("Upravit nedostupnost…"), lambda: self.open_downtime(downtime))
+        menu.addAction(_("Smazat nedostupnost"), lambda: self._delete_downtime(downtime, what))
         menu.exec(global_pos)
 
     def _delete_downtime(self, downtime: Downtime, what: str) -> None:
         """Smaže nedostupnost (příznak `cancelled`) po potvrzení."""
         if confirm_delete(self, what):
             self._downtime_saver.save(downtime, dataclasses.replace(downtime, cancelled=True), what,
-                                      lambda ok: ok and self.statusBar().showMessage(f"Smazáno: {what}", 4000))
+                                      lambda ok: ok and self.statusBar().showMessage(_("Smazáno: {what}").format(what=what), 4000))
 
     def open_downtime(self, downtime: Downtime | None, equipment_ids: list[str] | None = None,
                       start: date | None = None, end: date | None = None) -> None:
@@ -324,8 +349,9 @@ class MainWindow(QMainWindow):
     def _set_equipment_status(self, equipment: Equipment, status: EquipmentStatus) -> None:
         """Uloží nový stav jednoho zařízení (souběžné změny seznamu se sloučí)."""
         if status is EquipmentStatus.RETIRED and QMessageBox.question(
-                self, "Vyřadit zařízení", f"Vyřadit zařízení {equipment.name}? Zmizí z plánu, "
-                "rezervace zůstanou; vrátit jde v Nastavení… → Zařízení.") != QMessageBox.StandardButton.Yes:
+                self, _("Vyřadit zařízení"),
+                _("Vyřadit zařízení {name}? Zmizí z plánu, rezervace zůstanou; vrátit jde v Nastavení… → Zařízení.")
+                .format(name=equipment.name)) != QMessageBox.StandardButton.Yes:
             return
         loaded = self.last_snapshot.equipment
         mine = [dataclasses.replace(e, status=status) if e.id == equipment.id else e for e in loaded.items]
@@ -349,7 +375,7 @@ class MainWindow(QMainWindow):
     def _test_title(self, res: Reservation) -> str:
         """Název testu, ke kterému rezervace patří (pro hlášky)."""
         test = self.last_snapshot.tests.get(res.test_id) if self.last_snapshot else None
-        return test.title if test else "(neznámý test)"
+        return test.title if test else _("(neznámý test)")
 
     def _reschedule_test(self, res_id: str, equipment_id: str, start: date, end: date) -> None:
         """Přetažený blok / okraj: při přetížení, poruše nebo nedostupnosti zařízení se zeptat, pak uložit."""
@@ -363,20 +389,22 @@ class MainWindow(QMainWindow):
         if res.status is not ReservationStatus.CANCELLED:
             others = [r for r in snapshot.reservations.values() if r.equipment_id == equipment_id]
             if over := conflict_days(moved, others, equipment.capacity):
-                warnings.append(f"překročí kapacitu zařízení {equipment.name} ({len(over)} d)")
+                warnings.append(_("překročí kapacitu zařízení {name} ({days} d)").format(name=equipment.name, days=len(over)))
         if equipment.status in (EquipmentStatus.BROKEN, EquipmentStatus.MAINTENANCE):
-            warnings.append(f"zařízení {equipment.name} je v poruše / údržbě")
+            warnings.append(_("zařízení {name} je v poruše / údržbě").format(name=equipment.name))
         if hits := overlapping(snapshot.downtimes.values(), equipment_id, start, end):
             kinds = {k.id: k.name for k in snapshot.downtime_kinds.items}
-            warnings.append(f"zasáhne do nedostupnosti zařízení {equipment.name} ({overlap_text(hits, kinds)})")
+            warnings.append(_("zasáhne do nedostupnosti zařízení {name} ({what})").format(name=equipment.name, what=overlap_text(hits, kinds)))
         if warnings and QMessageBox.question(
-            self, "Změnit termín testu?", f"Test „{self._test_title(res)}“ po změně " + " a ".join(warnings) + ".\n\nPřesto uložit?"
+            self, _("Změnit termín testu?"),
+            _("Test „{title}“ po změně {warnings}.\n\nPřesto uložit?").format(
+                title=self._test_title(res), warnings=_(" a ").join(warnings))
         ) != QMessageBox.StandardButton.Yes:
             self.gantt.set_data(snapshot)  # vrátit blok na původní místo
             return
         mine = changed_fields(res, moved, RESERVATION_FIELDS)
         resized = len(mine) == 1 and mine.keys() <= {"start_date", "end_date"}  # tažení za jeden okraj
-        self.quick_edit([(res, mine)], f"{'změna délky' if resized else 'přesun'}: {self._test_title(res)}")
+        self.quick_edit([(res, mine)], (_("změna délky: {title}") if resized else _("přesun: {title}")).format(title=self._test_title(res)))
 
     def quick_edit(self, items: list[tuple[Reservation, dict]], label: str) -> None:
         """Změna jedné či více rezervací mimo dialog (přetažení, kontextové menu) jako jedna akce.
@@ -407,13 +435,13 @@ class MainWindow(QMainWindow):
         """
         request_id = self.data.save(kind, dataclasses.replace(loaded, **mine))
         self._quick[request_id] = _QuickOp(kind, loaded, mine, done)
-        self.statusBar().showMessage("Ukládám…")
+        self.statusBar().showMessage(_("Ukládám…"))
 
     def _on_quick_saved(self, request_id: str, obj: object) -> None:
         """Rychlá úprava uložena (data se obnoví samy)."""
         if (op := self._quick.pop(request_id, None)) is None:
             return
-        self.statusBar().showMessage(f"Uloženo: {self._describe(op.kind, obj)}", 4000)
+        self.statusBar().showMessage(_("Uloženo: {what}").format(what=self._describe(op.kind, obj)), 4000)
         if op.done:
             op.done(True)
 
@@ -431,15 +459,15 @@ class MainWindow(QMainWindow):
             merged, collisions = merge_onto(current, op.loaded, op.mine)
             names = ", ".join(labels[n] for n in collisions)
             if not collisions or ask_overwrite(
-                self, "Záznam mezitím změnil někdo jiný",
-                f"{what}\n\n{who_when(current)} mezitím změnil: {names}.\n\n"
-                "Přepsat vaší změnou, nebo ponechat jeho verzi?",
+                self, _("Záznam mezitím změnil někdo jiný"),
+                _("{what}\n\n{who} mezitím změnil: {fields}.\n\nPřepsat vaší změnou, nebo ponechat jeho verzi?")
+                .format(what=what, who=who_when(current), fields=names),
             ):
                 self.quick_save(op.kind, current, changed_fields(current, merged, fields), op.done)
                 return
         elif kind == ds.NOT_FOUND:
-            QMessageBox.warning(self, "Neuloženo", failure_text(kind, message, what))
-        elif ask_retry(self, "Neuloženo", failure_text(kind, message, what)):  # LOCKED, IO
+            QMessageBox.warning(self, _("Neuloženo"), failure_text(kind, message, what))
+        elif ask_retry(self, _("Neuloženo"), failure_text(kind, message, what)):  # LOCKED, IO
             self.quick_save(op.kind, op.loaded, op.mine, op.done)
             return
         if op.done:
@@ -450,8 +478,9 @@ class MainWindow(QMainWindow):
     def _describe(self, kind: str, record: Any) -> str:
         """Popis záznamu do hlášek: test „X“, u rezervace i se zařízením."""
         if kind == "test":
-            return f"Test „{record.title}“"
-        return f"Test „{self._test_title(record)}“ ({self.equipment_name(record.equipment_id)})"
+            return _("Test „{title}“").format(title=record.title)
+        return _("Test „{title}“ ({equipment})").format(title=self._test_title(record),
+                                                        equipment=self.equipment_name(record.equipment_id))
 
     def equipment_name(self, equipment_id: str) -> str:
         """Název zařízení pro hlášky."""
@@ -461,8 +490,9 @@ class MainWindow(QMainWindow):
     def _on_failed(self, message: str) -> None:
         """Složka nedostupná – ponechat poslední data a zobrazit varování (zkouší se dál každý sync)."""
         self.status.setStyleSheet(f"color: {config.OVERLOAD_TEXT}; font-weight: bold;")
-        since = f"data z {self._checked_at:%H:%M:%S}" if self._checked_at else "žádná data"
-        self.status.setText(f"⚠ Offline – sdílená složka není dostupná, zobrazena {since}; úpravy se teď neuloží.")
+        since = _("data z {time}").format(time=f"{self._checked_at:%H:%M:%S}") if self._checked_at else _("žádná data")
+        self.status.setText(_("⚠ Offline – sdílená složka není dostupná, zobrazena {since}; úpravy se teď neuloží.")
+                            .format(since=since))
         self.status.setToolTip(f"{datetime.now():%H:%M:%S} {message}")
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 – Qt API

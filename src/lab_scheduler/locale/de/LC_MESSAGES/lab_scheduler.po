@@ -1,0 +1,442 @@
+# German translations for Lab Scheduler.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the Lab Scheduler project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Lab Scheduler VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-13 14:52+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: de\n"
+"Language-Team: de <LL@li.org>\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: lab_scheduler/ui/main_window.py:401
+msgid " a "
+msgstr " und "
+
+#: lab_scheduler/ui/main_window.py:378
+msgid "(neznámý test)"
+msgstr "(unbekannter Test)"
+
+#: lab_scheduler/ui/main_window.py:246
+#, python-brace-format
+msgid "Aktuální k {time}"
+msgstr "Aktuell um {time}"
+
+#: lab_scheduler/ui/main_window.py:124
+msgid "Dnes"
+msgstr "Heute"
+
+#: lab_scheduler/ui/main_window.py:157 lab_scheduler/ui/main_window.py:176
+msgid "Jazyk"
+msgstr "Sprache"
+
+#: lab_scheduler/ui/main_window.py:165
+msgid "Jazyk rozhraní (projeví se po restartu)"
+msgstr "Sprache der Oberfläche (wirksam nach Neustart)"
+
+#: lab_scheduler/ui/main_window.py:176
+msgid "Jazyk se změní po restartu aplikace."
+msgstr "Die Sprache ändert sich nach dem Neustart der Anwendung."
+
+#: lab_scheduler/i18n.py:91
+#, python-brace-format
+msgid "KW {n}"
+msgstr "KW {n}"
+
+#: lab_scheduler/ui/main_window.py:133 lab_scheduler/ui/main_window.py:195
+msgid "Legenda"
+msgstr "Legende"
+
+#: lab_scheduler/ui/main_window.py:140
+msgid "Nastavení…"
+msgstr "Einstellungen…"
+
+#: lab_scheduler/ui/main_window.py:117
+msgid "Navigace"
+msgstr "Navigation"
+
+#: lab_scheduler/ui/main_window.py:138
+msgid "Načíst data ze sdílené složky hned (jinak se kontroluje každých pár sekund)"
+msgstr "Daten jetzt aus dem freigegebenen Ordner laden (sonst wird alle paar Sekunden geprüft)"
+
+#: lab_scheduler/ui/main_window.py:73 lab_scheduler/ui/main_window.py:250
+msgid "Načítám…"
+msgstr "Wird geladen…"
+
+#: lab_scheduler/i18n.py:76
+msgctxt "den"
+msgid "Ne"
+msgstr "So"
+
+#: lab_scheduler/main.py:49
+#, python-brace-format
+msgid ""
+"Není nastavena datová složka.\n"
+"Zadejte --data-dir nebo \"data_dir\" v souboru\n"
+"{path}"
+msgstr ""
+"Kein Datenordner festgelegt.\n"
+"Verwenden Sie --data-dir oder \"data_dir\" in der Datei\n"
+"{path}"
+
+#: lab_scheduler/ui/main_window.py:469 lab_scheduler/ui/main_window.py:470
+msgid "Neuloženo"
+msgstr "Nicht gespeichert"
+
+#: lab_scheduler/ui/main_window.py:121
+msgid "Nový test"
+msgstr "Neuer Test"
+
+#: lab_scheduler/ui/main_window.py:122
+msgid "Nový test (Ctrl+N); také dvojklik nebo tažení přes prázdné dny v řádku zařízení"
+msgstr "Neuer Test (Strg+N); auch Doppelklick oder Ziehen über freie Tage in einer Anlagenzeile"
+
+#: lab_scheduler/ui/main_window.py:147
+msgid "Nápověda"
+msgstr "Hilfe"
+
+#: lab_scheduler/ui/main_window.py:137
+msgid "Obnovit"
+msgstr "Aktualisieren"
+
+#: lab_scheduler/ui/main_window.py:128
+msgid "Oddálit"
+msgstr "Verkleinern"
+
+#: lab_scheduler/ui/main_window.py:148
+msgid "Ovládání myší, klávesové zkratky, význam barev (F1)"
+msgstr "Maussteuerung, Tastenkürzel, Bedeutung der Farben (F1)"
+
+#: lab_scheduler/main.py:48
+msgid "Plánovač zkušebny"
+msgstr "Prüflabor-Planer"
+
+#: lab_scheduler/ui/main_window.py:66
+#, python-brace-format
+msgid "Plánovač zkušebny – {root}"
+msgstr "Prüflabor-Planer – {root}"
+
+#: lab_scheduler/i18n.py:75
+msgctxt "den"
+msgid "Po"
+msgstr "Mo"
+
+#: lab_scheduler/i18n.py:76
+msgctxt "den"
+msgid "Pá"
+msgstr "Fr"
+
+#: lab_scheduler/ui/main_window.py:144
+msgid "Přehled za období (testy, čísla testů, provoz a vytížení zařízení, nedostupnosti) do Excelu nebo PDF"
+msgstr ""
+"Bericht für einen Zeitraum (Tests, Testnummern, Betrieb und Auslastung der Anlagen, Nichtverfügbarkeit) als Excel "
+"oder PDF"
+
+#: lab_scheduler/ui/main_window.py:126
+msgid "Přiblížit"
+msgstr "Vergrößern"
+
+#: lab_scheduler/ui/main_window.py:315
+msgid "Přidat nedostupnost…"
+msgstr "Nichtverfügbarkeit hinzufügen…"
+
+#: lab_scheduler/ui/main_window.py:134
+msgid "Připnout / odepnout legendu (F2); bez připnutí se vysune najetím na pravý okraj"
+msgstr "Legende anheften / lösen (F2); ungeheftet fährt sie beim Zeigen auf den rechten Rand heraus"
+
+#: lab_scheduler/ui/main_window.py:330
+msgid "Smazat nedostupnost"
+msgstr "Nichtverfügbarkeit löschen"
+
+#: lab_scheduler/ui/main_window.py:337
+#, python-brace-format
+msgid "Smazáno: {what}"
+msgstr "Gelöscht: {what}"
+
+#: lab_scheduler/i18n.py:76
+msgctxt "den"
+msgid "So"
+msgstr "Sa"
+
+#: lab_scheduler/i18n.py:75
+msgctxt "den"
+msgid "St"
+msgstr "Mi"
+
+#: lab_scheduler/ui/main_window.py:143
+msgid "Statistiky…"
+msgstr "Statistik…"
+
+#: lab_scheduler/ui/main_window.py:130
+msgid "TV režim"
+msgstr "TV-Modus"
+
+#: lab_scheduler/ui/main_window.py:481
+#, python-brace-format
+msgid "Test „{title}“"
+msgstr "Test „{title}“"
+
+#: lab_scheduler/ui/main_window.py:482
+#, python-brace-format
+msgid "Test „{title}“ ({equipment})"
+msgstr "Test „{title}“ ({equipment})"
+
+#: lab_scheduler/ui/main_window.py:400
+#, python-brace-format
+msgid ""
+"Test „{title}“ po změně {warnings}.\n"
+"\n"
+"Přesto uložit?"
+msgstr ""
+"Nach dieser Änderung {warnings} (Test „{title}“).\n"
+"\n"
+"Trotzdem speichern?"
+
+#: lab_scheduler/ui/main_window.py:438
+msgid "Ukládám…"
+msgstr "Wird gespeichert…"
+
+#: lab_scheduler/ui/main_window.py:444
+#, python-brace-format
+msgid "Uloženo: {what}"
+msgstr "Gespeichert: {what}"
+
+#: lab_scheduler/ui/main_window.py:329
+msgid "Upravit nedostupnost…"
+msgstr "Nichtverfügbarkeit bearbeiten…"
+
+#: lab_scheduler/ui/main_window.py:317
+msgid "Upravit zařízení…"
+msgstr "Anlage bearbeiten…"
+
+#: lab_scheduler/ui/main_window.py:352
+msgid "Vyřadit zařízení"
+msgstr "Anlage ausmustern"
+
+#: lab_scheduler/ui/main_window.py:353
+#, python-brace-format
+msgid "Vyřadit zařízení {name}? Zmizí z plánu, rezervace zůstanou; vrátit jde v Nastavení… → Zařízení."
+msgstr ""
+"Anlage {name} ausmustern? Sie verschwindet aus dem Plan, Reservierungen bleiben erhalten; wiederherstellen unter "
+"Einstellungen… → Anlagen."
+
+#: lab_scheduler/ui/main_window.py:141
+msgid "Zařízení, projekty, stavy provozu, účely, osoby a nedostupnost (dovolená, kalibrace …)"
+msgstr "Anlagen, Projekte, Betriebszustände, Zwecke, Personen und Nichtverfügbarkeit (Urlaub, Kalibrierung …)"
+
+#: lab_scheduler/ui/main_window.py:399
+msgid "Změnit termín testu?"
+msgstr "Testtermin ändern?"
+
+#: lab_scheduler/ui/main_window.py:462
+msgid "Záznam mezitím změnil někdo jiný"
+msgstr "Jemand anderes hat den Eintrag inzwischen geändert"
+
+#: lab_scheduler/ui/main_window.py:234
+#, python-brace-format
+msgid "bez testu: {n}"
+msgstr "ohne Test: {n}"
+
+#: lab_scheduler/i18n.py:69
+msgctxt "měsíc"
+msgid "bře"
+msgstr "Mär"
+
+#: lab_scheduler/i18n.py:64
+msgid "březen"
+msgstr "März"
+
+#: lab_scheduler/ui/main_window.py:493
+#, python-brace-format
+msgid "data z {time}"
+msgstr "Daten von {time}"
+
+#: lab_scheduler/i18n.py:69
+msgctxt "měsíc"
+msgid "dub"
+msgstr "Apr"
+
+#: lab_scheduler/i18n.py:64
+msgid "duben"
+msgstr "April"
+
+#: lab_scheduler/i18n.py:70
+msgctxt "měsíc"
+msgid "kvě"
+msgstr "Mai"
+
+#: lab_scheduler/i18n.py:64
+msgid "květen"
+msgstr "Mai"
+
+#: lab_scheduler/i18n.py:69
+msgctxt "měsíc"
+msgid "led"
+msgstr "Jan"
+
+#: lab_scheduler/i18n.py:64
+msgid "leden"
+msgstr "Januar"
+
+#: lab_scheduler/i18n.py:71
+msgctxt "měsíc"
+msgid "lis"
+msgstr "Nov"
+
+#: lab_scheduler/i18n.py:65
+msgid "listopad"
+msgstr "November"
+
+#: lab_scheduler/ui/main_window.py:232
+#, python-brace-format
+msgid "na neznámém zařízení: {n}"
+msgstr "auf unbekannter Anlage: {n}"
+
+#: lab_scheduler/ui/main_window.py:236
+#, python-brace-format
+msgid "poškozené soubory: {n}"
+msgstr "beschädigte Dateien: {n}"
+
+#: lab_scheduler/i18n.py:71
+msgctxt "měsíc"
+msgid "pro"
+msgstr "Dez"
+
+#: lab_scheduler/i18n.py:65
+msgid "prosinec"
+msgstr "Dezember"
+
+#: lab_scheduler/ui/main_window.py:392
+#, python-brace-format
+msgid "překročí kapacitu zařízení {name} ({days} d)"
+msgstr "überschreitet die Kapazität von {name} ({days} T)"
+
+#: lab_scheduler/ui/main_window.py:407
+#, python-brace-format
+msgid "přesun: {title}"
+msgstr "Verschieben: {title}"
+
+#: lab_scheduler/ui/main_window.py:230
+#, python-brace-format
+msgid "rezervací: {n}"
+msgstr "Reservierungen: {n}"
+
+#: lab_scheduler/i18n.py:70
+msgctxt "měsíc"
+msgid "srp"
+msgstr "Aug"
+
+#: lab_scheduler/i18n.py:65
+msgid "srpen"
+msgstr "August"
+
+#: lab_scheduler/ui/main_window.py:397
+#, python-brace-format
+msgid "zasáhne do nedostupnosti zařízení {name} ({what})"
+msgstr "überschneidet eine Nichtverfügbarkeit von {name} ({what})"
+
+#: lab_scheduler/ui/main_window.py:394
+#, python-brace-format
+msgid "zařízení {name} je v poruše / údržbě"
+msgstr "{name} ist gestört / in Wartung"
+
+#: lab_scheduler/ui/main_window.py:407
+#, python-brace-format
+msgid "změna délky: {title}"
+msgstr "Dauer geändert: {title}"
+
+#: lab_scheduler/i18n.py:71
+msgctxt "měsíc"
+msgid "zář"
+msgstr "Sep"
+
+#: lab_scheduler/i18n.py:65
+msgid "září"
+msgstr "September"
+
+#: lab_scheduler/ui/main_window.py:463
+#, python-brace-format
+msgid ""
+"{what}\n"
+"\n"
+"{who} mezitím změnil: {fields}.\n"
+"\n"
+"Přepsat vaší změnou, nebo ponechat jeho verzi?"
+msgstr ""
+"{what}\n"
+"\n"
+"{who} hat inzwischen geändert: {fields}.\n"
+"\n"
+"Mit Ihrer Änderung überschreiben oder deren Version behalten?"
+
+#: lab_scheduler/i18n.py:75
+msgctxt "den"
+msgid "Út"
+msgstr "Di"
+
+#: lab_scheduler/i18n.py:69
+msgctxt "měsíc"
+msgid "úno"
+msgstr "Feb"
+
+#: lab_scheduler/i18n.py:64
+msgid "únor"
+msgstr "Februar"
+
+#: lab_scheduler/ui/main_window.py:292
+#, python-brace-format
+msgid "úprava testu: {title}"
+msgstr "Test bearbeitet: {title}"
+
+#: lab_scheduler/i18n.py:75
+msgctxt "den"
+msgid "Čt"
+msgstr "Do"
+
+#: lab_scheduler/i18n.py:64
+msgid "červen"
+msgstr "Juni"
+
+#: lab_scheduler/i18n.py:65
+msgid "červenec"
+msgstr "Juli"
+
+#: lab_scheduler/i18n.py:70
+msgctxt "měsíc"
+msgid "čvc"
+msgstr "Jul"
+
+#: lab_scheduler/i18n.py:70
+msgctxt "měsíc"
+msgid "čvn"
+msgstr "Jun"
+
+#: lab_scheduler/i18n.py:71
+msgctxt "měsíc"
+msgid "říj"
+msgstr "Okt"
+
+#: lab_scheduler/i18n.py:65
+msgid "říjen"
+msgstr "Oktober"
+
+#: lab_scheduler/ui/main_window.py:493
+msgid "žádná data"
+msgstr "keine Daten"
+
+#: lab_scheduler/ui/main_window.py:494
+#, python-brace-format
+msgid "⚠ Offline – sdílená složka není dostupná, zobrazena {since}; úpravy se teď neuloží."
+msgstr ""
+"⚠ Offline – der freigegebene Ordner ist nicht erreichbar, angezeigt: {since}; Änderungen werden jetzt nicht "
+"gespeichert."
+

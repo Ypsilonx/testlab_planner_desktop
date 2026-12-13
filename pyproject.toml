@@ -20,6 +20,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "babel>=2.19.0",
     "pytest>=9.2.0",
 ]
 

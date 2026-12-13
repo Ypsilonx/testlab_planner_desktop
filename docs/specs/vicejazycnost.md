@@ -19,7 +19,7 @@ i statistiky to respektují. Data zadaná uživateli (zařízení, projekty, dru
 | Zdrojový jazyk textů (`msgid`) | **čeština** – texty v kódu zůstanou, jen se obalí `_("…")` | méně přepisování a kód zůstane čitelný; překladatel do EN/DE vidí český originál (Poedit to zvládá) |
 | Volba jazyka | per uživatel: menu „Jazyk“ v liště (CZ / EN / DE), uloženo lokálně (`QSettings`); výchozí podle jazyka Windows, jinak angličtina | **projeví se po restartu** – přepnutí za běhu by znamenalo přestavět všechna okna (mnohem víc kódu, minimum užitku) |
 | Standardní texty Qt | načíst `qtbase_<jazyk>.qm` přes `QTranslator` (jsou součástí PySide6) | tlačítka „OK / Cancel“, dialog Uložit jako, kalendář bez vlastní práce |
-| Datum a čísla | formát podle jazyka: CZ `13.12.2026`, DE `13.12.2026`, EN `13 Dec 2026` / krátce `13 Dec`; názvy dnů a měsíců v hlavičce Ganttu z překladu; týden „KW“ → CZ „T“ / EN „W“ / DE „KW“ | jedna funkce `i18n.fmt_date(d, short)`; procenta v PDF s čárkou jen v CZ/DE |
+| Datum a čísla | formát podle jazyka: CZ `13.12.2026`, DE `13.12.2026`, EN `13 Dec 2026` / krátce `13 Dec`; názvy dnů a měsíců v hlavičce Ganttu z překladu; týden CZ a DE „KW“ (jako dosud), EN „W“ | jedna funkce `i18n.fmt_date(d, short)`; procenta v PDF s čárkou jen v CZ/DE |
 | Data uživatelů | **nepřekládají se** (potvrzeno). Výchozí číselníky (stavy provozu, účely, druhy nedostupnosti) se při prvním založení laboratoře vytvoří v jazyce toho, kdo ji zakládá | po založení jsou to data – český název u německé laboratoře se přejmenuje v Nastavení |
 | Země laboratoře | nový sdílený konfigurační soubor `config/lab.json`: `country` (např. `CZ`, `DE`, `AT`, `""` = bez svátků) a `subdivision` (u DE spolková země, např. `BY`) – v Nastavení nová záložka „Laboratoř“ | patří k datům, ne k uživateli: všichni v jedné laboratoři vidí stejné svátky; výchozí `CZ` (stávající data beze změny) |
 | Zdroj svátků | knihovna **`holidays`** (čistý Python, data přibalená, bez internetu; DE včetně spolkových zemí, názvy svátků lokalizované) místo vlastního `holidays.py` | nová závislost (~1 MB); vlastní výpočet pro desítky zemí a 16 spolkových zemí by byl chybový |
@@ -33,7 +33,7 @@ holidays.py                # přepsáno: HolidayCalendar(country, subdivision) n
 models.py                  # LabConfig(country="CZ", subdivision=""); popisky polí přes _()
 storage.py                 # CONFIGS["lab"]
 locale/{en,de}/LC_MESSAGES/lab_scheduler.po (+ .mo z nástroje)
-tools/i18n.py              # extract (Babel → .pot, merge do .po), compile (.po → .mo)
+tools/translate.py         # extract (Babel → .pot, merge do .po), compile (.po → .mo)
 main.py                    # jazyk z QSettings / Windows → i18n.setup + QTranslator(qtbase)
 ui/*                       # obalení textů _(); ui/admin_dialog.py + záložka „Laboratoř“; menu „Jazyk“
 stats.py, stats_excel.py, ui/stats_pdf.py, ui/help_dialog.py   # texty a formáty přes i18n

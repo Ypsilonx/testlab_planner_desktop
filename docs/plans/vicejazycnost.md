@@ -9,7 +9,7 @@ text dostane v tomtéž tasku překlad EN i DE (test úplnosti musí projít), o
 - `i18n.py` (bez Qt): `LANGUAGES = {"cs": "Čeština", "en": "English", "de": "Deutsch"}`, `setup(lang)`, `current()`,
   `_(text)`, `ngettext(s, p, n)`, `fmt_date(d, style="long"|"short"|"weekday")`, `week_label(n)`, `month_name(m)`,
   `fmt_percent(x)`; bez `setup` = čeština (testy beze změny).
-- `tools/i18n.py`: `extract` (pybabel extract → `locale/lab_scheduler.pot` → update `en`/`de` `.po`), `compile` (→ `.mo`).
+- `tools/translate.py`: `extract` (pybabel extract → `locale/lab_scheduler.pot` → update `en`/`de` `.po`), `compile` (→ `.mo`).
 - `main.py`: jazyk z `QSettings` / jazyka Windows → `i18n.setup` **před importem UI** (import `MainWindow` uvnitř
   `main()`), `QTranslator` s `qtbase_<lang>.qm`.
 - `ui/main_window.py`: texty lišty, stavového řádku a hlášek přes `_()`; menu „Jazyk“ (zaškrtnutý aktuální, změna
@@ -54,8 +54,8 @@ text dostane v tomtéž tasku překlad EN i DE (test úplnosti musí projít), o
 ## T6 – Dokončení
 
 - Projít celé UI v EN a DE (screenshoty všech oken), doladit délky textů (němčina bývá o 30 % delší → lišta, sloupce).
-- Dokumentace: README (jazyk, země laboratoře, jak upravit překlad v Poeditu + `uv run python tools/i18n.py compile`),
-  `CLAUDE.md` (pravidlo: nové texty jen přes `_()`, f-string uvnitř `_()` ne; po změně textů `tools/i18n.py extract`),
+- Dokumentace: README (jazyk, země laboratoře, jak upravit překlad v Poeditu + `uv run python tools/translate.py compile`),
+  `CLAUDE.md` (pravidlo: nové texty jen přes `_()`, f-string uvnitř `_()` ne; po změně textů `tools/translate.py extract`),
   `docs/architecture.md`, spec kap. 6, STATUS; plán smazat. Předat `de` `.po` ke kontrole německému kolegovi.
 
 ## Body napojení
