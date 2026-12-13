@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QPainter, QPen
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QGraphicsItem, QStyleOptionGraphicsItem, QWidget
 
 from lab_scheduler import config
@@ -40,6 +40,13 @@ class ReservationItem(QGraphicsItem):
     def boundingRect(self) -> QRectF:
         """Oblast, kterou blok kreslí (včetně tlustšího okraje běžícího testu a obrysu sourozence)."""
         return self._rect.adjusted(-3, -3, 3, 3)
+
+    def shape(self) -> QPainterPath:
+        """Plocha pro klik a najetí myší = jen blok, bez okraje obrysu – jinak by klik na okraj
+        bloku chytil sousední navazující blok (jeho rozšířený `boundingRect`)."""
+        path = QPainterPath()
+        path.addRect(self._rect)
+        return path
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget | None = None) -> None:
         """Vykreslí blok; text bloku začínajícího pod připnutým sloupcem se posune na viditelný okraj."""

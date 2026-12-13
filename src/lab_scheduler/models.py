@@ -378,7 +378,7 @@ RESERVATION_FIELD_LABELS = {
     "state_id": _("Stav provozu"),
     "responsible": _("Odpovědná osoba"),
     "note": _("Poznámka"),
-    "day_times": _("Čas v pohledu Den"),
+    "day_times": _("Čas v rozvrhu dne"),
 }
 RESERVATION_STATUS_LABELS = {
     ReservationStatus.TENTATIVE: _("Předběžně"),

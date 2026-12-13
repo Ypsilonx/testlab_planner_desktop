@@ -16,7 +16,7 @@ Prototyp hotový (fáze 1, 2, doladění, statistiky, vícejazyčnost). Další:
 
 ## Rozpracováno
 
-- **Hodinový režim** (`docs/plans/hodinovy-rezim.md`): T1 hotovo (`Equipment.hourly`, `TimeRange` v minutách, `Reservation.day_times` – ořez dnů v modelu, `day_schedule.py`, sloupec „Po hodinách“, ukázková data). T2 hotovo (rozvrh dne jednoho zařízení jen pro čtení – ikona ⏱ v kartě zařízení, panel s detaily). Mimo plán hotové přiblížení v TV (12 dní výchozí, kroky `TV_ZOOM_DAYS`, tlačítka −/+ u „Dnes“). Další: T3 rozvrhování tažením.
+- **Hodinový režim** (`docs/plans/hodinovy-rezim.md`): T1 hotovo (`Equipment.hourly`, `TimeRange` v minutách, `Reservation.day_times` – ořez dnů v modelu, `day_schedule.py`, sloupec „Po hodinách“, ukázková data). T2 hotovo (rozvrh dne jednoho zařízení jen pro čtení – ikona ⏱ v kartě zařízení, panel s detaily). Mimo plán hotové přiblížení v TV (12 dní výchozí, kroky `TV_ZOOM_DAYS`, tlačítka −/+ u „Dnes“). T3 hotovo (tažení z pruhu / posun / délka po 15 min, „Zrušit čas“, Ctrl+Z, dvojklik = dialog). Další: T4 zakládání testu tažením v rozvrhu dne.
 
 ## Další krok
 

@@ -34,6 +34,7 @@ from lab_scheduler.models import (
     EquipmentStatus,
     Reservation,
     ReservationStatus,
+    TimeRange,
 )
 from lab_scheduler.storage import Snapshot, Storage
 from lab_scheduler.ui import data_service as ds
@@ -79,6 +80,8 @@ class MainWindow(QMainWindow):
         self.gantt = GanttView(config.TV if tv_mode else config.DESKTOP)
         self.day_page = DayPage()  # rozvrh dne hodinového zařízení (ikona ⏱ v plánu), jen mimo TV
         self.day_page.back_requested.connect(lambda: self._show_day_view(""))
+        self.day_page.view.time_requested.connect(self._set_day_time)
+        self.day_page.view.edit_requested.connect(self.edit_test)
         self.stack = QStackedWidget()
         self.stack.addWidget(self.gantt)
         self.stack.addWidget(self.day_page)
@@ -418,6 +421,21 @@ class MainWindow(QMainWindow):
         test = self.last_snapshot.tests.get(res.test_id) if self.last_snapshot else None
         return test.title if test else _("(neznámý test)")
 
+    def _set_day_time(self, res_id: str, span: TimeRange | None) -> None:
+        """Rozvrh dne: přidělit / změnit čas rezervace ve zobrazeném dni, `None` = zrušit čas (zpět do pruhu)."""
+        res = self.last_snapshot.reservations.get(res_id) if self.last_snapshot else None
+        if res is None:
+            return
+        day = self.day_page.view.day
+        times = dict(res.day_times)
+        if span is None:
+            times.pop(day, None)
+            label = _("zrušení času: {title}")
+        else:
+            times[day] = span
+            label = _("čas v rozvrhu: {title}")
+        self.quick_edit([(res, {"day_times": times})], label.format(title=self._test_title(res)))
+
     def _reschedule_test(self, res_id: str, equipment_id: str, start: date, end: date) -> None:
         """Přetažený blok / okraj: při přetížení, poruše nebo nedostupnosti zařízení se zeptat, pak uložit."""
         snapshot = self.last_snapshot
@@ -515,6 +533,7 @@ class MainWindow(QMainWindow):
             op.done(False)
         if self.last_snapshot:
             self.gantt.set_data(self.last_snapshot)  # blok zpět podle dat z disku
+            self.day_page.set_data(self.last_snapshot)
 
     def _describe(self, kind: str, record: Any) -> str:
         """Popis záznamu do hlášek: test „X“, u rezervace i se zařízením."""
