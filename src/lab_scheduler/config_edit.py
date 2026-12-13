@@ -1,4 +1,4 @@
-"""Úpravy konfiguračních seznamů (zařízení, projekty, stavy, účely, osoby) – logika bez Qt.
+"""Úpravy konfiguračních seznamů (zařízení, projekty, stavy, účely, osoby, druhy nedostupnosti) – logika bez Qt.
 
 Seznam se ukládá jako celek s verzí (`Storage.save_config`). Když ho mezitím uložil někdo jiný,
 `merge_items` přenese moje změny na aktuální stav po položkách a polích: cizí změny jiných polí
@@ -12,7 +12,8 @@ import dataclasses
 import secrets
 from typing import Any
 
-ID_PREFIX = {"equipment": "eq", "projects": "pr", "test_states": "st", "purposes": "pu", "people": "os"}
+ID_PREFIX = {"equipment": "eq", "projects": "pr", "test_states": "st", "purposes": "pu", "people": "os",
+             "downtime_kinds": "dk"}
 
 
 def new_item_id(list_name: str) -> str:

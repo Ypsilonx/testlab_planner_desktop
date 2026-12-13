@@ -1,4 +1,4 @@
-"""Dialog Nastavení: správa zařízení, projektů, stavů provozu, účelů a osob (záložky s tabulkami).
+"""Dialog Nastavení: správa zařízení, projektů, stavů provozu, účelů, osob a druhů nedostupnosti (záložky).
 
 Každá záložka edituje kopii seznamu; „Uložit“ pošle jen změněné seznamy přes `ConfigSaver`
 (souběžná cizí změna se sloučí po položkách). Položky se nemažou, jen vyřazují.
@@ -32,7 +32,7 @@ from PySide6.QtWidgets import (
 
 from lab_scheduler import config
 from lab_scheduler.config_edit import new_item_id
-from lab_scheduler.models import Equipment, EquipmentStatus, Person, Project, Purpose, TestState
+from lab_scheduler.models import DowntimeKind, Equipment, EquipmentStatus, Person, Project, Purpose, TestState
 from lab_scheduler.storage import Snapshot
 from lab_scheduler.ui import data_service as ds
 from lab_scheduler.ui.block_style import text_color
@@ -40,7 +40,7 @@ from lab_scheduler.ui.combos import EQUIPMENT_STATUS_LABELS
 from lab_scheduler.ui.config_lists import LISTS, ConfigSaver, ListSpec
 
 _ITEM_CLASSES = {"equipment": Equipment, "projects": Project, "test_states": TestState, "purposes": Purpose,
-                 "people": Person}
+                 "people": Person, "downtime_kinds": DowntimeKind}
 
 
 class ListEditor(QWidget):

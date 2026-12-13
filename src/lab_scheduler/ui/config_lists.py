@@ -54,6 +54,9 @@ LISTS = (
     ListSpec("people", "Osoby", (
         Column("name", "Jméno"), Column("active", "Aktivní", "bool"),
     ), "Osoba se nemaže – zrušte „Aktivní“."),
+    ListSpec("downtime_kinds", "Druhy nedostupnosti", (
+        Column("name", "Název"), Column("color", "Barva", "color"), Column("active", "Aktivní", "bool"),
+    ), "Druh se nemaže – zrušte „Aktivní“ (nenabízí se pro nové nedostupnosti, staré ho dál ukazují)."),
 )
 SPECS = {spec.name: spec for spec in LISTS}
 
