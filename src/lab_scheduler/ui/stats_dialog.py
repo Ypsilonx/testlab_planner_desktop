@@ -186,7 +186,12 @@ class StatsDialog(QDialog):
         if self._pending is None or self._pending[0] != request_id:
             return
         _, path, suffix = self._pending
-        payload = xlsx_bytes(report) if suffix == ".xlsx" else pdf_bytes(report)
+        try:
+            payload = xlsx_bytes(report) if suffix == ".xlsx" else pdf_bytes(report)
+        except Exception as exc:  # noqa: BLE001 – nečekaný obsah dat nesmí okno zaseknout
+            self._pending = None
+            self._set_busy(False, f"⚠ Soubor nejde vytvořit: {type(exc).__name__}: {exc}")
+            return
         self._errors = errors
         self.status.setText("Ukládám…")
         self._pending = (self._data.write_file(path, payload), path, suffix)

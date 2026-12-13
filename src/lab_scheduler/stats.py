@@ -114,7 +114,9 @@ def load_data(storage: Storage, flt: StatsFilter, today: date) -> tuple[StatsDat
     errors = list(snapshot.errors)
     archived = {}
     for kind in ("test", "reservation", "downtime"):
-        archived[kind], errs = storage.load_archived(kind, archive_years(flt, today))
+        # test se archivuje podle roku poslední úpravy, ne konce rezervací → číst ho ze všech let
+        years = storage.archived_years() if kind == "test" else archive_years(flt, today)
+        archived[kind], errs = storage.load_archived(kind, years)
         errors += errs
     data = StatsData(
         equipment=snapshot.equipment.items,

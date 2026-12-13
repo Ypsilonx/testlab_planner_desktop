@@ -10,6 +10,7 @@ from io import BytesIO
 from typing import Any
 
 from openpyxl import Workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
@@ -40,9 +41,12 @@ def _write_sheet(workbook: Workbook, table: Table) -> None:
         cell.font = Font(bold=True)
         cell.fill = PatternFill("solid", fgColor=HEADER_FILL)
     for row in table.rows:
+        row = [_clean(v) for v in row]
         sheet.append(row)  # None = prázdná buňka („nebylo co počítat“)
         for cell, value in zip(sheet[sheet.max_row], row):
-            if isinstance(value, Percent):
+            if isinstance(value, str) and value.startswith("="):
+                cell.data_type = "s"  # text od uživatele nikdy jako vzorec (=HYPERLINK … ve sdíleném souboru)
+            elif isinstance(value, Percent):
                 cell.number_format = PERCENT_FORMAT
             elif isinstance(value, date):
                 cell.number_format = DATE_FORMAT  # jinak Excel ukáže i čas 00:00:00
@@ -52,6 +56,11 @@ def _write_sheet(workbook: Workbook, table: Table) -> None:
     for index, header in enumerate(table.headers):
         width = max([len(header), *(len(_shown(row[index])) for row in table.rows)])
         sheet.column_dimensions[get_column_letter(index + 1)].width = min(width + 2, MAX_COLUMN_WIDTH)
+
+
+def _clean(value: Any) -> Any:
+    """Odstraní řídicí znaky, které Excel v buňce nepovolí (vložené z jiné aplikace)."""
+    return ILLEGAL_CHARACTERS_RE.sub("", value) if isinstance(value, str) else value
 
 
 def _shown(value: Any) -> str:

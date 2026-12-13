@@ -171,3 +171,35 @@ def test_load_data_merges_archive_and_export_name(tmp_path):
 
     name = export_name(flt, "novák", datetime(2026, 1, 20, 8, 5, 9), ".xlsx")
     assert name == "statistiky_2025-12-01_2026-01-31_nov-k_20260120-080509.xlsx"
+
+
+def test_load_data_finds_test_archived_in_earlier_year(tmp_path):
+    from lab_scheduler.stats import load_data
+    from lab_scheduler.storage import Storage
+
+    storage = Storage(tmp_path, "novak", "PC1")
+    storage.ensure_layout()
+    storage.create_reservation(_res("res_1", date(2026, 1, 5), date(2026, 1, 6), S.DONE, test_id="test_old", version=0))
+    for kind, record_id, year in (("test", "test_old", 2025), ("reservation", "res_1", 2026)):
+        target = storage.archive_dir / str(year)
+        target.mkdir(parents=True, exist_ok=True)
+        if kind == "test":  # test naposledy upravený v roce 2025 leží v jeho složce
+            storage.create("test", make_test(id="test_old", version=0))
+        storage._path(kind, record_id).rename(target / f"{record_id}.json")
+    flt = StatsFilter(date(2026, 1, 1), date(2026, 1, 31), frozenset({"eq_klima_01"}))
+    data, _ = load_data(storage, flt, today=date(2026, 3, 1))
+    assert "test_old" in data.tests and "res_1" in data.reservations
+
+
+def test_excel_keeps_user_text_as_text():
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    from lab_scheduler.stats import StatsReport, Table
+    from lab_scheduler.stats_excel import xlsx_bytes
+
+    report = StatsReport("x", [Table("Testy", ["Název"], [['=HYPERLINK("http://x")'], ["Vlhko\x0bteplo"]])])
+    sheet = load_workbook(BytesIO(xlsx_bytes(report)))["Testy"]
+    assert sheet["A2"].data_type == "s" and sheet["A2"].value == '=HYPERLINK("http://x")'
+    assert sheet["A3"].value == "Vlhkoteplo"

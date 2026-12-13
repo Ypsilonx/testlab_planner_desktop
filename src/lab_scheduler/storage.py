@@ -185,6 +185,12 @@ class Storage:
         atomic_write_bytes(path, payload, self.tag)
         return path
 
+    def archived_years(self) -> list[int]:
+        """Roky, pro které existuje složka `archive/<rok>/` (vzestupně)."""
+        if not self.archive_dir.is_dir():
+            return []
+        return sorted(int(p.name) for p in self.archive_dir.iterdir() if p.is_dir() and p.name.isdigit())
+
     def load_archived(self, kind: str, years: Iterable[int]) -> tuple[dict[str, Any], list[str]]:
         """Načte archivované záznamy druhu `kind` ze složek `archive/<rok>/` (pro statistiky).
 
