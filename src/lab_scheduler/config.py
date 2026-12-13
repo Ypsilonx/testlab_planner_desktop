@@ -24,6 +24,7 @@ class ViewConfig:
     header_height: float = 44.0  # výška hlavičky (týdny + dny)
     label_width: float = 190.0  # šířka levého sloupce se zařízeními (dlouhé názvy se zalomí / zkrátí)
     font_pt: int = 9
+    status_font_pt: int = 9  # stavový řádek („Aktuální k 14:32:05“, offline)
     bold: bool = False
     weeks_before: int = 1  # kolik týdnů před dneškem ukázat po startu / tlačítkem „Dnes“
     min_day_width: float = 6.0
@@ -48,6 +49,7 @@ TV = ViewConfig(
     header_height=64.0,
     label_width=270.0,
     font_pt=15,
+    status_font_pt=13,  # čas aktualizace musí být čitelný z dálky
     bold=True,
     weeks_before=0,
     fit_days=28,

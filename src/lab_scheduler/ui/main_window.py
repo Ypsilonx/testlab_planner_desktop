@@ -75,10 +75,12 @@ class MainWindow(QMainWindow):
         self.statusBar().addWidget(self.status, 1)
         self._first_load = True
         self.last_snapshot: Snapshot | None = None
-        self._loaded_at: datetime | None = None  # kdy se naposledy podařilo načíst data
+        self._checked_at: datetime | None = None  # kdy naposledy proběhla kontrola složky bez chyby
+        self._data_parts: list[str] = []  # souhrn posledních dat pro stavový řádek (počty, chyby)
 
         self.data = DataService(storage, self)
         self.data.data_loaded.connect(self._on_data)
+        self.data.checked.connect(self._on_checked)
         self.data.failed.connect(self._on_failed)
         self.gantt.create_requested.connect(self._new_test)
         self.gantt.edit_requested.connect(self.edit_test)
@@ -130,13 +132,16 @@ class MainWindow(QMainWindow):
         self.legend_action.setToolTip("Připnout / odepnout legendu (F2); bez připnutí se vysune najetím na pravý okraj")
         self.legend_action.setChecked(self.side.is_pinned())
         self.legend_action.toggled.connect(lambda checked: self.side.set_pinned(checked))
+        refresh = QAction("Obnovit", self, shortcut=QKeySequence("F5"))
+        refresh.setToolTip("Načíst data ze sdílené složky hned (jinak se kontroluje každých pár sekund)")
+        refresh.triggered.connect(self.reload)
         admin = QAction("Nastavení…", self)
         admin.setToolTip("Zařízení, projekty, stavy provozu, účely, osoby a nedostupnost (dovolená, kalibrace …)")
         admin.triggered.connect(lambda: self.open_admin())
         help_action = QAction("Nápověda", self, shortcut=QKeySequence("F1"))
         help_action.setToolTip("Ovládání myší, klávesové zkratky, význam barev (F1)")
         help_action.triggered.connect(self.show_help)
-        for action in (new_test, today, zoom_in, zoom_out, admin, self.legend_action, self.tv_action, help_action):
+        for action in (new_test, today, zoom_in, zoom_out, refresh, admin, self.legend_action, self.tv_action, help_action):
             self.toolbar.addAction(action)
             self.addAction(action)  # zkratky fungují i při skryté liště (TV režim)
 
@@ -172,6 +177,9 @@ class MainWindow(QMainWindow):
         self.toolbar.setVisible(not tv_mode)
         cfg = config.TV if tv_mode else config.DESKTOP
         self.legend.set_font_pt(cfg.font_pt)
+        font = self.status.font()
+        font.setPointSize(cfg.status_font_pt)
+        self.status.setFont(font)
         if self.last_snapshot:
             self._update_legend(self.last_snapshot)
         if tv_mode:
@@ -189,8 +197,7 @@ class MainWindow(QMainWindow):
         if self._first_load:
             self.gantt.scroll_to_today()
             self._first_load = False
-        self._loaded_at = datetime.now()
-        parts = [f"Aktualizováno {self._loaded_at:%H:%M:%S}", f"{len(reservations)} rezervací"]
+        parts = [f"{len(reservations)} rezervací"]
         if self.gantt.orphans:
             parts.append(f"{len(self.gantt.orphans)} na neznámém zařízení")
         if no_test := sum(1 for r in reservations.values() if r.test_id not in snapshot.tests):
@@ -200,8 +207,18 @@ class MainWindow(QMainWindow):
             self.status.setToolTip("\n".join(errors))
         else:
             self.status.setToolTip("")  # po návratu z offline nenechat starou chybu
+        self._data_parts = parts
+
+    def _on_checked(self) -> None:
+        """Kontrola složky proběhla (i bez změn) → čas v řádku ukazuje, že data jsou čerstvá."""
+        self._checked_at = datetime.now()
         self.status.setStyleSheet("")
-        self.status.setText(" · ".join(parts))
+        self.status.setText(" · ".join([f"Aktuální k {self._checked_at:%H:%M:%S}", *self._data_parts]))
+
+    def reload(self) -> None:
+        """F5: načíst data hned (jinak každých `SYNC_INTERVAL_MS`)."""
+        self.status.setText("Načítám…")
+        self.data.reload()
 
     def _update_legend(self, snapshot: Snapshot) -> None:
         """Naplní legendu projekty, stavy provozu a druhy nedostupnosti z aktuálních dat."""
@@ -432,7 +449,7 @@ class MainWindow(QMainWindow):
     def _on_failed(self, message: str) -> None:
         """Složka nedostupná – ponechat poslední data a zobrazit varování (zkouší se dál každý sync)."""
         self.status.setStyleSheet(f"color: {config.OVERLOAD_TEXT}; font-weight: bold;")
-        since = f"data z {self._loaded_at:%H:%M:%S}" if self._loaded_at else "žádná data"
+        since = f"data z {self._checked_at:%H:%M:%S}" if self._checked_at else "žádná data"
         self.status.setText(f"⚠ Offline – sdílená složka není dostupná, zobrazena {since}; úpravy se teď neuloží.")
         self.status.setToolTip(f"{datetime.now():%H:%M:%S} {message}")
 

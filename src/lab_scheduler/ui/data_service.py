@@ -29,6 +29,7 @@ class _Worker(QObject):
     """Část, která žije v pracovním vlákně; sloty volá Qt frontou ve vlákně workeru."""
 
     data_loaded = Signal(object)  # storage.Snapshot
+    checked = Signal()  # průchod synchronizace proběhl bez chyby (i bez změn)
     failed = Signal(str)
     saved = Signal(str, object)  # request_id, uložený objekt
     # request_id, kind, zpráva (LOCKED: kdo drží zámek, IO: popis chyby), aktuální stav (u konfliktu)
@@ -63,6 +64,7 @@ class _Worker(QObject):
             if any(changed):
                 self._dirty = True
             if not self._dirty:
+                self.checked.emit()
                 return
             snapshot = self.storage.load_snapshot()
         except Exception as exc:  # noqa: BLE001 – jakákoli chyba = zobrazit stav, ne spadnout
@@ -71,6 +73,13 @@ class _Worker(QObject):
             return
         self._dirty = False
         self.data_loaded.emit(snapshot)
+        self.checked.emit()
+
+    @Slot()
+    def reload(self) -> None:
+        """Načte všechna data hned, i když skenery žádnou změnu nehlásí (F5)."""
+        self._dirty = True
+        self.poll()
 
     @Slot(str, object)
     def run(self, request_id: str, action: Callable[[Storage], Any]) -> None:
@@ -103,11 +112,13 @@ class DataService(QObject):
     """Fasáda pro GUI vlákno: vlastní pracovní vlákno a přeposílá do něj požadavky."""
 
     data_loaded = Signal(object)  # storage.Snapshot
+    checked = Signal()  # kontrola složky proběhla bez chyby (i bez změn)
     failed = Signal(str)  # synchronizace selhala (složka nedostupná …)
     saved = Signal(str, object)  # request_id, uložený objekt
     save_failed = Signal(str, str, str, object)  # request_id, kind (CONFLICT/LOCKED/…), zpráva, current
 
     _poll_requested = Signal()
+    _reload_requested = Signal()
     _run_requested = Signal(str, object)
 
     def __init__(self, storage: Storage, parent: QObject | None = None) -> None:
@@ -118,8 +129,10 @@ class DataService(QObject):
         self._worker = _Worker(storage)
         self._worker.moveToThread(self._thread)
         self._poll_requested.connect(self._worker.poll)
+        self._reload_requested.connect(self._worker.reload)
         self._run_requested.connect(self._worker.run)
         self._worker.data_loaded.connect(self.data_loaded)
+        self._worker.checked.connect(self.checked)
         self._worker.failed.connect(self.failed)
         self._worker.saved.connect(self.saved)
         self._worker.save_failed.connect(self.save_failed)
@@ -130,6 +143,10 @@ class DataService(QObject):
     def poll(self) -> None:
         """Požádá o kontrolu změn na disku."""
         self._poll_requested.emit()
+
+    def reload(self) -> None:
+        """Požádá o okamžité načtení všech dat (zpoždění cache SMB klienta tím ale neobejde)."""
+        self._reload_requested.emit()
 
     def create(self, kind: str, record: Any) -> str:
         """Založí nový záznam (`kind` = "test" / "reservation")."""
