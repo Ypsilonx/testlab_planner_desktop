@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
 
 from lab_scheduler import config, undo
 from lab_scheduler.capacity import conflict_days
+from lab_scheduler.day_schedule import time_conflict_days
 from lab_scheduler.downtime import overlap_text, overlapping
 from lab_scheduler.editing import RecordEdit, merge_onto, validate_reservation, validate_test
 from lab_scheduler.i18n import _, fmt_date
@@ -47,6 +48,7 @@ from lab_scheduler.models import (
     Reservation,
     ReservationStatus,
     Test,
+    TimeRange,
     new_test_id,
     now_local,
 )
@@ -277,7 +279,9 @@ class TestDialog(QDialog):
             if equipment is None or res.status is ReservationStatus.CANCELLED:
                 continue
             same = [r for r in others if r.equipment_id == equipment.id]
-            if over := sorted(conflict_days(res, same, equipment.capacity)):
+            # hodinové zařízení: rozhoduje souběh v čase, ne součet slotů za den
+            check = time_conflict_days if equipment.hourly else conflict_days
+            if over := sorted(check(res, same, equipment.capacity)):
                 shown = ", ".join(fmt_date(d, "short") for d in over[:8]) + (" …" if len(over) > 8 else "")
                 warnings.append("⚠ " + _("Řádek {n}: překročí kapacitu {equipment} ({capacity}) ve dnech {days}").format(
                     n=i, equipment=equipment.name, capacity=equipment.capacity, days=shown))
@@ -521,18 +525,21 @@ def edit_dialog(data: ds.DataService, snapshot: Snapshot, res_id: str, parent: Q
 
 
 def new_test_dialog(data: ds.DataService, snapshot: Snapshot, equipment_id: str, start: date, end: date,
-                    parent: QWidget) -> TestDialog:
-    """Nový test s jednou rezervací předvyplněnou z místa v Ganttu (účel = první z konfigurace, typicky Hlavní test)."""
+                    parent: QWidget, day_times: dict[date, TimeRange] | None = None) -> TestDialog:
+    """Nový test s jednou rezervací předvyplněnou z místa v Ganttu / rozvrhu dne (účel = první z konfigurace).
+
+    `day_times` = čas v rozvrhu dne (test založený tažením v rozvrhu hodinového zařízení).
+    """
     test = Test(id=new_test_id(), title="")
     purpose = snapshot.purposes.items[0].id if snapshot.purposes.items else ""
-    res = new_reservation(test.id, equipment_id, start, end, purpose)
+    res = new_reservation(test.id, equipment_id, start, end, purpose, day_times)
     return TestDialog(data, snapshot, RecordEdit("test", test, is_new=True),
                       [RecordEdit("reservation", res, is_new=True)], res.id, parent)
 
 
 def add_to_test_dialog(data: ds.DataService, snapshot: Snapshot, test_id: str, equipment_id: str, start: date,
-                       end: date, parent: QWidget) -> TestDialog:
-    """Existující test s novou rezervací (dodatečné měření); účel musí uživatel vybrat."""
-    res = new_reservation(test_id, equipment_id, start, end)
+                       end: date, parent: QWidget, day_times: dict[date, TimeRange] | None = None) -> TestDialog:
+    """Existující test s novou rezervací (dodatečné měření); účel musí uživatel vybrat. `day_times` jako u nového."""
+    res = new_reservation(test_id, equipment_id, start, end, day_times=day_times)
     edits = [*_test_reservations(snapshot, test_id), RecordEdit("reservation", res, is_new=True)]
     return TestDialog(data, snapshot, RecordEdit("test", snapshot.tests[test_id]), edits, res.id, parent)

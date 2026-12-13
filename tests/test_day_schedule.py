@@ -127,3 +127,13 @@ def test_peak_load_and_time_format():
     assert peak_load([_timed("a", 8, 10, slots=2), _timed("b", 9, 11), _timed("c", 10, 12)], DAY) == 3
     assert peak_load([], DAY) == 0
     assert (fmt_time(0), fmt_time(9 * 60 + 5), fmt_time(1440)) == ("00:00", "09:05", "24:00")
+
+
+def test_time_conflict_days_for_dialog_warning():
+    from lab_scheduler.day_schedule import time_conflict_days
+
+    others = [_timed("a", 8, 10), _timed("b", 9, 11), make_reservation(id="u", start_date=DAY, end_date=DAY)]
+    assert time_conflict_days(_timed("new", 9.5, 10), others, capacity=2) == {DAY}  # 9:30–10: a + b + new = 3
+    assert time_conflict_days(_timed("new", 11, 12), others, capacity=2) == set()   # po b, nerozvržená se nepočítá
+    untimed = make_reservation(id="new", start_date=DAY, end_date=DAY)
+    assert time_conflict_days(untimed, others, capacity=1) == set()                  # bez času nelze posoudit

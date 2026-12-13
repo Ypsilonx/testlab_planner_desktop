@@ -90,12 +90,14 @@ class DayView(QGraphicsView):
 
     Klik na blok ho vybere (`selection_changed` s id rezervace, prázdné = nic). Úpravy jen ohlašuje
     signály – uloží je hlavní okno: tažení z pruhu / bloku / okraje → `time_requested` s novým časem,
-    menu „Zrušit čas“ → `time_requested` s None, dvojklik / „Upravit test…“ → `edit_requested`.
+    menu „Zrušit čas“ → `time_requested` s None, dvojklik / „Upravit test…“ → `edit_requested`,
+    tažení / dvojklik přes prázdné místo osy → `create_requested` (nový test s časem).
     """
 
     selection_changed = Signal(str)
     time_requested = Signal(str, object)  # id rezervace, TimeRange | None (zrušit čas) – pro den `self.day`
     edit_requested = Signal(str)  # id rezervace
+    create_requested = Signal(str, object)  # id zařízení, TimeRange – pro den `self.day`
 
     def __init__(self, cfg: DayViewConfig = config.DAY_VIEW, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -117,6 +119,7 @@ class DayView(QGraphicsView):
         self._items: dict[str, ReservationItem] = {}
         self.selected = ""  # id vybrané rezervace
         self._drag: _Drag | None = None
+        self._pick: tuple[int, int] | None = None  # výběr času tažením přes prázdné místo: (stisk, myš) v minutách
         self._deferred: Snapshot | None = None  # data ze syncu, která přišla během tažení
         self.viewport().setMouseTracking(True)  # kurzor změny délky nad okrajem bloku
         self.font_block = QFont("Segoe UI", cfg.font_pt)
@@ -152,7 +155,11 @@ class DayView(QGraphicsView):
             self._rebuild()
 
     def cancel_drag(self) -> bool:
-        """Zruší rozběhnuté tažení (Esc, přepnutí zařízení); vrací, zda nějaké běželo."""
+        """Zruší rozběhnuté tažení bloku i výběr času (Esc, přepnutí zařízení); vrací, zda nějaké běželo."""
+        if self._pick is not None:
+            self._pick = None
+            self.viewport().update()
+            return True
         if self._drag is None:
             return False
         self._drag = None
@@ -336,6 +343,24 @@ class DayView(QGraphicsView):
             painter.drawLine(QPointF(x, self._header_top), QPointF(x, self.row.top + self.row.height))
         if self._drag is not None and self._drag.active:
             self._draw_drag_label(painter)
+        if self._pick is not None:
+            self._draw_pick(painter)
+
+    def _draw_pick(self, painter: QPainter) -> None:
+        """Vybraný čas pro nový test: poloprůhledný obdélník přes řádek a štítek s časem."""
+        start, end = sorted(self._pick)
+        if end == start:
+            return
+        row, color = self.row, QColor(config.SELECTION_FILL)
+        rect = QRectF(self.axis.x_of(start), row.top, self.axis.x_of(end) - self.axis.x_of(start), row.card_height)
+        fill = QColor(color)
+        fill.setAlpha(60)
+        painter.fillRect(rect, fill)
+        painter.setPen(QPen(color, 1.5))
+        painter.drawRect(rect)
+        painter.setFont(self.font_header)
+        painter.drawText(rect.adjusted(4, 0, 0, 0), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                         f"{fmt_time(start)}–{fmt_time(end)}")
 
     def _draw_drag_label(self, painter: QPainter) -> None:
         """Štítek „09:15–10:15“ nad taženým blokem; červený, když by čas překročil kapacitu."""
@@ -394,6 +419,9 @@ class DayView(QGraphicsView):
         pos = event.position().toPoint()
         item = self._item_at(pos)
         self._select(item.res.id if item else "")
+        if item is None and (minutes := self._minutes_in_row(pos)) is not None:
+            self._pick = (minutes, minutes)
+            return
         if item is not None:
             minutes = self.axis.minutes_at(self.mapToScene(pos).x())
             span = time_of(item.res, self.day)
@@ -409,6 +437,11 @@ class DayView(QGraphicsView):
         pos = event.position().toPoint()
         if self._drag is not None:
             self._drag_to(pos)
+            return
+        if self._pick is not None:
+            minutes = self.axis.minutes_at(self.mapToScene(pos).x(), self.cfg.step_min)
+            self._pick = (self._pick[0], minutes)
+            self.viewport().update()
             return
         item = self._item_at(pos)
         if item is not None and self._edge_at(item, pos):
@@ -444,6 +477,14 @@ class DayView(QGraphicsView):
 
     def mouseReleaseEvent(self, event) -> None:  # noqa: N802 – Qt API
         """Konec tažení: nový čas ohlásí hlavnímu oknu (blok zůstane na místě, data přijdou po uložení)."""
+        if self._pick is not None and event.button() == Qt.MouseButton.LeftButton:
+            start, end = sorted(self._pick)
+            self._pick = None
+            self.viewport().update()
+            if end > start:  # pouhý klik nic nezakládá (na to je dvojklik)
+                span, eq_id = TimeRange(start, end), self.equipment_id
+                QTimer.singleShot(0, lambda: self.create_requested.emit(eq_id, span))
+            return
         drag = self._drag
         if drag is None or event.button() != Qt.MouseButton.LeftButton:
             super().mouseReleaseEvent(event)
@@ -465,10 +506,32 @@ class DayView(QGraphicsView):
         QTimer.singleShot(0, lambda: self.time_requested.emit(res_id, new))
 
     def mouseDoubleClickEvent(self, event) -> None:  # noqa: N802 – Qt API
-        """Dvojklik na blok = dialog testu."""
-        if event.button() == Qt.MouseButton.LeftButton and (item := self._item_at(event.position().toPoint())):
-            self.cancel_drag()
+        """Dvojklik na blok = dialog testu; na prázdné místo osy = nový test na výchozí délku od kliknutého času."""
+        if event.button() != Qt.MouseButton.LeftButton:
+            return
+        pos = event.position().toPoint()
+        self.cancel_drag()
+        if item := self._item_at(pos):
             self.edit_requested.emit(item.res.id)
+        elif (minutes := self._minutes_in_row(pos, floor=True)) is not None:
+            start = min(minutes, MINUTES_PER_DAY - self.cfg.step_min)
+            self.create_requested.emit(self.equipment_id,
+                                       TimeRange(start, min(start + self.cfg.default_min, MINUTES_PER_DAY)))
+
+    def _minutes_in_row(self, pos: QPoint, floor: bool = False) -> int | None:
+        """Čas pod bodem, je-li bod v řádku zařízení na ose (jinak None); po krocích mřížky.
+
+        `floor` = zaokrouhlit dolů (dvojklik do čtvrthodiny ji vybere celou), jinak k nejbližší hranici.
+        """
+        if self.row is None:
+            return None
+        scene = self.mapToScene(pos)
+        if scene.x() < self.axis.left or not self.row.top <= scene.y() < self.row.top + self.row.height:
+            return None
+        step = self.cfg.step_min
+        if floor:
+            return int(self.axis.minutes_at(scene.x()) // step * step)
+        return self.axis.minutes_at(scene.x(), step)
 
     def contextMenuEvent(self, event) -> None:  # noqa: N802 – Qt API
         """Pravé tlačítko na bloku: „Zrušit čas“ (vrátí blok do pruhu nerozvržených), „Upravit test…“."""

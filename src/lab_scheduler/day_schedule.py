@@ -84,3 +84,17 @@ def peak_load(reservations: Iterable[Reservation], day: date) -> int:
 def fmt_time(minutes: int) -> str:
     """Minuty od půlnoci jako „HH:MM“ (1440 → „24:00“); stejný zápis ve všech jazycích rozhraní."""
     return f"{minutes // 60:02d}:{minutes % 60:02d}"
+
+
+def time_conflict_days(candidate: Reservation, others: Iterable[Reservation], capacity: int) -> set[date]:
+    """Dny, kdy by `candidate` se svým časem překročil kapacitu hodinového zařízení (souběh v čase).
+
+    Obdoba `capacity.conflict_days` pro hodinová zařízení: dny bez přiděleného času se nepočítají,
+    původní verze kandidáta (stejné id) se mezi `others` ignoruje.
+    """
+    rest = [r for r in others if r.id != candidate.id]
+    return {
+        day for day in candidate.day_times
+        if candidate.id in peak_conflicts([*(r for r in rest if r.start_date <= day <= r.end_date), candidate],
+                                          day, capacity)
+    }

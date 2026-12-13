@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 from lab_scheduler import config, i18n, undo
 from lab_scheduler.i18n import _, fmt_range
 from lab_scheduler.capacity import conflict_days
+from lab_scheduler.day_schedule import fmt_time
 from lab_scheduler.downtime import overlap_text, overlapping
 from lab_scheduler.editing import RESERVATION_FIELDS, TEST_FIELDS, changed_fields, merge_onto
 from lab_scheduler.models import (
@@ -82,6 +83,7 @@ class MainWindow(QMainWindow):
         self.day_page.back_requested.connect(lambda: self._show_day_view(""))
         self.day_page.view.time_requested.connect(self._set_day_time)
         self.day_page.view.edit_requested.connect(self.edit_test)
+        self.day_page.view.create_requested.connect(self._new_timed_test)
         self.stack = QStackedWidget()
         self.stack.addWidget(self.gantt)
         self.stack.addWidget(self.day_page)
@@ -305,21 +307,33 @@ class MainWindow(QMainWindow):
         scrollbar = self._legend_scroll.verticalScrollBar().sizeHint().width()
         self.side.set_panel_width(hint.width() + scrollbar + 4)
 
-    def _new_test(self, equipment_id: str, start: date, end: date) -> None:
-        """Nová rezervace: z Ganttu se nejdřív zeptá, zda jde o nový test, nebo doplnění existujícího."""
+    def _new_test(self, equipment_id: str, start: date, end: date,
+                  day_times: dict[date, TimeRange] | None = None) -> None:
+        """Nová rezervace: z Ganttu / rozvrhu dne se nejdřív zeptá, zda jde o nový test, nebo doplnění existujícího.
+
+        `day_times` = čas z rozvrhu dne (jednodenní rezervace hodinového zařízení).
+        """
         snapshot = self.last_snapshot
         if not self.gantt.cfg.editable or snapshot is None:
             return
         test_id = NEW_TEST
         if equipment_id:  # z Ganttu (Ctrl+N zakládá rovnou nový test)
-            test_id = choose_test(snapshot, f"{self.equipment_name(equipment_id)}, {fmt_range(start, end)}", self)
+            where = f"{self.equipment_name(equipment_id)}, {fmt_range(start, end)}"
+            if day_times and (span := day_times.get(start)):
+                where += f" {fmt_time(span.start)}–{fmt_time(span.end)}"
+            test_id = choose_test(snapshot, where, self)
             if test_id is None:
                 return
         if test_id == NEW_TEST:
-            dialog = new_test_dialog(self.data, snapshot, equipment_id, start, end, self)
+            dialog = new_test_dialog(self.data, snapshot, equipment_id, start, end, self, day_times)
         else:
-            dialog = add_to_test_dialog(self.data, snapshot, test_id, equipment_id, start, end, self)
+            dialog = add_to_test_dialog(self.data, snapshot, test_id, equipment_id, start, end, self, day_times)
         self._run_dialog(dialog)
+
+    def _new_timed_test(self, equipment_id: str, span: TimeRange) -> None:
+        """Rozvrh dne: tažení / dvojklik na prázdné místo → nový test (nebo rezervace k existujícímu) s časem."""
+        day = self.day_page.view.day
+        self._new_test(equipment_id, day, day, {day: span})
 
     def edit_test(self, res_id: str) -> None:
         """Dialog testu, ke kterému patří rezervace (dvojklik na blok)."""

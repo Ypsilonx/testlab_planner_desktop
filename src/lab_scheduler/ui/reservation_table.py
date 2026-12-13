@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDateEdit,
     QGridLayout,
+    QHBoxLayout,
     QLabel,
     QLineEdit,
     QSpinBox,
@@ -23,15 +24,78 @@ from PySide6.QtWidgets import (
 )
 
 from lab_scheduler import config
+from lab_scheduler.day_schedule import fmt_time
 from lab_scheduler.editing import RecordEdit
 from lab_scheduler.i18n import _, qt_date_format
-from lab_scheduler.models import Reservation, ReservationStatus, new_reservation_id
+from lab_scheduler.models import MINUTES_PER_DAY, Reservation, ReservationStatus, TimeRange, new_reservation_id
 from lab_scheduler.storage import Snapshot
 from lab_scheduler.ui import combos
 
 # Záhlaví sloupců (první = značka řádku otevřeného z Ganttu, poslední = odebrání nového řádku)
-_HEADERS = ("", _("Zařízení") + " *", _("Účel") + " *", _("Od") + " *", _("Do") + " *", "", _("Sloty"), _("Stav"),
-            _("Stav provozu"), _("Odpovědná osoba"), _("Poznámka"), "")
+_HEADERS = ("", _("Zařízení") + " *", _("Účel") + " *", _("Od") + " *", _("Do") + " *", "", _("Čas"), _("Sloty"),
+            _("Stav"), _("Stav provozu"), _("Odpovědná osoba"), _("Poznámka"), "")
+
+
+class TimeSpanEdit(QWidget):
+    """Čas od–do po krocích mřížky rozvrhu dne; „—“ v poli Od = bez času (nerozvrženo)."""
+
+    changed = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        step = config.DAY_VIEW.step_min
+        self.start = QComboBox()
+        self.end = QComboBox()
+        for combo in (self.start, self.end):
+            # šířka ručně: styl Windows 11 přidává okraje, se kterými výpočet obsahu nepočítá → „09:(“
+            combo.setMinimumWidth(combo.fontMetrics().horizontalAdvance("00:00") + config.TIME_COMBO_PADDING)
+        self.start.addItem("—", None)
+        for minutes in range(0, MINUTES_PER_DAY, step):
+            self.start.addItem(fmt_time(minutes), minutes)
+        for minutes in range(step, MINUTES_PER_DAY + 1, step):
+            self.end.addItem(fmt_time(minutes), minutes)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(2)
+        layout.addWidget(self.start)
+        layout.addWidget(QLabel("–"))
+        layout.addWidget(self.end)
+        self.start.currentIndexChanged.connect(self._on_start)
+        self.end.currentIndexChanged.connect(self._on_end)
+
+    def value(self) -> TimeRange | None:
+        """Zvolený úsek; None = bez času."""
+        start = self.start.currentData()
+        return None if start is None else TimeRange(start, self.end.currentData())
+
+    def set_value(self, span: TimeRange | None) -> None:
+        """Nastaví úsek (None = „—“) bez ohlášení změny."""
+        for combo in (self.start, self.end):
+            combo.blockSignals(True)
+        self.start.setCurrentIndex(0 if span is None else max(self.start.findData(span.start), 0))
+        end = span.end if span else config.DAY_VIEW.focus_start * 60 + config.DAY_VIEW.default_min
+        self.end.setCurrentIndex(max(self.end.findData(end), 0))
+        self.end.setEnabled(span is not None)
+        for combo in (self.start, self.end):
+            combo.blockSignals(False)
+
+    def _on_start(self) -> None:
+        """Konec musí být po začátku – jinak se posune na začátek + výchozí délku."""
+        start = self.start.currentData()
+        self.end.setEnabled(start is not None)
+        if start is not None and self.end.currentData() <= start:
+            end = min(start + config.DAY_VIEW.default_min, MINUTES_PER_DAY)
+            self.end.setCurrentIndex(self.end.findData(end))  # ohlásí změnu sám
+            return
+        self.changed.emit()
+
+    def _on_end(self) -> None:
+        """Začátek musí být před koncem – jinak se posune o krok před konec."""
+        start, end = self.start.currentData(), self.end.currentData()
+        if start is not None and start >= end:
+            self.start.setCurrentIndex(self.start.findData(end - config.DAY_VIEW.step_min))
+            return
+        self.changed.emit()
 
 
 class ReservationRow:
@@ -46,6 +110,9 @@ class ReservationRow:
         self.start = QDateEdit(calendarPopup=True, displayFormat=qt_date_format())
         self.end = QDateEdit(calendarPopup=True, displayFormat=qt_date_format())
         self.days = QLabel()
+        self.time = TimeSpanEdit()
+        self.time.setToolTip(_("Čas v rozvrhu dne – jen u zařízení „Po hodinách“ a jednodenní rezervace; "
+                               "„—“ = bez času. Vícedenní rezervaci rozvrhněte v rozvrhu dne."))
         self.slots = QSpinBox(minimum=1, maximum=99)
         self.status = QComboBox()
         self.state = QComboBox()
@@ -61,7 +128,7 @@ class ReservationRow:
     @property
     def widgets(self) -> tuple[QWidget, ...]:
         """Widgety v pořadí sloupců."""
-        return (self.marker, self.equipment, self.purpose, self.start, self.end, self.days, self.slots,
+        return (self.marker, self.equipment, self.purpose, self.start, self.end, self.days, self.time, self.slots,
                 self.status, self.state, self.responsible, self.note, self.remove)
 
     def fill(self, res: Reservation) -> None:
@@ -76,6 +143,7 @@ class ReservationRow:
         self.slots.setValue(res.slots_used)
         self.status.setCurrentIndex(max(self.status.findData(res.status), 0))
         self.note.setText(res.note)
+        self.time.set_value(res.day_times.get(res.start_date) if res.start_date == res.end_date else None)
 
     def values(self) -> dict[str, Any]:
         """Hodnoty editovatelných polí řádku."""
@@ -89,7 +157,23 @@ class ReservationRow:
             "state_id": self.state.currentData(),
             "responsible": self.responsible.currentData(),
             "note": self.note.text().strip(),
+            "day_times": self._day_times(),
         }
+
+    def _times_editable(self) -> bool:
+        """Čas jde zadat: hodinové zařízení a jednodenní rezervace."""
+        eq_id = self.equipment.currentData()
+        hourly = any(e.id == eq_id and e.hourly for e in self.snapshot.equipment.items)
+        return hourly and self.start.date() == self.end.date()
+
+    def _day_times(self) -> dict:
+        """Rozvrh rezervace po úpravě: u editovatelného řádku čas z formuláře, jinak beze změny
+        (vícedenní rozvrh se mění v rozvrhu dne; dny mimo nový termín ořízne model)."""
+        if not self._times_editable():
+            return dict(self.edit.base.day_times)
+        day = self.start.date().toPython()
+        span = self.time.value()
+        return {day: span} if span else {}
 
     def candidate(self, test_id: str) -> Reservation:
         """Rezervace tak, jak by vypadala po uložení (nad posledním známým stavem z disku)."""
@@ -105,6 +189,7 @@ class ReservationRow:
         days = (self.end.date().toPython() - self.start.date().toPython()).days + 1
         self.days.setText(_("{n} d").format(n=days))
         combos.mark_recommended(self.responsible, not self.responsible.currentData())
+        self.time.setEnabled(self._times_editable())
 
 
 class ReservationTable(QWidget):
@@ -135,6 +220,7 @@ class ReservationTable(QWidget):
             combo.currentIndexChanged.connect(self._on_change)
         row.slots.valueChanged.connect(self._on_change)
         row.note.textChanged.connect(self._on_change)
+        row.time.changed.connect(self._on_change)
         row.end.dateChanged.connect(self._on_change)
         row.start.dateChanged.connect(lambda value, r=row: self._on_start(r, value))
         row.remove.clicked.connect(lambda _checked=False, r=row: self.remove(r))
@@ -169,7 +255,9 @@ class ReservationTable(QWidget):
         self.changed.emit()
 
 
-def new_reservation(test_id: str, equipment_id: str, start: date, end: date, purpose_id: str = "") -> Reservation:
-    """Koncept nové rezervace (verze 0) předvyplněný zařízením, termínem a případně účelem."""
+def new_reservation(test_id: str, equipment_id: str, start: date, end: date, purpose_id: str = "",
+                    day_times: dict[date, TimeRange] | None = None) -> Reservation:
+    """Koncept nové rezervace (verze 0) předvyplněný zařízením, termínem, případně účelem a časem (rozvrh dne)."""
     return Reservation(id=new_reservation_id(), test_id=test_id, equipment_id=equipment_id,
-                       start_date=start, end_date=end, version=0, purpose_id=purpose_id)
+                       start_date=start, end_date=end, version=0, purpose_id=purpose_id,
+                       day_times=dict(day_times or {}))
