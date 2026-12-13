@@ -64,7 +64,7 @@ TV = ViewConfig(
 
 @dataclass(frozen=True)
 class DayViewConfig:
-    """Pohled Den (hodinová zařízení): osa 0–24 h, pracovní doba širší; jen počítač, ne TV.
+    """Pohled Den (rozvrh jednoho hodinového zařízení): osa 0–24 h, pracovní doba širší; jen počítač, ne TV.
 
     Šířka hodiny se dopočítá z šířky okna (osa se vejde bez vodorovného posuvníku);
     hodina v pracovní době je `focus_ratio`× širší než mimo ni.
@@ -76,13 +76,14 @@ class DayViewConfig:
     min_hour_width: float = 18.0  # px, nejužší hodina mimo pracovní dobu (užší okno → posuvník)
     step_min: int = 15  # min, mřížka a přichytávání
     default_min: int = 60  # min, výchozí délka bloku přetaženého z pruhu nerozvržených
-    lane_height: float = 26.0  # px, výška bloku (podřádku)
+    lane_height: float = 34.0  # px, výška bloku (podřádku)
     row_padding: float = 4.0  # px nad a pod bloky v řádku zařízení
     header_height: float = 28.0  # výška hlavičky s hodinami
     label_width: float = 190.0  # šířka levého sloupce se zařízeními
     chip_width: float = 200.0  # px, šířka bloku v pruhu nerozvržených
     font_pt: int = 9
-    card_width: int = 380  # px, karta s detaily testu
+    detail_width: int = 420  # px, výchozí šířka panelu s detaily vpravo (mění se tažením předělu)
+    detail_min_width: int = 260  # px, nejužší panel s detaily
 
 
 DAY_VIEW = DayViewConfig()

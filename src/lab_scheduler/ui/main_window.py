@@ -77,7 +77,8 @@ class MainWindow(QMainWindow):
         self.resize(1400, 800)
 
         self.gantt = GanttView(config.TV if tv_mode else config.DESKTOP)
-        self.day_page = DayPage()  # pohled Den (hodinová zařízení), jen mimo TV
+        self.day_page = DayPage()  # rozvrh dne hodinového zařízení (ikona ⏱ v plánu), jen mimo TV
+        self.day_page.back_requested.connect(lambda: self._show_day_view(""))
         self.stack = QStackedWidget()
         self.stack.addWidget(self.gantt)
         self.stack.addWidget(self.day_page)
@@ -85,8 +86,8 @@ class MainWindow(QMainWindow):
         self._build_legend()
         self._build_toolbar(tv_mode)
         self.status = QLabel(_("Načítám…"))
-        for card in (self.gantt.card, self.day_page.view.card):
-            card.folder_failed.connect(lambda msg: self.statusBar().showMessage(msg, 10000))
+        for source in (self.gantt.card, self.day_page.details):
+            source.folder_failed.connect(lambda msg: self.statusBar().showMessage(msg, 10000))
         self.folder_opener = FolderOpener(self)
         self.folder_opener.failed.connect(lambda msg: self.statusBar().showMessage(msg, 10000))
         self.statusBar().addWidget(self.status, 1)
@@ -107,6 +108,7 @@ class MainWindow(QMainWindow):
         self.gantt.downtime_menu_requested.connect(self._show_downtime_menu)
         self.gantt.downtime_requested.connect(lambda ids, start, end: self.open_downtime(None, ids, start, end))
         self.gantt.reschedule_requested.connect(self._reschedule_test)
+        self.gantt.day_view_requested.connect(self._show_day_view)
         # zápisy mimo dialog (přetažení, Zpět/Znovu): request_id → _QuickOp
         self._quick: dict[str, _QuickOp] = {}
         self.data.saved.connect(self._on_quick_saved)
@@ -138,10 +140,6 @@ class MainWindow(QMainWindow):
         new_test.triggered.connect(lambda: self._new_test("", date.today(), date.today() + timedelta(days=6)))
         today = QAction(_("Dnes"), self, shortcut=QKeySequence("Home"))
         today.triggered.connect(self._go_today)
-        self.day_action = QAction(_("Den"), self, shortcut=QKeySequence("Ctrl+D"), checkable=True)
-        self.day_action.setToolTip(_("Rozvrh hodinových zařízení po čtvrthodinách na zvolený den (Ctrl+D)"))
-        self.day_action.setVisible(False)  # ukáže se, až data obsahují hodinové zařízení
-        self.day_action.toggled.connect(self._show_day_view)
         self.zoom_in = QAction(_("Přiblížit"), self, shortcut=QKeySequence.StandardKey.ZoomIn)
         self.zoom_in.triggered.connect(lambda: self.gantt.zoom(1.25))
         self.zoom_out = QAction(_("Oddálit"), self, shortcut=QKeySequence.StandardKey.ZoomOut)
@@ -166,7 +164,7 @@ class MainWindow(QMainWindow):
         help_action = QAction(_("Nápověda"), self, shortcut=QKeySequence("F1"))
         help_action.setToolTip(_("Ovládání myší, klávesové zkratky, význam barev (F1)"))
         help_action.triggered.connect(self.show_help)
-        for action in (new_test, today, self.day_action, self.zoom_in, self.zoom_out, refresh, admin, stats_action, self.legend_action, self.tv_action, help_action):
+        for action in (new_test, today, self.zoom_in, self.zoom_out, refresh, admin, stats_action, self.legend_action, self.tv_action, help_action):
             self.toolbar.addAction(action)
             self.addAction(action)  # zkratky fungují i při skryté liště (TV režim)
         self._build_language_menu()
@@ -222,25 +220,29 @@ class MainWindow(QMainWindow):
         self._settings.setValue("legend_pinned", pinned)
 
     def _go_today(self) -> None:
-        """„Dnes“ (Home): v plánu posun osy na dnešek, v pohledu Den rozvrh dneška."""
-        if self.day_action.isChecked():
+        """„Dnes“ (Home): v plánu posun osy na dnešek, v rozvrhu dne rozvrh dneška."""
+        if self.stack.currentWidget() is self.day_page:
             self.day_page.select_offset(0)
         else:
             self.gantt.scroll_to_today()
 
-    def _show_day_view(self, on: bool) -> None:
-        """Přepne mezi plánem (Gantt) a pohledem Den; přiblížení platí jen pro plán."""
+    def _show_day_view(self, equipment_id: str) -> None:
+        """Otevře rozvrh dne zařízení `equipment_id` ("" = zpět na plán); přiblížení platí jen pro plán."""
+        on = bool(equipment_id) and not self.tv_action.isChecked()
+        if on:
+            self.day_page.open(equipment_id)
         self.stack.setCurrentWidget(self.day_page if on else self.gantt)
         self.zoom_in.setEnabled(not on)
         self.zoom_out.setEnabled(not on)
         self.gantt.card.hide_now()
-        self.day_page.view.card.hide_now()
+        if not on:
+            self.gantt.setFocus()
 
     def _apply_mode(self, tv_mode: bool) -> None:
         """Přepne Desktop / TV režim (TV: celá obrazovka, skrytá lišta, větší písmo)."""
         self.toolbar.setVisible(not tv_mode)
-        self.day_action.setChecked(False)  # pohled Den se v TV neukazuje
-        self.day_action.setEnabled(not tv_mode)
+        if tv_mode:
+            self._show_day_view("")  # rozvrh dne se v TV neukazuje
         cfg = config.TV if tv_mode else config.DESKTOP
         self.legend.set_font_pt(cfg.font_pt)
         font = self.status.font()
@@ -259,10 +261,6 @@ class MainWindow(QMainWindow):
         reservations, errors = snapshot.reservations, snapshot.errors
         self.gantt.set_data(snapshot)
         self.day_page.set_data(snapshot)
-        has_hourly = self.day_page.view.has_rows()  # hodinová zařízení kromě vyřazených
-        self.day_action.setVisible(has_hourly)
-        if not has_hourly:
-            self.day_action.setChecked(False)
         self.last_snapshot = snapshot
         self._update_legend(snapshot)
         if self._first_load:
@@ -353,6 +351,8 @@ class MainWindow(QMainWindow):
             if equipment.status is not status:
                 action.triggered.connect(lambda _checked=False, s=status: self._set_equipment_status(equipment, s))
         menu.addSeparator()
+        if equipment.hourly:
+            menu.addAction(_("Rozvrh dne…"), lambda: self._show_day_view(equipment_id))
         menu.addAction(_("Přidat nedostupnost…"),
                        lambda: self.open_downtime(None, [equipment_id], date.today(), date.today()))
         menu.addAction(_("Upravit zařízení…"), lambda: self.open_admin("equipment", equipment_id))

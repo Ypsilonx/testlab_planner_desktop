@@ -22,7 +22,7 @@ from lab_scheduler.lab_calendar import HolidayCalendar
 from lab_scheduler.models import Downtime, DowntimeKind, Equipment, Reservation
 from lab_scheduler.storage import Snapshot
 from lab_scheduler.ui.block_info import InfoIndex
-from lab_scheduler.ui.equipment_card import paint_equipment_card
+from lab_scheduler.ui.equipment_card import paint_equipment_card, schedule_icon_rect
 from lab_scheduler.ui.layout import RowLayout, build_rows, total_lanes
 from lab_scheduler.ui.popup_card import PopupCard
 from lab_scheduler.ui.reservation_item import ReservationItem
@@ -93,6 +93,7 @@ class GanttView(QGraphicsView):
     equipment_edit_requested = Signal(str)  # id zařízení (dvojklik v levém sloupci)
     downtime_menu_requested = Signal(str, QPoint)  # id nedostupnosti (pravé tlačítko na jejím volném dni)
     downtime_requested = Signal(list, object, object)  # id zařízení, první den, poslední den (výběr tažením)
+    day_view_requested = Signal(str)  # id hodinového zařízení (klik na ikonu ⏱ v levém sloupci)
 
     def __init__(self, cfg: ViewConfig, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -321,6 +322,10 @@ class GanttView(QGraphicsView):
             self.viewport().setCursor(Qt.CursorShape.ClosedHandCursor)
             self.card.hide_now()
             return
+        if event.button() == Qt.MouseButton.LeftButton and (row := self._schedule_icon_at(pos)):
+            self.card.hide_now()
+            self.day_view_requested.emit(row.equipment.id)
+            return
         cell = self._cell_at(pos)
         item = self._item_at(pos)
         shift = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
@@ -404,6 +409,23 @@ class GanttView(QGraphicsView):
         elif (cell := self._cell_at(event.pos())) and (downtime := cell[0].downtime.get(cell[1])):
             self.downtime_menu_requested.emit(downtime.id, event.globalPos())
 
+    def _label_card_rect(self, row: RowLayout) -> QRectF:
+        """Obdélník karty zařízení v levém sloupci (souřadnice viewportu)."""
+        m = config.LABEL_CARD_MARGIN
+        y = self.cfg.header_height + row.top + self.mapFromScene(QPointF(0, 0)).y()
+        return QRectF(m, y + m, self.cfg.label_width - 2 * m, row.height - 2 * m)
+
+    def _shows_schedule_icon(self, row: RowLayout) -> bool:
+        """Ikona rozvrhu dne: hodinové zařízení a jen při editaci (TV pohled Den nenabízí)."""
+        return row.equipment.hourly and self.cfg.editable
+
+    def _schedule_icon_at(self, pos: QPoint) -> RowLayout | None:
+        """Řádek, jehož ikonu ⏱ v kartě zařízení je bod `pos` (viewport), jinak None."""
+        row = self._label_row_at(pos)
+        if row is None or not self._shows_schedule_icon(row):
+            return None
+        return row if schedule_icon_rect(self._label_card_rect(row), self.font_eq_small).contains(QPointF(pos)) else None
+
     def _label_row_at(self, pos: QPoint) -> RowLayout | None:
         """Řádek zařízení pod bodem v připnutém levém sloupci s názvy."""
         if pos.x() > self.cfg.label_width or pos.y() <= self.cfg.header_height:
@@ -433,6 +455,9 @@ class GanttView(QGraphicsView):
         item = self._item_at(event.position().toPoint())
         if self.cfg.editable and item is not None and self._edge_at(item, event.position().toPoint()):
             self.viewport().setCursor(Qt.CursorShape.SizeHorCursor)  # okraj bloku = změna délky
+        elif self._schedule_icon_at(event.position().toPoint()):
+            self.viewport().setCursor(Qt.CursorShape.PointingHandCursor)
+            QToolTip.showText(event.globalPosition().toPoint(), _("Rozvrh dne po hodinách"), self.viewport())
         else:
             self.viewport().unsetCursor()
         self._highlight_test(item.res.test_id if item and len(item.info.siblings) > 1 else None)
@@ -752,15 +777,14 @@ class GanttView(QGraphicsView):
             y = cfg.header_height + row.top + dy
             if y > height or y + row.height < cfg.header_height:
                 continue
-            m = config.LABEL_CARD_MARGIN
-            self._draw_label_card(painter, row, QRectF(m, y + m, width - 2 * m, row.height - 2 * m))
+            self._draw_label_card(painter, row, self._label_card_rect(row))
         painter.setPen(QPen(QColor(config.GRID_WEEK), 1))
         painter.drawLine(QPointF(width, 0), QPointF(width, height))
 
     def _draw_label_card(self, painter: QPainter, row: RowLayout, card: QRectF) -> None:
         """Jedna karta zařízení v levém sloupci (`card` = obdélník ve viewportu)."""
         paint_equipment_card(painter, card, row.equipment, row.load_today, self.font_eq_name, self.font_eq_small,
-                             self.cfg.font_pt)
+                             self.cfg.font_pt, self._shows_schedule_icon(row))
 
     def _draw_header(self, painter: QPainter, scroll_x: float) -> None:
         """Hlavička: horní pás týdny (KW + měsíc), spodní pás dny; víkendy a dnešek zvýrazněné."""

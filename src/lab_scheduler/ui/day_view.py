@@ -1,9 +1,9 @@
-"""Pohled Den: rozvrh hodinových zařízení na jeden den (osa 0–24 h po čtvrthodinách).
+"""Pohled Den: rozvrh jednoho hodinového zařízení na jeden den (osa 0–24 h po čtvrthodinách).
 
-Shora dolů: pruh nerozvržených rezervací (bez přiděleného času, seskupené podle zařízení),
-hlavička hodin a řádky zařízení s rozvrženými bloky. Pozadí, mřížka a popisky se kreslí
-v `drawBackground`, bloky jsou položky scény (`ReservationItem` jako v Ganttu), čára aktuálního
-času v `drawForeground`. Pohled je jen na počítači – v TV režimu ho hlavní okno nenabízí.
+Otevírá se ikonou ⏱ u zařízení v Ganttu. Shora dolů: pruh nerozvržených rezervací (bez přiděleného
+času), hlavička hodin a řádek zařízení s rozvrženými bloky; vpravo panel s detaily vybraného testu.
+Pozadí, mřížka a popisky se kreslí v `drawBackground`, bloky jsou položky scény (`ReservationItem`
+jako v Ganttu), čára aktuálního času v `drawForeground`. Jen na počítači – v TV režimu se nenabízí.
 """
 
 from __future__ import annotations
@@ -12,13 +12,15 @@ import math
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
-from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QKeySequence, QPainter, QPen, QShortcut
 from PySide6.QtWidgets import (
     QButtonGroup,
+    QComboBox,
     QGraphicsScene,
     QGraphicsView,
     QHBoxLayout,
+    QSplitter,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -30,10 +32,10 @@ from lab_scheduler.day_schedule import assign_lanes, day_reservations, fmt_time,
 from lab_scheduler.i18n import _, fmt_date, weekday_short
 from lab_scheduler.models import Equipment, Reservation
 from lab_scheduler.storage import Snapshot
-from lab_scheduler.ui.block_info import InfoIndex
+from lab_scheduler.ui.block_info import BlockInfo, InfoIndex
 from lab_scheduler.ui.day_axis import TimeAxis
+from lab_scheduler.ui.day_details import DetailPanel
 from lab_scheduler.ui.equipment_card import paint_equipment_card
-from lab_scheduler.ui.popup_card import PopupCard
 from lab_scheduler.ui.reservation_item import ReservationItem
 
 _BAND_GAP = 6.0  # px mezi bloky v pruhu nerozvržených
@@ -50,20 +52,25 @@ class _Row:
     lanes: dict[str, int] = field(default_factory=dict)
     conflicts: set[str] = field(default_factory=set)  # id rezervací v okamžiku nad kapacitou
     peak: int = 0  # nejvyšší souběžně obsazené sloty
+    card_height: float = 0.0  # výška karty zařízení (jen část řádku s bloky, řádek sám vyplní okno)
 
 
 @dataclass
-class _BandRow:
-    """Řádek pruhu nerozvržených: rezervace jednoho zařízení bez času v daný den."""
+class _Band:
+    """Pruh nerozvržených: rezervace zařízení bez času v daný den."""
 
-    equipment: Equipment
     top: float
     height: float
     items: list[Reservation]
 
 
 class DayView(QGraphicsView):
-    """Rozvrh jednoho dne; data přes `set_data`, den přes `set_day`."""
+    """Rozvrh jednoho zařízení na jeden den; data přes `set_data`, výběr přes `set_equipment` / `set_day`.
+
+    Klik na blok ho vybere (`selection_changed` s id rezervace, prázdné = nic).
+    """
+
+    selection_changed = Signal(str)
 
     def __init__(self, cfg: DayViewConfig = config.DAY_VIEW, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -73,17 +80,17 @@ class DayView(QGraphicsView):
         self.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         self.cfg = cfg  # `ReservationItem` čte `cfg.label_width`
         self.day = date.today()
+        self.equipment_id = ""
+        self.hourly_ids: list[str] = []  # hodinová zařízení (bez vyřazených) v pořadí z konfigurace
         self.axis = TimeAxis.fit(cfg.label_width, 800, cfg.focus_start, cfg.focus_end, cfg.focus_ratio,
                                  cfg.min_hour_width)
         self._snapshot: Snapshot | None = None
         self._index: InfoIndex | None = None
-        self.rows: list[_Row] = []
-        self.band: list[_BandRow] = []
+        self.row: _Row | None = None
+        self.band: _Band | None = None
         self._header_top = 0.0
         self._items: dict[str, ReservationItem] = {}
-        self.card = PopupCard()
-        self.card.set_style(cfg.font_pt, cfg.card_width)
-        self.viewport().setMouseTracking(True)
+        self.selected = ""  # id vybrané rezervace
         self.font_block = QFont("Segoe UI", cfg.font_pt)
         self.font_header = QFont("Segoe UI", max(cfg.font_pt - 1, 7))
         self.font_eq_name = QFont(config.LABEL_FONT, cfg.font_pt + 1, QFont.Weight.DemiBold)
@@ -92,7 +99,7 @@ class DayView(QGraphicsView):
     # --- veřejné API ------------------------------------------------------
 
     def set_data(self, snapshot: Snapshot) -> None:
-        """Nahradí zobrazená data a překreslí."""
+        """Nahradí zobrazená data a překreslí (výběr zůstane, pokud rezervace dál v rozvrhu je)."""
         self._snapshot = snapshot
         self._index = InfoIndex(snapshot)
         self._rebuild()
@@ -103,103 +110,122 @@ class DayView(QGraphicsView):
             self.day = day
             self._rebuild()
 
-    def has_rows(self) -> bool:
-        """Je co zobrazit (aspoň jedno hodinové zařízení)."""
-        return bool(self.rows)
+    def set_equipment(self, equipment_id: str) -> None:
+        """Zobrazí rozvrh zařízení `equipment_id`."""
+        if equipment_id != self.equipment_id:
+            self.equipment_id = equipment_id
+            self._rebuild()
+
+    def selected_info(self) -> BlockInfo | None:
+        """Údaje vybrané rezervace (pro panel s detaily); None = nic vybráno."""
+        item = self._items.get(self.selected)
+        return item.info if item else None
 
     # --- rozvržení --------------------------------------------------------
 
     def _rebuild(self) -> None:
-        """Přepočte osu podle šířky okna, rozvržení řádků a znovu vytvoří bloky."""
+        """Přepočte osu podle šířky okna, rozvržení a znovu vytvoří bloky."""
         cfg = self.cfg
         self.axis = TimeAxis.fit(cfg.label_width, self.viewport().width() - cfg.label_width - 2,
                                  cfg.focus_start, cfg.focus_end, cfg.focus_ratio, cfg.min_hour_width)
-        self.rows, self.band = [], []
-        scene = self.scene()
-        scene.clear()
+        self.row, self.band = None, None
+        self.scene().clear()
         self._items = {}
-        if self._snapshot is None:
+        if self._snapshot is not None:
+            self._layout(self._snapshot)
+        if self.selected and self.selected not in self._items:
+            self._select("")
+        elif item := self._items.get(self.selected):
+            item.set_highlighted(True)
+            self.selection_changed.emit(self.selected)  # panel dostane čerstvá data
+        self.viewport().update()
+
+    def _layout(self, snapshot: Snapshot) -> None:
+        """Rozvrhne pruh nerozvržených, hlavičku a řádek zařízení a vytvoří bloky."""
+        cfg = self.cfg
+        groups = day_reservations(snapshot.equipment.items, snapshot.reservations.values(), self.day)
+        self.hourly_ids = list(groups)
+        eq = next((e for e in snapshot.equipment.items if e.id == self.equipment_id), None)
+        if eq is None or self.equipment_id not in groups:
             return
-        by_equipment = {e.id: e for e in self._snapshot.equipment.items}
-        groups = day_reservations(self._snapshot.equipment.items, self._snapshot.reservations.values(), self.day)
+        items = groups[self.equipment_id]
 
         per_line = max(int((self.axis.right - self.axis.left + _BAND_GAP) // (cfg.chip_width + _BAND_GAP)), 1)
+        waiting = [r for r in items if time_of(r, self.day) is None]
         y = 0.0
-        for eq_id, items in groups.items():
-            waiting = [r for r in items if time_of(r, self.day) is None]
-            if waiting:
-                lines = math.ceil(len(waiting) / per_line)
-                height = lines * (cfg.lane_height + cfg.row_padding) + cfg.row_padding
-                self.band.append(_BandRow(by_equipment[eq_id], y, height, waiting))
-                y += height
+        if waiting:
+            height = math.ceil(len(waiting) / per_line) * (cfg.lane_height + cfg.row_padding) + cfg.row_padding
+            self.band = _Band(y, height, waiting)
+            y += height
         self._header_top = y
         y += cfg.header_height
-        for eq_id, items in groups.items():
-            eq = by_equipment[eq_id]
-            timed = [r for r in items if time_of(r, self.day) is not None]
-            lanes = assign_lanes(timed, self.day)
-            n_lanes = max([*lanes.values(), 0]) + 1
-            height = max(n_lanes * cfg.lane_height + 2 * cfg.row_padding, 2 * cfg.lane_height)
-            self.rows.append(_Row(eq, y, height, timed, lanes, peak_conflicts(timed, self.day, eq.capacity),
-                                  peak_load(timed, self.day)))
-            y += height
-        scene.setSceneRect(0, 0, self.axis.right + 1, y + 1)
+        timed = [r for r in items if time_of(r, self.day) is not None]
+        lanes = assign_lanes(timed, self.day)
+        n_lanes = max([*lanes.values(), 0]) + 1
+        card_height = max(n_lanes * cfg.lane_height + 2 * cfg.row_padding, 2 * cfg.lane_height)
+        # řádek vyplní zbytek okna – rozvrh je jedna souvislá plocha (víc podřádků → posuvník)
+        height = max(card_height, self.viewport().height() - y - 2)
+        self.row = _Row(eq, y, height, timed, lanes, peak_conflicts(timed, self.day, eq.capacity),
+                        peak_load(timed, self.day), card_height)
+        self.scene().setSceneRect(0, 0, self.axis.right + 1, y + height + 1)
 
-        for band in self.band:
-            for i, res in enumerate(band.items):
-                line, col = divmod(i, per_line)
-                item = ReservationItem(self._index.info(res), cfg.chip_width, cfg.lane_height, self.font_block)
-                item.setPos(self.axis.left + col * (cfg.chip_width + _BAND_GAP),
-                            band.top + cfg.row_padding + line * (cfg.lane_height + cfg.row_padding))
-                self._add(item)
-        for row in self.rows:
-            for res in row.timed:
-                span = time_of(res, self.day)
-                x0, x1 = self.axis.x_of(span.start), self.axis.x_of(span.end)
-                info = self._index.info(res)
-                text = f"{fmt_time(span.start)}–{fmt_time(span.end)} {info.label}"
-                item = ReservationItem(info, x1 - x0, cfg.lane_height, self.font_block, text)
-                item.setPos(x0, row.top + cfg.row_padding + row.lanes[res.id] * cfg.lane_height)
-                self._add(item)
-
-        shown = self._items.get(self.card.current_key or "")
-        self.card.refresh((lambda: shown.card(True)) if shown else None)
-        self.viewport().update()
+        for i, res in enumerate(waiting):
+            line, col = divmod(i, per_line)
+            item = ReservationItem(self._index.info(res), cfg.chip_width, cfg.lane_height, self.font_block)
+            item.setPos(self.axis.left + col * (cfg.chip_width + _BAND_GAP),
+                        self.band.top + cfg.row_padding + line * (cfg.lane_height + cfg.row_padding))
+            self._add(item)
+        for res in timed:
+            span = time_of(res, self.day)
+            x0, x1 = self.axis.x_of(span.start), self.axis.x_of(span.end)
+            info = self._index.info(res)
+            item = ReservationItem(info, x1 - x0, cfg.lane_height, self.font_block,
+                                   f"{fmt_time(span.start)}–{fmt_time(span.end)} {info.label}")
+            item.setPos(x0, y + cfg.row_padding + lanes[res.id] * cfg.lane_height)
+            self._add(item)
 
     def _add(self, item: ReservationItem) -> None:
         """Přidá blok do scény a zapamatuje si ho podle id rezervace."""
         self.scene().addItem(item)
         self._items[item.res.id] = item
 
+    def _select(self, res_id: str) -> None:
+        """Vybere blok (obrys) a ohlásí změnu výběru."""
+        if old := self._items.get(self.selected):
+            old.set_highlighted(False)
+        self.selected = res_id
+        if new := self._items.get(res_id):
+            new.set_highlighted(True)
+        self.selection_changed.emit(res_id)
+
     # --- kreslení ---------------------------------------------------------
 
     def drawBackground(self, painter: QPainter, rect: QRectF) -> None:  # noqa: N802 – Qt API
-        """Pruh nerozvržených, hlavička hodin, mimopracovní hodiny, souběh nad kapacitou, mřížka a karty zařízení."""
-        cfg, axis = self.cfg, self.axis
+        """Pruh nerozvržených, hlavička hodin, mimopracovní hodiny, souběh nad kapacitou, mřížka a karta zařízení."""
         painter.fillRect(rect, QColor("white"))
-        right = axis.right
-        rows_top = self._header_top + cfg.header_height
-        bottom = self.rows[-1].top + self.rows[-1].height if self.rows else rows_top
+        row = self.row
+        if row is None:
+            return
+        cfg, axis = self.cfg, self.axis
+        right, top, bottom = axis.right, row.top, row.top + row.height
 
-        for band in self.band:
-            painter.fillRect(QRectF(0, band.top, right, band.height), QColor(config.DAY_UNSCHEDULED_BG))
-            self._draw_band_label(painter, band)
         if self.band:
-            painter.setPen(QPen(QColor(config.GRID_WEEK), 1))
-            painter.drawLine(QPointF(0, self._header_top), QPointF(right, self._header_top))
+            painter.fillRect(QRectF(0, self.band.top, right, self.band.height), QColor(config.DAY_UNSCHEDULED_BG))
+            painter.setFont(self.font_header)
+            painter.setPen(QColor(config.CARD_MUTED))
+            painter.drawText(QRectF(10, self.band.top, cfg.label_width - 16, self.band.height),
+                             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, _("Nerozvrženo"))
 
         off = QColor(config.DAY_OFF_HOURS_BG)
-        painter.fillRect(QRectF(axis.left, rows_top, axis.x_of(axis.focus_start) - axis.left, bottom - rows_top), off)
-        painter.fillRect(QRectF(axis.x_of(axis.focus_end), rows_top, right - axis.x_of(axis.focus_end),
-                                bottom - rows_top), off)
+        painter.fillRect(QRectF(axis.left, top, axis.x_of(axis.focus_start) - axis.left, row.height), off)
+        painter.fillRect(QRectF(axis.x_of(axis.focus_end), top, right - axis.x_of(axis.focus_end), row.height), off)
 
         over = QColor(config.OVERBOOKED_BG)
-        for row in self.rows:
-            for res in row.timed:
-                if res.id in row.conflicts:
-                    span = time_of(res, self.day)
-                    x0 = axis.x_of(span.start)
-                    painter.fillRect(QRectF(x0, row.top, axis.x_of(span.end) - x0, row.height), over)
+        for res in row.timed:
+            if res.id in row.conflicts:
+                span = time_of(res, self.day)
+                x0 = axis.x_of(span.start)
+                painter.fillRect(QRectF(x0, top, axis.x_of(span.end) - x0, row.height), over)
 
         quarter_pen = QPen(QColor(config.GRID_DAY), 0, Qt.PenStyle.DotLine)
         hour_pen = QPen(QColor(config.GRID_DAY), 0)
@@ -211,28 +237,14 @@ class DayView(QGraphicsView):
                 painter.setPen(quarter_pen)
             else:
                 continue
-            painter.drawLine(QPointF(x, rows_top), QPointF(x, bottom))
-        painter.setPen(QPen(QColor(config.GRID_DAY), 0))
-        for row in self.rows:
-            y = row.top + row.height
-            painter.drawLine(QPointF(0, y), QPointF(right, y))
+            painter.drawLine(QPointF(x, top), QPointF(x, bottom))
+        painter.setPen(hour_pen)
+        painter.drawLine(QPointF(0, bottom), QPointF(right, bottom))
 
         self._draw_header(painter)
         m = config.LABEL_CARD_MARGIN
-        for row in self.rows:
-            paint_equipment_card(painter, QRectF(m, row.top + m, cfg.label_width - 2 * m, row.height - 2 * m),
-                                 row.equipment, row.peak, self.font_eq_name, self.font_eq_small, cfg.font_pt)
-
-    def _draw_band_label(self, painter: QPainter, band: _BandRow) -> None:
-        """Popisek řádku pruhu nerozvržených v levém sloupci."""
-        cfg = self.cfg
-        box = QRectF(10, band.top, cfg.label_width - 16, band.height)
-        metrics = QFontMetrics(self.font_header)
-        painter.setFont(self.font_header)
-        painter.setPen(QColor(config.CARD_MUTED))
-        text = _("Nerozvrženo · {name}").format(name=band.equipment.name)
-        painter.drawText(box, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                         metrics.elidedText(text, Qt.TextElideMode.ElideRight, int(box.width())))
+        paint_equipment_card(painter, QRectF(m, top + m, cfg.label_width - 2 * m, row.card_height - 2 * m),
+                             row.equipment, row.peak, self.font_eq_name, self.font_eq_small, cfg.font_pt)
 
     def _draw_header(self, painter: QPainter) -> None:
         """Hlavička: den vlevo, hodiny na ose (popisky jen tam, kde se vejdou)."""
@@ -266,12 +278,11 @@ class DayView(QGraphicsView):
     def drawForeground(self, painter: QPainter, rect: QRectF) -> None:  # noqa: N802 – Qt API
         """Čára aktuálního času (jen u dneška)."""
         now = datetime.now()
-        if self.day != now.date() or not self.rows:
+        if self.day != now.date() or self.row is None:
             return
         x = self.axis.x_of(now.hour * 60 + now.minute)
-        bottom = self.rows[-1].top + self.rows[-1].height
         painter.setPen(QPen(QColor(config.TODAY_LINE), 2))
-        painter.drawLine(QPointF(x, self._header_top), QPointF(x, bottom))
+        painter.drawLine(QPointF(x, self._header_top), QPointF(x, self.row.top + self.row.height))
 
     # --- události ---------------------------------------------------------
 
@@ -280,33 +291,39 @@ class DayView(QGraphicsView):
         super().resizeEvent(event)
         self._rebuild()
 
-    def mouseMoveEvent(self, event) -> None:  # noqa: N802 – Qt API
-        """Najetí na blok → karta s detaily testu, mimo blok → zavřít."""
-        super().mouseMoveEvent(event)
-        item = next((i for i in self.items(event.position().toPoint()) if isinstance(i, ReservationItem)), None)
-        if item is None:
-            self.card.unhover()
-        else:
-            self.card.hover(item.res.id, lambda: item.card(True), event.globalPosition().toPoint())
-
-    def leaveEvent(self, event) -> None:  # noqa: N802 – Qt API
-        """Myš opustila pohled – karta se zavře."""
-        self.card.unhover()
-        super().leaveEvent(event)
+    def mousePressEvent(self, event) -> None:  # noqa: N802 – Qt API
+        """Klik na blok ho vybere (detaily v panelu), klik mimo bloky výběr zruší."""
+        if event.button() == Qt.MouseButton.LeftButton:
+            item = next((i for i in self.items(event.position().toPoint()) if isinstance(i, ReservationItem)), None)
+            self._select(item.res.id if item else "")
+        super().mousePressEvent(event)
 
 
 class DayPage(QWidget):
-    """Stránka pohledu Den: přepínač Včera / Dnes / Zítra / Pozítří nad `DayView`.
+    """Stránka pohledu Den: lišta (← Plán, zařízení, Včera / Dnes / Zítra / Pozítří), rozvrh a panel s detaily.
 
     Den se drží jako posun od dneška – po půlnoci se „Dnes“ sám posune na nový den.
     """
 
+    back_requested = Signal()  # zpět na plán (tlačítko, Esc, zařízení přestalo být hodinové)
+
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.view = DayView()
+        self.details = DetailPanel()
         self._offset = 0
+
         bar = QHBoxLayout()
         bar.setContentsMargins(6, 4, 6, 4)
+        back = QToolButton(text=_("← Plán"))
+        back.setToolTip(_("Zpět na plán (Esc)"))
+        back.clicked.connect(self.back_requested)
+        self._equipment = QComboBox()
+        self._equipment.currentIndexChanged.connect(lambda _i: self.view.set_equipment(self._equipment.currentData()))
+        bar.addWidget(back)
+        bar.addSpacing(8)
+        bar.addWidget(self._equipment)
+        bar.addSpacing(8)
         self._group = QButtonGroup(self)
         choices = {-1: _("Včera"), 0: _("Dnes"), 1: _("Zítra"), 2: _("Pozítří")}  # posun od dneška → popisek
         for offset, label in choices.items():
@@ -316,20 +333,47 @@ class DayPage(QWidget):
             bar.addWidget(button)
         self._group.idClicked.connect(self.select_offset)
         bar.addStretch(1)
+
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        splitter.addWidget(self.view)
+        splitter.addWidget(self.details)
+        splitter.setStretchFactor(0, 1)
+        splitter.setSizes([10_000, config.DAY_VIEW.detail_width])
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
         layout.addLayout(bar)
-        layout.addWidget(self.view, 1)
+        layout.addWidget(splitter, 1)
 
+        self.view.selection_changed.connect(lambda _id: self.details.show_info(self.view.selected_info()))
+        QShortcut(QKeySequence(Qt.Key.Key_Escape), self, self.back_requested.emit,
+                  context=Qt.ShortcutContext.WidgetWithChildrenShortcut)
         # čára času se posouvá sama; po půlnoci se přepne i den
         self._timer = QTimer(self, interval=config.NOW_LINE_INTERVAL_MS)
         self._timer.timeout.connect(self._tick)
         self._timer.start()
 
+    def open(self, equipment_id: str) -> None:
+        """Otevře rozvrh dneška pro zařízení `equipment_id` (klik na ikonu ⏱ v plánu)."""
+        index = self._equipment.findData(equipment_id)
+        if index >= 0:
+            self._equipment.setCurrentIndex(index)
+        self.view.set_equipment(equipment_id)
+        self.select_offset(0)
+        self.view.setFocus()
+
     def set_data(self, snapshot: Snapshot) -> None:
-        """Nová data ze synchronizace."""
+        """Nová data ze synchronizace; zmizí-li zobrazené zařízení z hodinových, vrátí se na plán."""
         self.view.set_data(snapshot)
+        names = {e.id: e.name for e in snapshot.equipment.items}
+        self._equipment.blockSignals(True)  # naplnění seznamu nemá přepínat zařízení
+        self._equipment.clear()
+        for eq_id in self.view.hourly_ids:
+            self._equipment.addItem(names[eq_id], eq_id)
+        self._equipment.setCurrentIndex(self._equipment.findData(self.view.equipment_id))
+        self._equipment.blockSignals(False)
+        if self.isVisible() and self.view.equipment_id not in self.view.hourly_ids:
+            self.back_requested.emit()
 
     def select_offset(self, offset: int) -> None:
         """Zobrazí den `dnes + offset` (−1 = včera … 2 = pozítří)."""

@@ -27,9 +27,10 @@ Spec: `docs/specs/hodinovy-rezim.md`. Po každém tasku zastávka. Nové texty r
   (`x_of(time)`, `time_at(x)` s přichycením), hlavička hodin, řádky hodinových zařízení, bloky s časem
   (vzhled `block_style`), pruh nerozvržených nad osou (rezervace dne bez času, seskupené podle zařízení),
   překrývající se bloky do podřádků (`day_schedule.assign_lanes`), červeně překryv nad kapacitou, čára aktuálního času
-  (QTimer po minutě), karta po najetí (`PopupCard`).
-- `ui/main_window.py`: `QStackedWidget` Plán / Den, tlačítko „Den“ v liště (skryté bez hodinových zařízení
-  a v TV), přepínač Včera / Dnes / Zítra / Pozítří, data z `data_loaded`.
+  (QTimer po minutě). Hotovo; upraveno na rozvrh **jednoho** zařízení (viz spec): ikona ⏱ v kartě zařízení
+  v Ganttu (`GanttView.day_view_requested`) a menu „Rozvrh dne…“, `DayPage` s „← Plán“ / Esc, výběrem zařízení
+  a dní, panel `ui/day_details.py` (klik na blok = detaily, jen čtení).
+- `ui/main_window.py`: `QStackedWidget` Plán / rozvrh dne, v TV se rozvrh nenabízí.
 - Ověřit: screenshot pohledu Den nad ukázkovými daty (dnes, zítra), čára času, nerozvržené v pruhu.
 
 ## T3 – Rozvrhování tažením

@@ -21,7 +21,7 @@ from lab_scheduler.ui.block_info import BlockInfo
 from lab_scheduler.ui.block_style import STATUS_LABELS
 from lab_scheduler.ui.explorer import FolderOpener
 
-_FOLDER_LINK = "open-folder"  # href odkazu; skutečná cesta je v `_folder` (UNC by se v URL rozbila)
+FOLDER_LINK = "open-folder"  # href odkazu; skutečná cesta je v `_folder` (UNC by se v URL rozbila)
 _CURSOR_GAP = QPoint(16, 20)  # odstup karty od kurzoru
 
 
@@ -136,7 +136,7 @@ class PopupCard(QFrame):
 
     def _on_link(self, href: str) -> None:
         """Klik na odkaz: otevře složku v Průzkumníku (na pozadí, nedostupná UNC cesta blokuje)."""
-        if href == _FOLDER_LINK and self._folder:
+        if href == FOLDER_LINK and self._folder:
             self._opener.open(self._folder)
 
     def enterEvent(self, event) -> None:  # noqa: N802 – Qt API
@@ -180,7 +180,7 @@ def card_html(info: BlockInfo, link: bool) -> str:
         if test.data_folder:
             folder = escape(test.data_folder)
             rows.append((TEST_FIELD_LABELS["data_folder"],
-                         f"<a href='{_FOLDER_LINK}'>📁 {folder}</a>" if link else folder))
+                         f"<a href='{FOLDER_LINK}'>📁 {folder}</a>" if link else folder))
 
     table = "".join(
         f"<tr><td style='color:{config.CARD_MUTED}; padding-right:8px'>{label}</td><td>{value}</td></tr>"
