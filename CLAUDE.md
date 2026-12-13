@@ -7,9 +7,9 @@ Doména: python-uv (desktop-gui) + shared-folder-storage – obecná pravidla js
 ## Spuštění a ověření
 
 - Spustit: `uv run lab-scheduler --data-dir .devdata` (`--tv-mode` pro kiosk; jinak `data_dir` z `%APPDATA%\LabScheduler\settings.json`)
-- Testy: `$env:PYTHONUTF8=1; uv run pytest tests/<soubor>` (továrny dat: `tests/factories.py`)
+- Testy: `uv run pytest tests/<soubor>` (továrny dat: `tests/factories.py`)
 - Ukázková data: `uv run python tools/make_sample_data.py` → `.devdata/` (po změně schématu vygenerovat znovu)
-- GUI po změně: screenshot skriptem v `.tmp/` (postup v desktop-gui referenci) nad `.devdata`, desktop i TV režim.
+- GUI po změně: screenshot skriptem v `.tmp/` (postup v desktop-gui referenci) nad `.devdata`, desktop i TV režim (`$env:PYTHONUTF8=1` kvůli výpisu diakritiky).
   Skript, který něco ukládá (dialog, přetažení), pouštět nad kopií (`.tmp/<x>data`) – jinak změní ukázková data.
 
 ## Mapa projektu
@@ -18,7 +18,7 @@ Doména: python-uv (desktop-gui) + shared-folder-storage – obecná pravidla js
 - `docs/specs/test-a-rezervace.md` – návrh test + více rezervací (osoby, účely)
 - `docs/specs/nedostupnost.md` – nedostupnost zařízení (dovolená, kalibrace, servis), nápověda F1
 - `docs/architecture.md` – tok dat mezi vlákny, záruky při souběhu/výpadku, laditelné parametry
-- `docs/plans/` – plán aktuální fáze (po dokončení se maže; po fázi 2 prázdné)
+- `docs/plans/` – plán aktuální fáze (vzniká s plánem, po dokončení se maže i se složkou)
 - `src/lab_scheduler/` – aplikace; `ui/` jediné místo s Qt (kromě `main.py`)
 - `tools/` – generátor ukázkových dat, později import z Excelu
 
@@ -32,10 +32,11 @@ Doména: python-uv (desktop-gui) + shared-folder-storage – obecná pravidla js
 - Každý zápis na sdílený disk jde přes `storage.py` → `fsio.py` – nikdy přímý `open(..., "w")` (výjimka: generátor ukázkových dat do vlastní složky).
 - GUI nesahá na disk přímo, jen přes `DataService` (`ui/data_service.py`, pracovní vlákno + signály).
 - Plánuje se po celých dnech, `end_date` je včetně.
+- Popisky polí (např. „Číslo zakázky“ → TMA) mění se jen v `models.py` (`TEST_FIELD_LABELS`, `RESERVATION_FIELD_LABELS`), měnit pouze texty – klíče jsou názvy polí v JSON.
 
 ## Body napojení
 
-- Windows Průzkumník – `os.startfile(unc_path)` – pozor: na nedostupné cestě blokuje, volat mimo GUI vlákno.
+- Windows Průzkumník – `os.startfile(unc_path)` v `ui/explorer.py` (pasti viz `shared-folder-storage`).
 - SMB – viz skill `shared-folder-storage`; parametry retry/zámků v `fsio.py`, ověří se v pilotu (fáze 4).
 
 Stav práce: viz `STATUS.md`.
