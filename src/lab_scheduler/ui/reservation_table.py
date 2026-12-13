@@ -72,9 +72,11 @@ class TimeSpanEdit(QWidget):
         """Nastaví úsek (None = „—“) bez ohlášení změny."""
         for combo in (self.start, self.end):
             combo.blockSignals(True)
-        self.start.setCurrentIndex(0 if span is None else max(self.start.findData(span.start), 0))
-        end = span.end if span else config.DAY_VIEW.focus_start * 60 + config.DAY_VIEW.default_min
-        self.end.setCurrentIndex(max(self.end.findData(end), 0))
+        if span is None:
+            self.start.setCurrentIndex(0)
+        else:
+            _choose(self.start, span.start)
+        _choose(self.end, span.end if span else config.DAY_VIEW.focus_start * 60 + config.DAY_VIEW.default_min)
         self.end.setEnabled(span is not None)
         for combo in (self.start, self.end):
             combo.blockSignals(False)
@@ -84,8 +86,7 @@ class TimeSpanEdit(QWidget):
         start = self.start.currentData()
         self.end.setEnabled(start is not None)
         if start is not None and self.end.currentData() <= start:
-            end = min(start + config.DAY_VIEW.default_min, MINUTES_PER_DAY)
-            self.end.setCurrentIndex(self.end.findData(end))  # ohlásí změnu sám
+            _choose(self.end, min(start + config.DAY_VIEW.default_min, MINUTES_PER_DAY))  # ohlásí změnu sám
             return
         self.changed.emit()
 
@@ -93,7 +94,7 @@ class TimeSpanEdit(QWidget):
         """Začátek musí být před koncem – jinak se posune o krok před konec."""
         start, end = self.start.currentData(), self.end.currentData()
         if start is not None and start >= end:
-            self.start.setCurrentIndex(self.start.findData(end - config.DAY_VIEW.step_min))
+            _choose(self.start, max(end - config.DAY_VIEW.step_min, 0))
             return
         self.changed.emit()
 
@@ -111,6 +112,8 @@ class ReservationRow:
         self.end = QDateEdit(calendarPopup=True, displayFormat=qt_date_format())
         self.days = QLabel()
         self.time = TimeSpanEdit()
+        self.time_touched = False  # čas změnil uživatel – jinak se drží rozvrh z disku (viz `_day_times`)
+        self.time.changed.connect(self._on_time_changed)
         self.time.setToolTip(_("Čas v rozvrhu dne – jen u zařízení „Po hodinách“ a jednodenní rezervace; "
                                "„—“ = bez času. Vícedenní rezervaci rozvrhněte v rozvrhu dne."))
         self.slots = QSpinBox(minimum=1, maximum=99)
@@ -143,7 +146,12 @@ class ReservationRow:
         self.slots.setValue(res.slots_used)
         self.status.setCurrentIndex(max(self.status.findData(res.status), 0))
         self.note.setText(res.note)
+        self.time_touched = False
         self.time.set_value(res.day_times.get(res.start_date) if res.start_date == res.end_date else None)
+
+    def _on_time_changed(self) -> None:
+        """Uživatel změnil čas v řádku – od teď platí čas z formuláře."""
+        self.time_touched = True
 
     def values(self) -> dict[str, Any]:
         """Hodnoty editovatelných polí řádku."""
@@ -168,8 +176,9 @@ class ReservationRow:
 
     def _day_times(self) -> dict:
         """Rozvrh rezervace po úpravě: u editovatelného řádku čas z formuláře, jinak beze změny
-        (vícedenní rozvrh se mění v rozvrhu dne; dny mimo nový termín ořízne model)."""
-        if not self._times_editable():
+        (vícedenní rozvrh se mění v rozvrhu dne; dny mimo nový termín ořízne model). Dokud uživatel čas
+        nezměnil, platí rozvrh z disku – zkrácení vícedenní rezervace na jeden den tak čas toho dne zachová."""
+        if not self._times_editable() or not self.time_touched:
             return dict(self.edit.base.day_times)
         day = self.start.date().toPython()
         span = self.time.value()
@@ -189,7 +198,11 @@ class ReservationRow:
         days = (self.end.date().toPython() - self.start.date().toPython()).days + 1
         self.days.setText(_("{n} d").format(n=days))
         combos.mark_recommended(self.responsible, not self.responsible.currentData())
-        self.time.setEnabled(self._times_editable())
+        editable = self._times_editable()
+        self.time.setEnabled(editable)
+        if not self.time_touched:  # ukázat čas, který se opravdu uloží (po změně dnů / zařízení)
+            day = self.start.date().toPython()
+            self.time.set_value(self.edit.base.day_times.get(day) if editable else None)
 
 
 class ReservationTable(QWidget):
@@ -253,6 +266,17 @@ class ReservationTable(QWidget):
         for row in self.rows:
             row.refresh_marks()
         self.changed.emit()
+
+
+def _choose(combo: QComboBox, minutes: int) -> None:
+    """Vybere v poli času `minutes`; čas mimo mřížku (ruční úprava JSON, změněný krok) do seznamu doplní,
+    aby se při uložení neztratil."""
+    index = combo.findData(minutes)
+    if index < 0:
+        index = next((i for i in range(combo.count())
+                      if combo.itemData(i) is not None and combo.itemData(i) > minutes), combo.count())
+        combo.insertItem(index, fmt_time(minutes), minutes)
+    combo.setCurrentIndex(index)
 
 
 def new_reservation(test_id: str, equipment_id: str, start: date, end: date, purpose_id: str = "",

@@ -21,7 +21,7 @@ Prototyp hotový (fáze 1, 2, doladění, statistiky, vícejazyčnost, hodinový
 
 ## Další krok
 
-1. Nezávislá revize kódu vícejazyčnosti; předat `src/lab_scheduler/locale/de/LC_MESSAGES/lab_scheduler.po` ke kontrole německému kolegovi (upravit v Poeditu → `tools/translate.py compile`).
+1. Revize vícejazyčnosti a hodinového režimu hotová (opravy commitnuté). Předat `src/lab_scheduler/locale/de/LC_MESSAGES/lab_scheduler.po` ke kontrole německému kolegovi (upravit v Poeditu → `tools/translate.py compile`).
 1b. Doladit statistiky podle zkoušení v reálném okně.
 2. Hodinový režim vyzkoušet s plánovačem měření (kapacity měřicích zařízení nastavit podle počtu měření za den – hlavní Gantt počítá po dnech, rozhodnuto: varianta A).
 3. Přejmenování popisků pro ostrý provoz (TMA apod.) – jen texty v `models.py` (viz CLAUDE.md); natvrdo navíc jen placeholder `ui/test_picker.py`.

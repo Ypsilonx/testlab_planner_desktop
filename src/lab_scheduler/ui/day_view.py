@@ -577,9 +577,10 @@ class DayPage(QWidget):
         for offset, label in choices.items():
             button = QToolButton(text=label, checkable=True)
             button.setChecked(offset == 0)
-            self._group.addButton(button, offset)
+            # id = posun + 1: id −1 znamená v QButtonGroup „přiděl sám“ (dostal by −2 → Včera = předevčírem)
+            self._group.addButton(button, offset + 1)
             bar.addWidget(button)
-        self._group.idClicked.connect(self.select_offset)
+        self._group.idClicked.connect(lambda button_id: self.select_offset(button_id - 1))
         bar.addStretch(1)
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -632,7 +633,7 @@ class DayPage(QWidget):
     def select_offset(self, offset: int) -> None:
         """Zobrazí den `dnes + offset` (−1 = včera … 2 = pozítří)."""
         self._offset = offset
-        self._group.button(offset).setChecked(True)
+        self._group.button(offset + 1).setChecked(True)
         self.view.set_day(date.today() + timedelta(days=offset))
 
     def _tick(self) -> None:
