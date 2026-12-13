@@ -11,9 +11,10 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from enum import StrEnum
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from lab_scheduler.downtime import downtime_days
+from lab_scheduler.fsio import safe_tag
 from lab_scheduler.holidays import czech_holidays
 from lab_scheduler.models import (
     RESERVATION_STATUS_LABELS,
@@ -28,6 +29,9 @@ from lab_scheduler.models import (
     ReservationStatus,
     Test,
 )
+
+if TYPE_CHECKING:
+    from lab_scheduler.storage import Storage
 
 
 class DayKind(StrEnum):
@@ -102,6 +106,34 @@ class StatsReport:
     def table(self, title: str) -> Table:
         """Tabulka podle názvu listu."""
         return next(t for t in self.tables if t.title == title)
+
+
+def load_data(storage: Storage, flt: StatsFilter, today: date) -> tuple[StatsData, list[str]]:
+    """Načte vstup výpočtu: aktuální data + archiv za roky období. Vrací (data, poškozené soubory)."""
+    snapshot = storage.load_snapshot()
+    errors = list(snapshot.errors)
+    archived = {}
+    for kind in ("test", "reservation", "downtime"):
+        archived[kind], errs = storage.load_archived(kind, archive_years(flt, today))
+        errors += errs
+    data = StatsData(
+        equipment=snapshot.equipment.items,
+        projects=snapshot.projects.items,
+        people=snapshot.people.items,
+        downtime_kinds=snapshot.downtime_kinds.items,
+        tests=merge(snapshot.tests, archived["test"]),
+        reservations=merge(snapshot.reservations, archived["reservation"]),
+        downtimes=merge(snapshot.downtimes, archived["downtime"]),
+    )
+    return data, errors
+
+
+def export_name(flt: StatsFilter, user: str, now: datetime, suffix: str) -> str:
+    """Výchozí jméno souboru, např. `statistiky_2026-12-01_2026-12-31_novak_20261213-1345.xlsx`.
+
+    Uživatel a čas v názvu → souběžné exporty do sdílené složky se nepřepíšou.
+    """
+    return f"statistiky_{flt.start:%Y-%m-%d}_{flt.end:%Y-%m-%d}_{safe_tag(user)}_{now:%Y%m%d-%H%M%S}{suffix}"
 
 
 def merge(current: dict[str, Any], archived: dict[str, Any]) -> dict[str, Any]:

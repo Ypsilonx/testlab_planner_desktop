@@ -151,3 +151,23 @@ def test_excel_export_has_sheet_per_table_with_formats():
     assert sheet.freeze_panes == "A2" and sheet.auto_filter.ref == "A1:I3"
     tests = workbook["Testy"]
     assert tests["G2"].value.date() == date(2026, 11, 2) and tests["G2"].number_format == "dd.mm.yyyy"
+
+
+def test_load_data_merges_archive_and_export_name(tmp_path):
+    from lab_scheduler.stats import export_name, load_data
+    from lab_scheduler.storage import Storage
+
+    storage = Storage(tmp_path, "novák", "PC1")
+    storage.ensure_layout()
+    storage.create("test", make_test(id="test_old", version=0))
+    storage.create_reservation(_res("res_old", date(2025, 12, 1), date(2025, 12, 3), S.DONE, test_id="test_old",
+                                    version=0))
+    storage.create_reservation(_res("res_new", date(2026, 1, 5), date(2026, 1, 6), S.PLANNED, version=0))
+    assert "res_old" in storage.archive_finished(today=date(2026, 1, 20))
+
+    flt = StatsFilter(date(2025, 12, 1), date(2026, 1, 31), frozenset({"eq_klima_01"}))
+    data, errors = load_data(storage, flt, today=date(2026, 1, 20))
+    assert set(data.reservations) == {"res_old", "res_new"} and "test_old" in data.tests and errors == []
+
+    name = export_name(flt, "novák", datetime(2026, 1, 20, 8, 5, 9), ".xlsx")
+    assert name == "statistiky_2025-12-01_2026-01-31_nov-k_20260120-080509.xlsx"

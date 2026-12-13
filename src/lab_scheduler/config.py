@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -131,6 +132,21 @@ def load_settings() -> dict[str, Any]:
     if not SETTINGS_PATH.exists():
         return {}
     return json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
+
+
+EXPORT_FOLDER = "Statistiky"  # podsložka vedle .exe, kam se nabízí ukládat exporty statistik
+
+
+def export_dir() -> Path:
+    """Výchozí složka exportů: `export_dir` ze `settings.json` → složka `.exe` + `Statistiky` → `.devexports/`.
+
+    Ve vývoji (`uv run`) je `sys.executable` Python z `.venv`, proto se exporty dávají do projektu.
+    """
+    if configured := load_settings().get("export_dir"):
+        return Path(configured)
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).parent / EXPORT_FOLDER
+    return Path(__file__).resolve().parents[2] / ".devexports"
 
 # Karta s detaily testu
 CARD_BG = "#ffffff"

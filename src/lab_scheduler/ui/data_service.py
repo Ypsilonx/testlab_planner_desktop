@@ -10,10 +10,13 @@ from __future__ import annotations
 
 import itertools
 from collections.abc import Callable
+from datetime import date
+from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QObject, QThread, Signal, Slot
 
+from lab_scheduler import stats
 from lab_scheduler.fsio import LockTimeoutError
 from lab_scheduler.storage import ConflictError, NotFoundError, Storage
 from lab_scheduler.sync import DirectoryScanner
@@ -34,6 +37,8 @@ class _Worker(QObject):
     saved = Signal(str, object)  # request_id, uložený objekt
     # request_id, kind, zpráva (LOCKED: kdo drží zámek, IO: popis chyby), aktuální stav (u konfliktu)
     save_failed = Signal(str, str, str, object)
+    stats_ready = Signal(str, object, object)  # request_id, StatsReport, poškozené soubory (list[str])
+    stats_failed = Signal(str, str)  # request_id, zpráva
 
     def __init__(self, storage: Storage) -> None:
         super().__init__()
@@ -82,6 +87,18 @@ class _Worker(QObject):
         self.poll()
 
     @Slot(str, object)
+    def compute_stats(self, request_id: str, flt: stats.StatsFilter) -> None:
+        """Načte aktuální data + archiv za období a spočítá statistiky (čtení archivu může trvat sekundy)."""
+        today = date.today()
+        try:
+            data, errors = stats.load_data(self.storage, flt, today)
+            report = stats.compute(data, flt, today, self.storage.user)
+        except Exception as exc:  # noqa: BLE001 – nedostupná složka, poškozená konfigurace …
+            self.stats_failed.emit(request_id, f"{type(exc).__name__}: {exc}")
+            return
+        self.stats_ready.emit(request_id, report, errors)
+
+    @Slot(str, object)
     def run(self, request_id: str, action: Callable[[Storage], Any]) -> None:
         """Provede jeden zápis `action(storage)` a ohlásí výsledek; po úspěchu hned obnoví data."""
         try:
@@ -116,10 +133,13 @@ class DataService(QObject):
     failed = Signal(str)  # synchronizace selhala (složka nedostupná …)
     saved = Signal(str, object)  # request_id, uložený objekt
     save_failed = Signal(str, str, str, object)  # request_id, kind (CONFLICT/LOCKED/…), zpráva, current
+    stats_ready = Signal(str, object, object)  # request_id, StatsReport, poškozené soubory
+    stats_failed = Signal(str, str)  # request_id, zpráva
 
     _poll_requested = Signal()
     _reload_requested = Signal()
     _run_requested = Signal(str, object)
+    _stats_requested = Signal(str, object)
 
     def __init__(self, storage: Storage, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -131,11 +151,14 @@ class DataService(QObject):
         self._poll_requested.connect(self._worker.poll)
         self._reload_requested.connect(self._worker.reload)
         self._run_requested.connect(self._worker.run)
+        self._stats_requested.connect(self._worker.compute_stats)
         self._worker.data_loaded.connect(self.data_loaded)
         self._worker.checked.connect(self.checked)
         self._worker.failed.connect(self.failed)
         self._worker.saved.connect(self.saved)
         self._worker.save_failed.connect(self.save_failed)
+        self._worker.stats_ready.connect(self.stats_ready)
+        self._worker.stats_failed.connect(self.stats_failed)
         self._thread.start()
 
     # --- veřejné API (volá se z GUI vlákna, vrací hned) ---------------------
@@ -163,6 +186,16 @@ class DataService(QObject):
     def save_config(self, name: str, cfg: Any) -> str:
         """Uloží konfigurační seznam (klíč `storage.CONFIGS`: equipment, projects, test_states, purposes, people)."""
         return self._submit(lambda s: s.save_config(name, cfg))
+
+    def compute_stats(self, flt: stats.StatsFilter) -> str:
+        """Spočítá statistiky ve vlákně; výsledek přijde signálem `stats_ready` / `stats_failed`."""
+        request_id = f"r{next(self._ids)}"
+        self._stats_requested.emit(request_id, flt)
+        return request_id
+
+    def write_file(self, path: Path, payload: bytes) -> str:
+        """Zapíše export (Excel, PDF) atomicky; výsledek `saved` (cesta) / `save_failed` (IO)."""
+        return self._submit(lambda s: s.write_export(path, payload))
 
     def stop(self) -> None:
         """Ukončí pracovní vlákno (rozběhnutý zápis se nejdřív dokončí)."""

@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from lab_scheduler.audit import AuditLog
-from lab_scheduler.fsio import atomic_write_json, file_lock, read_json, retry_io, safe_tag
+from lab_scheduler.fsio import atomic_write_bytes, atomic_write_json, file_lock, read_json, retry_io, safe_tag
 from lab_scheduler.models import (
     DEFAULT_DOWNTIME_KINDS,
     DEFAULT_PURPOSES,
@@ -178,6 +178,12 @@ class Storage:
         nezablokuje načtení ostatních.
         """
         return _read_records(kind, self._dir(kind))
+
+    def write_export(self, path: Path, payload: bytes) -> Path:
+        """Zapíše soubor exportu (Excel, PDF) atomicky – cíl bývá sdílený disk; chybějící složky založí."""
+        path.parent.mkdir(parents=True, exist_ok=True)
+        atomic_write_bytes(path, payload, self.tag)
+        return path
 
     def load_archived(self, kind: str, years: Iterable[int]) -> tuple[dict[str, Any], list[str]]:
         """Načte archivované záznamy druhu `kind` ze složek `archive/<rok>/` (pro statistiky).
