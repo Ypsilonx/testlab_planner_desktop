@@ -36,6 +36,7 @@ from lab_scheduler.ui.downtime_dialog import DowntimeDialog, DowntimeSaver, conf
 from lab_scheduler.ui.downtime_dialog import describe as describe_downtime
 from lab_scheduler.ui.explorer import FolderOpener
 from lab_scheduler.ui.gantt_view import GanttView
+from lab_scheduler.ui.help_dialog import HelpDialog
 from lab_scheduler.ui.history import History
 from lab_scheduler.ui.legend import LegendWidget
 from lab_scheduler.ui.save_errors import ask_overwrite, ask_retry, failure_text, who_when
@@ -94,6 +95,7 @@ class MainWindow(QMainWindow):
         self.history = History(self)
         self._config_saver = ConfigSaver(self.data, self)
         self._downtime_saver = DowntimeSaver(self.data, self)
+        self._help: HelpDialog | None = None
         history_actions = [self.history.undo_action, self.history.redo_action]
         self.toolbar.insertActions(self.toolbar.actions()[1], history_actions)  # hned za „Nový test“
         self.addActions(history_actions)
@@ -129,11 +131,22 @@ class MainWindow(QMainWindow):
         self.legend_action.setChecked(self.side.is_pinned())
         self.legend_action.toggled.connect(lambda checked: self.side.set_pinned(checked))
         admin = QAction("Nastavení…", self)
-        admin.setToolTip("Zařízení, projekty, stavy provozu, účely a osoby")
+        admin.setToolTip("Zařízení, projekty, stavy provozu, účely, osoby a nedostupnost (dovolená, kalibrace …)")
         admin.triggered.connect(lambda: self.open_admin())
-        for action in (new_test, today, zoom_in, zoom_out, admin, self.legend_action, self.tv_action):
+        help_action = QAction("Nápověda", self, shortcut=QKeySequence("F1"))
+        help_action.setToolTip("Ovládání myší, klávesové zkratky, význam barev (F1)")
+        help_action.triggered.connect(self.show_help)
+        for action in (new_test, today, zoom_in, zoom_out, admin, self.legend_action, self.tv_action, help_action):
             self.toolbar.addAction(action)
             self.addAction(action)  # zkratky fungují i při skryté liště (TV režim)
+
+    def show_help(self) -> None:
+        """Okno nápovědy (nemodální, i v TV režimu); opakované F1 jen vrátí otevřené okno dopředu."""
+        if self._help is None:
+            self._help = HelpDialog(self.actions(), self)
+        self._help.show()
+        self._help.raise_()
+        self._help.activateWindow()
 
     def _build_legend(self) -> None:
         """Legenda ve vysouvacím panelu vpravo (desktop i TV); připnutí si aplikace pamatuje."""
