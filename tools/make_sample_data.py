@@ -35,6 +35,7 @@ from lab_scheduler.models import (
     ReservationStatus,
     Test,
     TestStateConfig,
+    TimeRange,
     new_downtime_id,
     new_reservation_id,
     new_test_id,
@@ -55,6 +56,12 @@ EQUIPMENT = [
     ("eq_stav_03", "Zkušební stav A3", "Životnost", 1, EquipmentStatus.MAINTENANCE),
     ("eq_solna_01", "Solná komora", "Koroze", 6, EquipmentStatus.ACTIVE),
 ]
+# Hodinová zařízení (pohled Den): (id, název, kategorie, kapacita) – krátká měření rozvržená po hodinách
+HOURLY_EQUIPMENT = [
+    ("eq_mer_01", "Měřicí pracoviště M1", "Měření", 10),
+    ("eq_mer_02", "Optický měřicí stůl", "Měření", 2),
+]
+MEASUREMENTS_PER_DAY = (3, 6)  # rozsah počtu měření na hodinové zařízení a den (včera až pozítří)
 USERS = ["novak", "dvorak", "svoboda", "cerna"]  # přihlašovací jména (owner / updated_by)
 # Ukázkové osoby: (id, jméno)
 PEOPLE = [
@@ -94,6 +101,7 @@ def generate(out: Path, seed: int = 42, count: int = 16) -> None:
     (out / MARKER).write_text("vygenerováno tools/make_sample_data.py\n", encoding="utf-8")
 
     items = [Equipment(i, n, c, cap, st) for i, n, c, cap, st in EQUIPMENT]
+    items += [Equipment(i, n, c, cap, hourly=True) for i, n, c, cap in HOURLY_EQUIPMENT]
     capacity = {e.id: e.capacity for e in items}
     _write(out / "config" / "equipment.json", EquipmentConfig(version=1, items=items))
     projects = [Project(i, n, c) for i, n, c in PROJECTS]
@@ -106,7 +114,8 @@ def generate(out: Path, seed: int = 42, count: int = 16) -> None:
     _write(out / "config" / "downtime_kinds.json", DowntimeKindConfig(version=1, items=DEFAULT_DOWNTIME_KINDS))
 
     today = date.today()
-    _write_downtimes(out, today, [e.id for e in items])
+    _write_downtimes(out, today, [e.id for e in items if not e.hourly])
+    test_ids: list[str] = []
     for _ in range(count):
         owner = rng.choice(USERS)
         stamp = now_local()
@@ -129,6 +138,7 @@ def generate(out: Path, seed: int = 42, count: int = 16) -> None:
             comments=[Comment(owner, stamp, "Ukázkový komentář.")] if rng.random() < 0.4 else [],
         )
         _write(out / "tests" / f"{test.id}.json", test)
+        test_ids.append(test.id)
 
         def book(purpose: str, equipment_id: str, start: date, end: date) -> None:
             status = _status_for(start, end, today, rng)
@@ -165,6 +175,39 @@ def generate(out: Path, seed: int = 42, count: int = 16) -> None:
         if rng.random() < 0.35:
             day = start + timedelta(days=rng.randint(1, 3))
             book("pu_klima", rng.choice(CLIMATE_EQUIPMENT), day, day + timedelta(days=rng.randint(2, 5)))
+    _write_measurements(out, today, test_ids, person_ids, rng)
+
+
+def _write_measurements(out: Path, today: date, test_ids: list[str], person_ids: list[str],
+                        rng: random.Random) -> None:
+    """Jednodenní měření na hodinových zařízeních (včera až pozítří); zhruba dvě třetiny s přiděleným časem."""
+    stamp = now_local()
+    for equipment_id, _name, _category, capacity in HOURLY_EQUIPMENT:
+        for offset in range(-1, 3):
+            day = today + timedelta(days=offset)
+            for _ in range(rng.randint(*MEASUREMENTS_PER_DAY)):
+                times = {}
+                if rng.random() < 0.67:
+                    start = rng.randint(6 * 4, 15 * 4) * 15  # 6:00–15:00 po čtvrthodinách
+                    times[day] = TimeRange(start, start + rng.choice([30, 45, 60, 90, 120]))
+                owner = rng.choice(USERS)
+                res = Reservation(
+                    id=new_reservation_id(),
+                    test_id=rng.choice(test_ids),
+                    equipment_id=equipment_id,
+                    start_date=day,
+                    end_date=day,
+                    version=1,
+                    purpose_id=rng.choice(["pu_pred", "pu_behem", "pu_po"]),
+                    slots_used=rng.randint(1, min(2, capacity)),
+                    status=_status_for(day, day, today, rng),
+                    responsible=rng.choice(person_ids),
+                    day_times=times,
+                    owner=owner,
+                    updated_at=stamp,
+                    updated_by=owner,
+                )
+                _write(out / "reservations" / f"{res.id}.json", res)
 
 
 _ACTIVE = {ReservationStatus.RUNNING, ReservationStatus.PAUSED}

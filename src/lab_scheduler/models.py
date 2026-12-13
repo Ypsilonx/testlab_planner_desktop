@@ -45,6 +45,7 @@ class Equipment:
     category: str = ""
     capacity: int = 1
     status: EquipmentStatus = EquipmentStatus.ACTIVE
+    hourly: bool = False  # „Plánovat po hodinách“ – zařízení má v pohledu Den rozvrh po čtvrthodinách
 
     def __post_init__(self) -> None:
         """Kontrola invariantů zařízení."""
@@ -197,11 +198,38 @@ class Test:
             raise ModelError("id nesmí být prázdné")
 
 
+MINUTES_PER_DAY = 24 * 60
+
+
+@dataclass(frozen=True)
+class TimeRange:
+    """Časový úsek v rámci jednoho dne v minutách od půlnoci; `end` je bez (1440 = do půlnoci).
+
+    Minuty místo `datetime.time`, protože konec dne 24:00 typ `time` neumí vyjádřit.
+    """
+
+    start: int
+    end: int
+
+    def __post_init__(self) -> None:
+        """Kontrola invariantů úseku (0 ≤ začátek < konec ≤ 24:00)."""
+        if not 0 <= self.start < self.end <= MINUTES_PER_DAY:
+            raise ModelError(f"neplatný časový úsek {self.start}–{self.end} min")
+
+    @property
+    def minutes(self) -> int:
+        """Délka úseku v minutách."""
+        return self.end - self.start
+
+
 @dataclass
 class Reservation:
     """Rezervace jednoho zařízení pro test (1 rezervace = 1 JSON soubor, 1 blok v Ganttu).
 
     `start_date` i `end_date` jsou včetně – rezervace 14.–22. obsazuje i 22. den.
+    `day_times` = přidělený čas v jednotlivých dnech (pohled Den u hodinových zařízení);
+    den bez záznamu je nerozvržený. Dny mimo rozsah rezervace se zahodí už při vytvoření
+    (posun termínu tak sám ořízne rozvrh – přetažení, dialog, sloučení i Zpět).
     """
 
     id: str
@@ -216,12 +244,13 @@ class Reservation:
     state_id: str = ""  # aktuální stav provozu (TestState.id), prázdné = bez stavu
     responsible: str = ""  # odpovědná osoba této rezervace (Person.id)
     note: str = ""
+    day_times: dict[date, TimeRange] = field(default_factory=dict)
     owner: str = ""
     updated_at: datetime | None = None
     updated_by: str = ""
 
     def __post_init__(self) -> None:
-        """Kontrola invariantů rezervace."""
+        """Kontrola invariantů rezervace; `day_times` ořízne na dny rezervace a seřadí."""
         if not self.id:
             raise ModelError("id nesmí být prázdné")
         if not self.test_id:
@@ -230,6 +259,10 @@ class Reservation:
             raise ModelError(f"end_date {self.end_date} je před start_date {self.start_date}")
         if self.slots_used < 1:
             raise ModelError(f"slots_used musí být ≥ 1, je {self.slots_used}")
+        # nový dict – `dataclasses.replace` předává původní objekt, ten se nesmí změnit
+        self.day_times = {
+            day: span for day, span in sorted(self.day_times.items()) if self.start_date <= day <= self.end_date
+        }
 
 
 @dataclass
@@ -345,6 +378,7 @@ RESERVATION_FIELD_LABELS = {
     "state_id": _("Stav provozu"),
     "responsible": _("Odpovědná osoba"),
     "note": _("Poznámka"),
+    "day_times": _("Čas v pohledu Den"),
 }
 RESERVATION_STATUS_LABELS = {
     ReservationStatus.TENTATIVE: _("Předběžně"),

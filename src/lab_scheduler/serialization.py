@@ -36,7 +36,8 @@ def to_dict(obj: Any) -> Any:
     if isinstance(obj, list):
         return [to_dict(item) for item in obj]
     if isinstance(obj, dict):
-        return {key: to_dict(value) for key, value in obj.items()}
+        # klíče typu date (rozvrh po dnech) → ISO řetězec; JSON povoluje jen řetězcové klíče
+        return {to_dict(key): to_dict(value) for key, value in obj.items()}
     return obj
 
 
@@ -83,10 +84,13 @@ def _convert(tp: Any, value: Any, path: str) -> Any:
         return [_convert(item_tp, item, f"{path}[{i}]") for i, item in enumerate(value)]
 
     if origin is dict:
-        _, value_tp = typing.get_args(tp)
+        key_tp, value_tp = typing.get_args(tp)
         if not isinstance(value, dict):
             raise ModelError(f"{path}: očekáván objekt, je {type(value).__name__}")
-        return {key: _convert(value_tp, item, f"{path}.{key}") for key, item in value.items()}
+        return {
+            _convert(key_tp, key, f"{path}.{key}"): _convert(value_tp, item, f"{path}.{key}")
+            for key, item in value.items()
+        }
 
     if dataclasses.is_dataclass(tp):
         return _convert_dataclass(tp, value, path)

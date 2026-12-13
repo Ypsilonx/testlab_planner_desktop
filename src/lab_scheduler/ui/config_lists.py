@@ -42,6 +42,7 @@ LISTS = (
     ListSpec("equipment", pgettext("množné", "Zařízení"), (
         Column("name", _("Název")), Column("category", _("Kategorie")),
         Column("capacity", _("Sloty"), "int"), Column("status", _("Stav"), "equipment_status"),
+        Column("hourly", _("Po hodinách"), "bool"),
     ), _("Zařízení se nemaže – nastavte stav „Vyřazeno“ (zmizí z plánu, staré rezervace zůstanou).")),
     ListSpec("projects", _("Projekty"), (
         Column("name", _("Název")), Column("color", _("Barva"), "color"), Column("active", _("Aktivní"), "bool"),

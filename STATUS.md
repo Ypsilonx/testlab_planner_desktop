@@ -16,7 +16,7 @@ Prototyp hotový (fáze 1, 2, doladění, statistiky, vícejazyčnost). Další:
 
 ## Rozpracováno
 
-- Nic – vícejazyčnost dokončena (čeká na revizi kódu a kontrolu němčiny).
+- **Hodinový režim** (`docs/plans/hodinovy-rezim.md`): T1 hotovo (`Equipment.hourly`, `TimeRange` v minutách, `Reservation.day_times` – ořez dnů v modelu, `day_schedule.py`, sloupec „Po hodinách“, ukázková data). Další: T2 pohled Den jen pro čtení.
 
 ## Další krok
 
