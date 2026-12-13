@@ -8,16 +8,20 @@ from datetime import date, timedelta
 from lab_scheduler.models import Downtime
 
 
-def downtime_days(downtimes: Iterable[Downtime], equipment_id: str) -> dict[date, Downtime]:
+def downtime_days(downtimes: Iterable[Downtime], equipment_id: str,
+                  window: tuple[date, date] | None = None) -> dict[date, Downtime]:
     """Vrátí nedostupné dny zařízení → nedostupnost, která je pokrývá (smazané se ignorují).
 
     Překrývají-li se dvě nedostupnosti, den patří té s dřívějším začátkem (stabilní barva v Ganttu).
+    `window` = (první, poslední den) časové osy – dny mimo se nepočítají (překlep v roce = tisíce dní).
     """
     days: dict[date, Downtime] = {}
     mine = [d for d in downtimes if not d.cancelled and equipment_id in d.equipment_ids]
     for dt in sorted(mine, key=lambda d: (d.start_date, d.id)):
-        day = dt.start_date
-        while day <= dt.end_date:
+        day, last = dt.start_date, dt.end_date
+        if window:
+            day, last = max(day, window[0]), min(last, window[1])
+        while day <= last:
             days.setdefault(day, dt)
             day += timedelta(days=1)
     return days

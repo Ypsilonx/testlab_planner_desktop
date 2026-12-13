@@ -116,7 +116,9 @@ class DowntimeDialog(QDialog):
             if k.active or k.id == current_kind:
                 self.kind.addItem(k.name, k.id)
         if current_kind:
-            self.kind.setCurrentIndex(max(self.kind.findData(current_kind), 0))
+            if self.kind.findData(current_kind) < 0:  # druh zmizel ze seznamu – zachovat, ne tiše změnit
+                self.kind.addItem("? (neznámý druh)", current_kind)
+            self.kind.setCurrentIndex(self.kind.findData(current_kind))
         self.start = _date_edit(start)
         self.end = _date_edit(end)
         self.note = QLineEdit(downtime.note if downtime else "")

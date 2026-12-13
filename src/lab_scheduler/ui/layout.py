@@ -34,10 +34,11 @@ def build_rows(
     slot_height: float,
     row_padding: float,
     downtimes: Iterable[Downtime] = (),
+    window: tuple[date, date] | None = None,
 ) -> tuple[list[RowLayout], list[Reservation]]:
     """Sestaví řádky zařízení v pořadí z konfigurace (bez vyřazených) a rezervace bez zařízení.
 
-    Zrušené rezervace a smazané nedostupnosti se nezobrazují.
+    Zrušené rezervace a smazané nedostupnosti se nezobrazují; nedostupné dny jen v `window` (rozsah osy).
     """
     downtimes = list(downtimes)
     by_equipment: dict[str, list[Reservation]] = defaultdict(list)
@@ -66,7 +67,7 @@ def build_rows(
                 reservations=items,
                 overbooked=overbooked_days(items, eq.capacity),
                 load_today=daily_load(items).get(today, 0),
-                downtime=downtime_days(downtimes, eq.id),
+                downtime=downtime_days(downtimes, eq.id, window),
             )
         )
         top += height

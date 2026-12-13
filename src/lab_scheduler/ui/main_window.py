@@ -243,6 +243,7 @@ class MainWindow(QMainWindow):
         dialog.exec()
         if dialog.history:
             self.history.record(UndoEntry(f"úprava testu: {dialog.title_for_history()}", tuple(dialog.history)))
+        dialog.deleteLater()  # jinak zůstane (dítě okna) připojený k signálům DataService
 
     def _show_block_menu(self, res_id: str, global_pos: QPoint) -> None:
         """Pravé tlačítko na bloku → kontextové menu."""
@@ -293,8 +294,10 @@ class MainWindow(QMainWindow):
         """Dialog nové nedostupnosti (zařízení a interval předvyplněné) nebo úpravy existující."""
         if self.gantt.cfg.editable and self.last_snapshot:
             today = date.today()
-            DowntimeDialog(self.data, self.last_snapshot, downtime, equipment_ids or [], start or today,
-                           end or today, self).exec()
+            dialog = DowntimeDialog(self.data, self.last_snapshot, downtime, equipment_ids or [], start or today,
+                                    end or today, self)
+            dialog.exec()
+            dialog.deleteLater()
 
     def _set_equipment_status(self, equipment: Equipment, status: EquipmentStatus) -> None:
         """Uloží nový stav jednoho zařízení (souběžné změny seznamu se sloučí)."""
@@ -310,7 +313,9 @@ class MainWindow(QMainWindow):
     def open_admin(self, tab: str = "equipment", select_id: str = "") -> None:
         """Dialog Nastavení (jen při editaci, ne v TV režimu)."""
         if self.gantt.cfg.editable and self.last_snapshot:
-            AdminDialog(self.data, self.last_snapshot, tab, select_id, self).exec()
+            dialog = AdminDialog(self.data, self.last_snapshot, tab, select_id, self)
+            dialog.exec()
+            dialog.deleteLater()  # záložka Nedostupnost poslouchá sync – zavřený dialog nesmí žít dál
 
     def _test_title(self, res: Reservation) -> str:
         """Název testu, ke kterému rezervace patří (pro hlášky)."""

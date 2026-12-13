@@ -87,6 +87,7 @@ class DowntimeList(QWidget):
     def _fill(self) -> None:
         """Naplní tabulku nesmazanými nedostupnostmi seřazenými podle začátku."""
         selected = self._selected()
+        self.table.clearSelection()  # Qt drží výběr podle čísla řádku – po syncu by ukazoval na jiný záznam
         today = date.today()
         self._rows = sorted(
             (d for d in self._snapshot.downtimes.values()
@@ -141,12 +142,18 @@ class DowntimeList(QWidget):
     def _add(self) -> None:
         """Nová nedostupnost od dneška, bez předvybraných zařízení."""
         today = date.today()
-        DowntimeDialog(self._data, self._snapshot, None, [], today, today, self).exec()
+        self._run(DowntimeDialog(self._data, self._snapshot, None, [], today, today, self))
 
     def _edit(self) -> None:
         """Úprava vybrané nedostupnosti."""
         if dt := self._selected():
-            DowntimeDialog(self._data, self._snapshot, dt, [], dt.start_date, dt.end_date, self).exec()
+            self._run(DowntimeDialog(self._data, self._snapshot, dt, [], dt.start_date, dt.end_date, self))
+
+    @staticmethod
+    def _run(dialog: DowntimeDialog) -> None:
+        """Otevře dialog a po zavření ho smaže (jeho `DowntimeSaver` jinak dál poslouchá signály)."""
+        dialog.exec()
+        dialog.deleteLater()
 
     def _delete(self) -> None:
         """Smazání vybrané nedostupnosti po potvrzení."""

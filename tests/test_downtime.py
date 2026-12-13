@@ -36,3 +36,10 @@ def test_overlap_text_names_kinds_and_falls_back_for_unknown():
     a = make_downtime(start_date=date(2026, 12, 23), end_date=date(2027, 1, 1))
     b = make_downtime(id="dt_b", kind_id="dk_smazany", start_date=date(2027, 1, 5), end_date=date(2027, 1, 6))
     assert overlap_text([a, b], {"dk_dovolena": "Dovolená"}) == "Dovolená 23.12.–01.01., Nedostupnost 05.01.–06.01."
+
+
+def test_days_are_clipped_to_timeline_window():
+    """Regrese: překlep v roce (2062) nesmí vyrobit tisíce dní v Ganttu."""
+    typo = make_downtime(start_date=date(2026, 12, 23), end_date=date(2062, 1, 1))
+    days = downtime_days([typo], "eq_klima_01", (date(2026, 12, 1), date(2026, 12, 31)))
+    assert min(days) == date(2026, 12, 23) and max(days) == date(2026, 12, 31) and len(days) == 9

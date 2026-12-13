@@ -235,7 +235,8 @@ class GanttView(QGraphicsView):
             self._fit_to_viewport()
         cfg = self.cfg
         self.rows, self.orphans = build_rows(
-            self._equipment, self._reservations, self.today, cfg.slot_height, cfg.row_padding, self._downtimes
+            self._equipment, self._reservations, self.today, cfg.slot_height, cfg.row_padding, self._downtimes,
+            (self.origin, self.origin + timedelta(days=self.day_count - 1)),
         )
         scene = self.scene()
         scene.clear()
@@ -580,8 +581,11 @@ class GanttView(QGraphicsView):
             elif day.weekday() >= 5:
                 painter.fillRect(QRectF(self._x(day), top, cfg.day_width, bottom - top), weekend)
 
+        visible = [self.origin + timedelta(days=i) for i in days]
         for row in self.rows:
-            for day, downtime in row.downtime.items():
+            for day in visible:
+                if (downtime := row.downtime.get(day)) is None:
+                    continue
                 fill = self._downtime_color(downtime)
                 fill.setAlpha(config.DOWNTIME_ALPHA)
                 painter.fillRect(QRectF(self._x(day), top + row.top, cfg.day_width, row.height), fill)
@@ -641,8 +645,11 @@ class GanttView(QGraphicsView):
 
         # Přetížené dny: výrazný pruh u horního okraje řádku – podbarvení pozadí bývá zakryté bloky
         over = QColor(config.OVERLOAD_TEXT)
+        visible = [self.origin + timedelta(days=i) for i in self._visible_days(rect.left(), rect.right())]
         for row in self.rows:
-            for day, downtime in row.downtime.items():
+            for day in visible:
+                if (downtime := row.downtime.get(day)) is None:
+                    continue
                 # při souběhu s přetížením pruh nedostupnosti pod červeným, ať jsou vidět oba
                 y = cfg.header_height + row.top + (4 if day in row.overbooked else 0)
                 painter.fillRect(QRectF(self._x(day), y, cfg.day_width, config.DOWNTIME_BAR_HEIGHT),
