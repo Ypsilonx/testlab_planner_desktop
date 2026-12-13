@@ -25,7 +25,7 @@ ConfigSaver (save/create/update/save_config)
 ```
 
 - **Bez Qt** (testovatelné, `tests/`): `models`, `serialization`, `fsio`, `audit`, `storage`, `sync`, `capacity`,
-  `holidays`, `editing`, `undo`, `config_edit`, `downtime`, `stats`, `stats_excel`, `ui/layout.py`.
+  `i18n`, `lab_calendar`, `editing`, `undo`, `config_edit`, `downtime`, `stats`, `stats_excel`, `ui/layout.py`.
 - **Statistiky** (`ui/stats_dialog.py`): cesta z `QFileDialog` → `DataService.compute_stats` (worker načte snapshot
   + `archive/<rok>/` a spočítá `stats.compute`) → `stats_ready` → soubor v paměti (`stats_excel.xlsx_bytes`,
   PDF `ui/stats_pdf.pdf_bytes` – v GUI vlákně kvůli fontům) → `DataService.write_file` → `Storage.write_export`
@@ -63,6 +63,8 @@ ConfigSaver (save/create/update/save_config)
 | Ukázková zařízení a data | `tools/make_sample_data.py` (konstanty nahoře) |
 | Výchozí složka exportů statistik | `settings.json` → `export_dir`; jinak `config.EXPORT_FOLDER` vedle `.exe` |
 | Vzhled exportu (barva hlavičky, formáty, písmo PDF) | `stats_excel.py`, `ui/stats_pdf.py` (konstanty nahoře) |
+| Jazyky rozhraní, formát data a procent | `i18n.py` (`LANGUAGES`, `fmt_date`, `fmt_percent`, `qt_date_format`); texty v `locale/*/…/lab_scheduler.po` |
+| Nabízené země laboratoře | `lab_calendar.py` (`COUNTRIES`) |
 
 ## Známá omezení
 

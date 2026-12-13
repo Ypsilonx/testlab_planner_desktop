@@ -16,7 +16,8 @@ CDN, kontrolu aktualizací, telemetrii, online fonty ani svátky). Jediný síť
 ## 2. Stack
 
 - Python **3.12** (uv, `.python-version`), GUI **PySide6-Essentials** (Qt6, `QGraphicsView`) a **openpyxl**
-  (export statistik do Excelu, později i import ze stávajícího Excelu) – obojí bez internetu za běhu.
+  (export statistik do Excelu, později i import ze stávajícího Excelu), **holidays** (svátky podle země) – vše bez
+  internetu za běhu. Rozhraní česky / anglicky / německy (`gettext`, `docs/specs/vicejazycnost.md`).
 - Data: sdílená složka na SMB, „1 záznam = 1 JSON soubor“ (SQLite přes SMB riskuje poškození databáze).
 - Distribuce: `.exe` (PyInstaller / Nuitka), lokální nastavení `%APPDATA%\LabScheduler\settings.json`
   (cesta ke sdílené složce, režim zobrazení).
@@ -109,7 +110,7 @@ Přepnutí: `F11`, argument `--tv-mode`, auto při výška > šířka. Rozměry,
 (`ViewConfig` `DESKTOP` / `TV`); TV dopočítá šířku dne na 4 týdny a výšku slotů na výšku obrazovky.
 
 **Gantt:** připnutý levý sloupec (název, tečka stavu zařízení, vytížení dnes `2/4`), připnutá hlavička (KW, dny,
-víkendy a státní svátky ČR podbarvené, červená čára „dnes“). Stavy testů: `tentative` šrafa + čárkovaný okraj,
+víkendy a státní svátky země laboratoře podbarvené, červená čára „dnes“). Stavy testů: `tentative` šrafa + čárkovaný okraj,
 `planned` plná barva, `running` zelený okraj + fáze, `paused` oranžová, `done` šedá, `cancelled` skryté
 (zobrazitelné filtrem).
 
@@ -142,7 +143,9 @@ src/lab_scheduler/
 ├── storage.py           # testy, rezervace, konfigurace: verze, konflikty, slučování, archivace
 ├── sync.py              # DirectoryScanner – detekce změn (bez Qt)
 ├── capacity.py          # vytížení po dnech, přetížení, rozvržení do podřádků (lanes)
-├── holidays.py          # státní svátky ČR (vč. Velikonoc)
+├── i18n.py              # jazyk rozhraní (gettext): _(), pgettext, plural, formáty data / procent
+├── lab_calendar.py      # svátky podle země laboratoře (knihovna holidays)
+├── locale/{en,de}/LC_MESSAGES/lab_scheduler.po   # překlady (msgid = čeština); .mo z tools/translate.py
 ├── editing.py           # změněná pole, sloučení se souběžnou změnou, validace dialogu
 ├── undo.py              # historie Zpět / Znovu (jen změněná pole před/po)
 ├── config_edit.py       # slučování konfiguračních seznamů po položkách
@@ -158,12 +161,13 @@ src/lab_scheduler/
     ├── popup_card.py, legend.py, side_panel.py             # karta po najetí, legenda ve vysouvacím panelu
     ├── test_dialog.py, reservation_table.py, test_picker.py, combos.py  # dialog testu a jeho části
     ├── block_menu.py, explorer.py                          # kontextové menu bloku, otevření složky
-    ├── admin_dialog.py, config_lists.py                    # Nastavení (číselníky), ukládání seznamů se sloučením
+    ├── admin_dialog.py, config_lists.py, lab_settings.py   # Nastavení (číselníky, země laboratoře), ukládání se sloučením
     ├── downtime_dialog.py, downtime_list.py                # nedostupnost: dialog, ukládání, záložka v Nastavení
     ├── help_dialog.py                                      # nápověda F1
     ├── stats_dialog.py, stats_pdf.py                       # okno Statistiky, export do PDF
     └── history.py, save_errors.py                          # Ctrl+Z / Ctrl+Y, hlášky při neúspěšném uložení
 tools/make_sample_data.py  # ukázková data do .devdata/
+tools/translate.py         # extract (texty z kódu → .po en/de), compile (.po → .mo)
 tools/import_excel.py      # jednorázový import ze stávajícího Excelu (fáze 4)
 tests/                     # logika bez Qt (storage se 2 klienty, editing, undo, config_edit …); továrny v factories.py
 ```

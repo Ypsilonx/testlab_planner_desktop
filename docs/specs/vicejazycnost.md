@@ -28,16 +28,16 @@ i statistiky to respektují. Data zadaná uživateli (zařízení, projekty, dru
 ## Struktura
 
 ```
-i18n.py                    # bez Qt: setup(lang), _(), ngettext, fmt_date, weekday/month názvy, dostupné jazyky
-holidays.py                # přepsáno: HolidayCalendar(country, subdivision) nad knihovnou holidays; name(day), is_holiday(day)
-models.py                  # LabConfig(country="CZ", subdivision=""); popisky polí přes _()
+i18n.py                    # bez Qt: setup(lang), _(), pgettext, plural, fmt_date/fmt_range/fmt_percent, qt_date_format, názvy dnů a měsíců
+lab_calendar.py            # HolidayCalendar(country, subdivision) nad knihovnou holidays; name(day), is_working_day(day)
+models.py                  # LabConfig (jediná položka LabSettings country/subdivision); popisky polí přes _()
 storage.py                 # CONFIGS["lab"]
 locale/{en,de}/LC_MESSAGES/lab_scheduler.po (+ .mo z nástroje)
 tools/translate.py         # extract (Babel → .pot, merge do .po), compile (.po → .mo)
 main.py                    # jazyk z QSettings / Windows → i18n.setup + QTranslator(qtbase)
-ui/*                       # obalení textů _(); ui/admin_dialog.py + záložka „Laboratoř“; menu „Jazyk“
+ui/*                       # obalení textů _(); záložka „Laboratoř“ (ui/lab_settings.py); menu „Jazyk“
 stats.py, stats_excel.py, ui/stats_pdf.py, ui/help_dialog.py   # texty a formáty přes i18n
-tests/test_i18n.py         # úplnost překladů, fmt_date, svátky DE (BY) vs. CZ, „bez svátků“
+tests/test_i18n.py, tests/test_lab_calendar.py   # úplnost překladů, formáty; svátky CZ, DE (BY), SK, „bez svátků“
 ```
 
 ## Body napojení
@@ -46,13 +46,16 @@ tests/test_i18n.py         # úplnost překladů, fmt_date, svátky DE (BY) vs. 
   žádný katalog (msgid = text). Texty v konstantách na úrovni modulu (např. `TEST_FIELD_LABELS`) se vyhodnotí
   při importu → `i18n.setup()` musí proběhnout **před importem** UI modulů (v `main.py` hned na začátku), nebo
   konstanty převést na funkce. Pozor na f-stringy: `_(f"…{x}")` nejde přeložit → `_("… {x}").format(x=…)`.
-- **Babel (jen dev):** `pybabel extract -k _ -k ngettext:1,2` → `.pot`, `pybabel update`, `pybabel compile`.
-  Na Windows bez `xgettext`. `.mo` se generuje nástrojem (gitignore), aplikace bez `.mo` spadne na češtinu.
-- **QTranslator:** `QLibraryInfo.path(TranslationsPath)` + `qtbase_de.qm`; v `pyside6-essentials` ověřit, že
-  překlady Qt jsou přibalené (jinak standardní tlačítka zůstanou anglicky – přijatelné).
-- **holidays:** `holidays.country_holidays("DE", subdiv="BY", years=…, language="de")`; neznámá země / subdivize
-  → výjimka při uložení v Nastavení (hranice systému), ne za běhu. PyInstaller (fáze 4): přibalit data knihovny
-  (`--collect-data holidays`).
+- **Babel (jen dev), přes Python API v `tools/translate.py`:** klíčová slova `_` a `pgettext` (kontext odliší
+  např. „Ne“ = neděle / ne, „Zrušit“ = tlačítko / zrušit rezervaci). Na Windows bez `xgettext`. `.mo` se generuje
+  nástrojem (gitignore), aplikace bez `.mo` spadne na češtinu.
+- **Množné číslo:** `i18n.plural(n, jeden, 2–4, 5+)` místo `ngettext` – čeština je výchozí jazyk bez katalogu
+  a `NullTranslations` zná jen dva tvary (vyšlo by „2 slotů“).
+- **Lambda s parametrem `_`** (`lambda _=False: …`) by uvnitř zakryla překladovou funkci → v UI `_checked`.
+- **QTranslator:** `QLibraryInfo.path(TranslationsPath)` + `qtbase_<jazyk>.qm` – v `pyside6-essentials` jsou (ověřeno).
+- **holidays:** `holidays.country_holidays("DE", subdiv="BY", years=…, language="de")`; země a spolkové země se
+  vybírají z nabídky, neplatná hodnota nevznikne. PyInstaller (fáze 4): přibalit data knihovny
+  (`--collect-data holidays --collect-submodules holidays`) a katalogy `locale/**/*.mo` (zkompilovat před buildem).
 
 ## Rozhodnuto
 

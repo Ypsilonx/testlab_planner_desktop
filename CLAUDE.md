@@ -18,10 +18,11 @@ Doména: python-uv (desktop-gui) + shared-folder-storage – obecná pravidla js
 - `docs/specs/test-a-rezervace.md` – návrh test + více rezervací (osoby, účely)
 - `docs/specs/nedostupnost.md` – nedostupnost zařízení (dovolená, kalibrace, servis), nápověda F1
 - `docs/specs/statistiky.md` – statistiky a export (kategorie dnů, vytížení, Excel / PDF)
+- `docs/specs/vicejazycnost.md` – jazyk rozhraní CZ / EN / DE (gettext), svátky podle země laboratoře
 - `docs/architecture.md` – tok dat mezi vlákny, záruky při souběhu/výpadku, laditelné parametry
 - `docs/plans/` – plán aktuální fáze (vzniká s plánem, po dokončení se maže i se složkou)
 - `src/lab_scheduler/` – aplikace; `ui/` jediné místo s Qt (kromě `main.py`)
-- `tools/` – generátor ukázkových dat, později import z Excelu
+- `tools/` – generátor ukázkových dat, `translate.py` (překlady), později import z Excelu
 
 ## Rozhodnutí a pravidla tohoto projektu
 
@@ -33,7 +34,8 @@ Doména: python-uv (desktop-gui) + shared-folder-storage – obecná pravidla js
 - Každý zápis na sdílený disk jde přes `storage.py` → `fsio.py` – nikdy přímý `open(..., "w")` (výjimka: generátor ukázkových dat do vlastní složky).
 - GUI nesahá na disk přímo, jen přes `DataService` (`ui/data_service.py`, pracovní vlákno + signály).
 - Plánuje se po celých dnech, `end_date` je včetně.
-- Popisky polí (např. „Číslo zakázky“ → TMA) mění se jen v `models.py` (`TEST_FIELD_LABELS`, `RESERVATION_FIELD_LABELS`), měnit pouze texty – klíče jsou názvy polí v JSON.
+- Popisky polí (např. „Číslo zakázky“ → TMA) mění se jen v `models.py` (`TEST_FIELD_LABELS`, `RESERVATION_FIELD_LABELS`), měnit pouze texty – klíče jsou názvy polí v JSON. Změněný český text = nový msgid → `extract` a doplnit EN/DE.
+- **Texty rozhraní jen přes `i18n`:** `_("…")` (msgid = čeština), `pgettext(kontext, …)` u víceznačných, `i18n.plural` pro počty, `_("… {x}").format(x=…)` – nikdy `_(f"…")`. Data a procenta přes `fmt_date` / `fmt_range` / `fmt_percent`. Lokální proměnná / parametr lambdy nesmí být `_`. Po změně textů `uv run python tools/translate.py extract` a doplnit `en` + `de` (`tests/test_i18n.py` hlídá úplnost). Moduly s přeloženými konstantami se importují až po `i18n.setup()` (`main.py`). Technické texty výjimek (`ModelError` …) se nepřekládají.
 
 ## Body napojení
 
