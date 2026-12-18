@@ -14,6 +14,7 @@ Prototyp hotový (fáze 1, 2, doladění, statistiky, vícejazyčnost, hodinový
 - **Statistiky** (`docs/specs/statistiky.md`): okno „Statistiky…“, výpočet ve vlákně i z archivu, Excel (`openpyxl`) a PDF (Qt).
 - **Vícejazyčnost** (`docs/specs/vicejazycnost.md`): rozhraní CZ / EN / DE (gettext, `tools/translate.py`, menu „Jazyk“), svátky podle země laboratoře (CZ, DE + spolková země, SK; knihovna `holidays`).
 - **Hodinový režim** (`docs/specs/hodinovy-rezim.md`): zařízení „Po hodinách“ → tlačítko ⏱ Rozvrh dne v kartě; rozvrh jednoho zařízení po čtvrthodinách (pruh nerozvržených, tažení, nový test, souběh v čase červeně, panel detailů); `Reservation.day_times`; sloupec Čas v dialogu; čas v kartě Ganttu; nápověda F1. TV: přiblížení −/+ (7–42 dní), 2 dny před dneškem. 101 testů (logika bez Qt).
+- **Publikace:** veřejné repo `Ypsilonx/testlab_planner_desktop` (MIT), pre-release `v0.1.0` bez příloh; verze v `CHANGELOG.md`.
 
 ## Rozpracováno
 
